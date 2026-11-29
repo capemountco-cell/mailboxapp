@@ -1,0 +1,217 @@
+import Foundation
+#if canImport(FoundationNetworking)
+import FoundationNetworking
+#endif
+
+public typealias TransportFactory = @Sendable (ServerSettings) -> MailTransport
+
+public struct SyncResult: Sendable {
+    public var messages: [MailMessage]
+    /// UIDs that were present before but are gone from the server now.
+    public var removedIDs: Set<String>
+}
+
+/// Stateless helpers that open a connection, do one job and log out.
+public struct MailEngine: Sendable {
+    public let makeTransport: TransportFactory
+
+    public init(makeTransport: @escaping TransportFactory) {
+        self.makeTransport = makeTransport
+    }
+
+    #if canImport(Darwin)
+    public static let live = MailEngine { settings in
+        StreamTaskTransport(host: settings.host, port: settings.port, useTLS: settings.security == .tls)
+    }
+    #endif
+
+    private func session<T>(_ account: MailAccount, password: String, _ body: (IMAPClient) async throws -> T) async throws -> T {
+        let client = IMAPClient(transport: makeTransport(account.imap))
+        do {
+            try await client.connect()
+            try await client.login(username: account.username, password: password)
+            let result = try await body(client)
+            await client.logout()
+            return result
+        } catch {
+            await client.logout()
+            throw error
+        }
+    }
+
+    /// Signs in and discovers the special folders. Used when adding an account.
+    public func verify(_ account: MailAccount, password: String) async throws -> MailboxRoles {
+        try await session(account, password: password) { client in
+            let boxes = try await client.listMailboxes()
+            return MailboxRoles.resolve(boxes, provider: account.provider)
+        }
+    }
+
+    /// Downloads recent messages from one folder. `known` holds UIDs already cached for that folder.
+    public func sync(
+        _ account: MailAccount, password: String, roles: MailboxRoles, folder: MailFolder,
+        known: [UInt32: MailMessage], filter: SpamFilter, days: Int = 30, limit: Int = 150, now: Date = Date()
+    ) async throws -> SyncResult {
+        guard let box = roles.serverName(for: folder) else { return SyncResult(messages: [], removedIDs: []) }
+        return try await session(account, password: password) { client in
+            try await client.select(box)
+            let since = Calendar.current.date(byAdding: .day, value: -days, to: now) ?? now
+            var uids = try await client.uidSearch("SINCE \(IMAPParse.searchDate(since))")
+            uids.sort()
+            if uids.count > limit { uids = Array(uids.suffix(limit)) }
+            let present = Set(uids)
+            let newUIDs = uids.filter { known[$0] == nil }
+            var out: [MailMessage] = []
+            // Fetch in chunks to keep responses small.
+            for chunk in stride(from: 0, to: newUIDs.count, by: 40).map({ Array(newUIDs[$0..<min($0 + 40, newUIDs.count)]) }) {
+                let fetched = try await client.fetchSummaries(uids: chunk)
+                out += fetched.map { MessageBuilder.build(fetched: $0, account: account, serverMailbox: box, folder: folder, filter: filter) }
+            }
+            // Refresh read/flag state for messages we already have.
+            let existing = uids.filter { known[$0] != nil }
+            if !existing.isEmpty {
+                for f in try await client.fetchFlags(uids: existing) {
+                    guard var m = known[f.uid] else { continue }
+                    m.isRead = f.isSeen
+                    m.isFlagged = f.isFlagged
+                    out.append(m)
+                }
+            }
+            let removed = Set(known.filter { !present.contains($0.key) && $0.value.date >= since }.map(\.value.id))
+            return SyncResult(messages: out, removedIDs: removed)
+        }
+    }
+
+    /// Moves a message to the server folder for `folder`.
+    /// Returns the message's new location (mailbox, uid) when known.
+    @discardableResult
+    public func move(_ message: MailMessage, to folder: MailFolder, account: MailAccount, password: String, roles: MailboxRoles) async throws -> (mailbox: String, uid: UInt32?)? {
+        guard let dest = roles.serverName(for: folder), dest != message.serverMailbox else { return nil }
+        return try await session(account, password: password) { client in
+            try await client.select(message.serverMailbox)
+            // Gmail: taking a message out of All Mail deletes it, so copy (= add the label) instead.
+            if account.provider == .gmail, message.serverMailbox == roles.archive {
+                let map = try await client.copy(uids: [message.uid], to: dest)
+                return (dest, map[message.uid])
+            }
+            // On Gmail, moving to All Mail simply removes the Inbox label.
+            let map = try await client.move(uids: [message.uid], to: dest)
+            return (dest, map[message.uid])
+        }
+    }
+
+    /// Moves several messages in one connection. Returns each message id's new location.
+    @discardableResult
+    public func moveMany(_ messages: [MailMessage], to folder: MailFolder, account: MailAccount, password: String,
+                         roles: MailboxRoles) async throws -> [String: (mailbox: String, uid: UInt32?)] {
+        guard let dest = roles.serverName(for: folder) else { return [:] }
+        let groups = Dictionary(grouping: messages.filter { $0.serverMailbox != dest }, by: \.serverMailbox)
+        guard !groups.isEmpty else { return [:] }
+        return try await session(account, password: password) { client in
+            var out: [String: (mailbox: String, uid: UInt32?)] = [:]
+            for (box, items) in groups {
+                try await client.select(box)
+                let uids = items.map(\.uid)
+                let map: [UInt32: UInt32]
+                if account.provider == .gmail, box == roles.archive {
+                    map = try await client.copy(uids: uids, to: dest)
+                } else {
+                    map = try await client.move(uids: uids, to: dest)
+                }
+                for m in items { out[m.id] = (dest, map[m.uid]) }
+            }
+            return out
+        }
+    }
+
+    /// Makes sure the server has a "Noise" folder (a label on Gmail) and returns updated roles.
+    public func ensureNoiseFolder(_ account: MailAccount, password: String, roles: MailboxRoles) async throws -> MailboxRoles {
+        if roles.noise != nil { return roles }
+        return try await session(account, password: password) { client in
+            var updated = roles
+            let existing = try await client.listMailboxes()
+            if let found = MailboxRoles.resolve(existing, provider: account.provider).noise {
+                updated.noise = found
+                return updated
+            }
+            try? await client.createMailbox(MailboxRoles.noiseFolderName)
+            let after = try await client.listMailboxes()
+            updated.noise = MailboxRoles.resolve(after, provider: account.provider).noise ?? MailboxRoles.noiseFolderName
+            return updated
+        }
+    }
+
+    public enum UnsubscribeOutcome: Equatable, Sendable {
+        /// Done in the background (one-click or email).
+        case done
+        /// The sender needs you to confirm on their web page.
+        case openPage(URL)
+        case unavailable
+    }
+
+    /// Unsubscribes the safest way the sender allows: one-click POST, then an email, then their web page.
+    public func unsubscribe(_ info: UnsubscribeInfo, account: MailAccount, password: String, roles: MailboxRoles,
+                            post: (@Sendable (URLRequest) async throws -> (Data, URLResponse))? = nil) async -> UnsubscribeOutcome {
+        if info.oneClick, let url = info.web, url.scheme?.lowercased() == "https" {
+            var request = URLRequest(url: url, timeoutInterval: 15)
+            request.httpMethod = "POST"
+            request.setValue("application/x-www-form-urlencoded", forHTTPHeaderField: "Content-Type")
+            request.httpBody = Data("List-Unsubscribe=One-Click".utf8)
+            let send = post ?? { try await URLSession.shared.data(for: $0) }
+            if let (_, response) = try? await send(request), let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode) {
+                return .done
+            }
+        }
+        if let mailto = info.mailto, !mailto.isEmpty {
+            let parts = mailto.split(separator: "?", maxSplits: 1)
+            let address = String(parts[0]).removingPercentEncoding ?? String(parts[0])
+            var subject = "unsubscribe"
+            if parts.count > 1 {
+                for pair in parts[1].split(separator: "&") {
+                    let kv = pair.split(separator: "=", maxSplits: 1)
+                    if kv.count == 2, kv[0].lowercased() == "subject" {
+                        subject = String(kv[1]).removingPercentEncoding ?? subject
+                    }
+                }
+            }
+            let message = OutgoingMessage(from: EmailAddress(address: account.email), to: [EmailAddress(address: address)],
+                                          subject: subject, body: "Please unsubscribe me from this list.")
+            if (try? await send(message, account: account, password: password, roles: MailboxRoles())) != nil {
+                return .done
+            }
+        }
+        if let web = info.web { return .openPage(web) }
+        return .unavailable
+    }
+
+    public func setFlag(_ flag: String, on: Bool, message: MailMessage, account: MailAccount, password: String) async throws {
+        try await session(account, password: password) { client in
+            try await client.select(message.serverMailbox)
+            try await client.setFlags([flag], uids: [message.uid], add: on)
+        }
+    }
+
+    public func body(of message: MailMessage, account: MailAccount, password: String) async throws -> MessageBody {
+        try await session(account, password: password) { client in
+            try await client.select(message.serverMailbox, readOnly: true)
+            guard let raw = try await client.fetchFull(uid: message.uid) else {
+                return MessageBody(plainText: message.snippet)
+            }
+            let text = Charset.decode(raw, charset: "utf-8")
+            return MIMEParser.extractBody(from: text)
+        }
+    }
+
+    public func send(_ outgoing: OutgoingMessage, account: MailAccount, password: String, roles: MailboxRoles) async throws {
+        let built = MessageComposer.build(outgoing)
+        let smtp = SMTPClient(transport: makeTransport(account.smtp), security: account.smtp.security,
+                              heloName: account.email.split(separator: "@").last.map(String.init) ?? "mailbox.local")
+        try await smtp.send(outgoing, built: built, username: account.username, password: password)
+        // Gmail files sent mail automatically; others need a copy appended.
+        if account.provider != .gmail, let sent = roles.sent {
+            try? await session(account, password: password) { client in
+                try await client.append(built.data, to: sent)
+            }
+        }
+    }
+}

@@ -1,0 +1,67 @@
+import XCTest
+@testable import MailboxCore
+
+final class SMTPTests: XCTestCase {
+    func testComposerBuildsValidMessageAndHidesBcc() {
+        let m = OutgoingMessage(from: EmailAddress(name: "Zoë", address: "zoe@example.com"),
+                                to: [EmailAddress(name: "Sam", address: "sam@example.com")],
+                                bcc: [EmailAddress(address: "secret@example.com")],
+                                subject: "Café plans", body: "See you at 5.\n.dot line",
+                                inReplyTo: "<abc@x>", references: ["<abc@x>"])
+        let built = MessageComposer.build(m, date: Date(timeIntervalSince1970: 0), messageID: "<id@example.com>")
+        let text = String(decoding: built.data, as: UTF8.self)
+        XCTAssertTrue(text.contains("Subject: =?UTF-8?B?"))
+        XCTAssertTrue(text.contains("From: =?UTF-8?B?"))
+        XCTAssertTrue(text.contains("To: \"Sam\" <sam@example.com>"))
+        XCTAssertTrue(text.contains("In-Reply-To: <abc@x>"))
+        XCTAssertFalse(text.contains("secret@example.com"))
+        // Round trip through our own parser.
+        let parsed = MIMEParser.extractBody(from: text)
+        XCTAssertEqual(parsed.plainText, "See you at 5.\n.dot line")
+        let stuffed = String(decoding: MessageComposer.dotStuff(built.data), as: UTF8.self)
+        XCTAssertTrue(stuffed.contains("\r\n..dot line"))
+        XCTAssertEqual(MessageComposer.replySubject("Re: Hi"), "Re: Hi")
+        XCTAssertEqual(MessageComposer.replySubject("Hi"), "Re: Hi")
+    }
+
+    func testSMTPConversationWithStartTLS() async throws {
+        var stage = 0
+        let transport = FakeTransport(greeting: "220 smtp.fake ESMTP ready\r\n") { line in
+            let l = line.uppercased()
+            if l.hasPrefix("EHLO") {
+                stage += 1
+                return stage == 1 ? "250-smtp.fake\r\n250-STARTTLS\r\n250 SIZE 1000\r\n" : "250-smtp.fake\r\n250 AUTH PLAIN LOGIN\r\n"
+            }
+            if l.hasPrefix("STARTTLS") { return "220 go ahead\r\n" }
+            if l.hasPrefix("AUTH PLAIN") { return "235 ok\r\n" }
+            if l.hasPrefix("MAIL FROM") || l.hasPrefix("RCPT TO") { return "250 ok\r\n" }
+            if l.hasPrefix("DATA") { return "354 send it\r\n" }
+            if l.hasSuffix("\r\n.\r\n") { return "250 queued\r\n" }
+            if l.hasPrefix("QUIT") { return "221 bye\r\n" }
+            return "500 what\r\n"
+        }
+        let client = SMTPClient(transport: transport, security: .startTLS)
+        let m = OutgoingMessage(from: EmailAddress(address: "me@icloud.com"), to: [EmailAddress(address: "a@b.com")],
+                                cc: [EmailAddress(address: "c@d.com")], subject: "Hi", body: "Hello")
+        let result = try await client.send(m, username: "me@icloud.com", password: "pw")
+        XCTAssertTrue(transport.tlsStarted)
+        XCTAssertTrue(result.messageID.hasSuffix("@icloud.com>"))
+        XCTAssertEqual(transport.sent.filter { $0.hasPrefix("RCPT TO") }.count, 2)
+    }
+
+    func testSMTPAuthFailure() async {
+        let transport = FakeTransport(greeting: "220 hi\r\n") { line in
+            if line.hasPrefix("EHLO") { return "250-x\r\n250 AUTH PLAIN\r\n" }
+            if line.hasPrefix("AUTH") { return "535 5.7.8 Username and Password not accepted\r\n" }
+            return "250 ok\r\n"
+        }
+        let client = SMTPClient(transport: transport, security: .tls)
+        let m = OutgoingMessage(from: EmailAddress(address: "me@gmail.com"), to: [EmailAddress(address: "a@b.com")], subject: "x", body: "y")
+        do {
+            _ = try await client.send(m, username: "me@gmail.com", password: "bad")
+            XCTFail("expected failure")
+        } catch let e as MailError {
+            guard case .authenticationFailed = e else { return XCTFail("\(e)") }
+        } catch { XCTFail("\(error)") }
+    }
+}
