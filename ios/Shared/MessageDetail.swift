@@ -16,6 +16,10 @@ struct MessageDetail: View {
     let messageID: String
     var onSnooze: (MailMessage) -> Void
     var onReply: (MailMessage, String?) -> Void
+    /// Mac: clears the open email after Archive/Trash (on iPhone the screen is popped instead).
+    var onClose: () -> Void = {}
+    /// Mac: single-key shortcuts (E, L, R, ⌫) are off while typing in search.
+    var shortcutsEnabled = true
 
     @State private var body_: MessageBody?
     @State private var showOriginal = false
@@ -46,6 +50,187 @@ struct MessageDetail: View {
     }
 
     @ViewBuilder private func content(_ message: MailMessage) -> some View {
+        #if os(macOS)
+        macContent(message)
+        #else
+        phoneContent(message)
+        #endif
+    }
+
+    private func close() {
+        #if os(macOS)
+        onClose()
+        #else
+        dismiss()
+        #endif
+    }
+
+    #if os(macOS)
+    /// Mac: actions across the top, then the email (as in the design).
+    private func macContent(_ m: MailMessage) -> some View {
+        VStack(spacing: 0) {
+            HStack(spacing: 8) {
+                Button { model.perform(.archive, on: m); close() } label: {
+                    Label("Archive", systemImage: "checkmark")
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(Palette.cream)
+                        .padding(.horizontal, 14)
+                        .frame(height: 32)
+                        .background(Palette.ink, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                }
+                .buttonStyle(.plain)
+                .modifier(SingleKeyShortcut(key: "e", enabled: shortcutsEnabled))
+                .help("Archive (E)")
+                macButton("Later", symbol: "clock", tint: Palette.snoozeInk) { onSnooze(m) }
+                    .modifier(SingleKeyShortcut(key: "l", enabled: shortcutsEnabled))
+                    .help("Later (L)")
+                macButton("Reply", symbol: "arrowshape.turn.up.left", tint: Palette.ink) { onReply(m, nil) }
+                    .modifier(SingleKeyShortcut(key: "r", enabled: shortcutsEnabled))
+                    .help("Reply (R)")
+                Spacer()
+                Button { model.toggleFlag(m) } label: {
+                    Image(systemName: m.isFlagged ? "star.fill" : "star")
+                        .foregroundStyle(m.isFlagged ? Palette.snoozeInk : Palette.ink2)
+                        .frame(width: 30, height: 30)
+                }
+                .buttonStyle(.plain)
+                .help(m.isFlagged ? "Unstar" : "Star")
+                Button { model.perform(m.folder == .spam ? .notSpam : .spam, on: m); close() } label: {
+                    Image(systemName: m.folder == .spam ? "checkmark.shield" : "xmark.shield")
+                        .foregroundStyle(Palette.ink2)
+                        .frame(width: 30, height: 30)
+                }
+                .buttonStyle(.plain)
+                .help(m.folder == .spam ? "Not spam" : "Mark as spam")
+                Button { model.perform(.trash, on: m); close() } label: {
+                    Image(systemName: "trash")
+                        .foregroundStyle(Palette.ink2)
+                        .frame(width: 30, height: 30)
+                }
+                .buttonStyle(.plain)
+                .modifier(SingleKeyShortcut(key: .delete, enabled: shortcutsEnabled))
+                .help("Move to Trash (⌫)")
+                moreMenu(m)
+            }
+            .padding(.horizontal, 16)
+            .frame(height: 58)
+            .overlay(alignment: .bottom) { Rectangle().fill(Palette.hairline).frame(height: 1) }
+
+            ScrollView {
+                VStack(alignment: .leading, spacing: 0) {
+                    if let tag = label(for: m) {
+                        Text(tag.0)
+                            .font(.system(size: 12, weight: .semibold))
+                            .foregroundStyle(tag.1)
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 4)
+                            .background(tag.1.opacity(0.12), in: Capsule())
+                            .padding(.bottom, 14)
+                    }
+                    header(m)
+                    VStack(alignment: .leading, spacing: 16) {
+                        if m.folder == .spam { spamCard(m) }
+                        if m.isNewSender { screenerCard(m) }
+                        if m.unsubscribe != nil && m.folder != .spam { unsubscribeCard(m) }
+                    }
+                    .padding(.top, 16)
+                    if let gist = m.gist, m.folder != .spam {
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text("IN SHORT")
+                                .font(.system(size: 11, weight: .semibold))
+                                .tracking(1.6)
+                                .foregroundStyle(Palette.ink2)
+                            Text(gist)
+                                .font(.system(size: 15, weight: .medium))
+                                .foregroundStyle(Palette.ink)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                        .padding(14)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(Palette.raised, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Palette.hairline))
+                        .padding(.top, 20)
+                    }
+                    bodyView(m).padding(.top, 24)
+                    if !replies.isEmpty {
+                        FlowLayout(spacing: 10) {
+                            ForEach(replies, id: \.self) { r in
+                                Button { onReply(m, r) } label: {
+                                    Text(r)
+                                        .font(.system(size: 14, weight: .medium))
+                                        .foregroundStyle(Palette.ink)
+                                        .padding(.horizontal, 14)
+                                        .frame(minHeight: 34)
+                                        .background(Palette.raised, in: Capsule())
+                                        .overlay(Capsule().strokeBorder(Palette.hairlineStrong))
+                                        .contentShape(Capsule())
+                                }
+                                .buttonStyle(.plain)
+                                .help("Opens a reply with this text, ready to edit")
+                            }
+                        }
+                        .padding(.top, 24)
+                    }
+                }
+                .padding(.horizontal, 40)
+                .padding(.vertical, 28)
+                .frame(maxWidth: 760, alignment: .leading)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+        }
+        .background(Palette.paper)
+        .sheet(item: $forwardDraft) { ComposeView(draft: $0).environment(model) }
+    }
+
+    private func macButton(_ title: String, symbol: String, tint: Color, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: 6) {
+                Image(systemName: symbol).foregroundStyle(tint)
+                Text(title).foregroundStyle(Palette.ink)
+            }
+            .font(.system(size: 13, weight: .medium))
+            .padding(.horizontal, 12)
+            .frame(height: 32)
+            .background(Palette.raised, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(Palette.hairlineStrong))
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func moreMenu(_ m: MailMessage) -> some View {
+        Menu {
+            Button {
+                Task {
+                    let b = await model.body(for: m)
+                    forwardDraft = ComposeDraft.forward(m, body: b.plainText)
+                }
+            } label: { Label("Forward", systemImage: "arrowshape.turn.up.right") }
+            Button { model.markRead(m, false); close() } label: { Label("Mark as Unread", systemImage: "envelope.badge") }
+            if m.folder != .noise {
+                Button { model.perform(.toNoise, on: m); close() } label: { Label("Move to Noise", systemImage: "tray.2") }
+            }
+            if m.unsubscribe != nil {
+                Button {
+                    Task { if case .openPage(let url) = await model.unsubscribe(from: m.from.address) { openURL(url) } }
+                } label: { Label("Unsubscribe", systemImage: "envelope.badge.shield.half.filled") }
+            }
+            Divider()
+            Button(role: .destructive) { model.setRule(.block, for: m.from.address); close() } label: {
+                Label("Block \(m.from.displayName)", systemImage: "hand.raised")
+            }
+        } label: {
+            Image(systemName: "ellipsis")
+                .foregroundStyle(Palette.ink2)
+                .frame(width: 30, height: 30)
+        }
+        .menuStyle(.borderlessButton)
+        .menuIndicator(.hidden)
+        .fixedSize()
+        .help("More")
+    }
+    #endif
+
+    @ViewBuilder private func phoneContent(_ message: MailMessage) -> some View {
         VStack(spacing: 0) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
@@ -74,11 +259,7 @@ struct MessageDetail: View {
             }
             actionBar(message)
         }
-        #if os(iOS)
         .paperSheet(phone: true)
-        #else
-        .paperSheet()
-        #endif
         .background(Palette.chrome)
         .sheet(item: $forwardDraft) { ComposeView(draft: $0).environment(model) }
         #if os(iOS)
@@ -364,6 +545,15 @@ struct MessageDetail: View {
                 .contentShape(Capsule())
         }
         .buttonStyle(.plain)
+    }
+}
+
+/// A one-key shortcut (like E for Archive) that is switched off while typing elsewhere.
+struct SingleKeyShortcut: ViewModifier {
+    let key: KeyEquivalent
+    let enabled: Bool
+    func body(content: Content) -> some View {
+        if enabled { content.keyboardShortcut(key, modifiers: []) } else { content }
     }
 }
 

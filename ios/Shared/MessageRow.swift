@@ -67,6 +67,62 @@ struct MessageRow: View {
     }
 }
 
+#if os(macOS)
+/// Mac row from the design: coloured initials, name with an unread dot, subject, then the short summary.
+struct MacMessageRow: View {
+    let message: MailMessage
+    let selected: Bool
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 12) {
+            Avatar(address: message.from, size: 38, colored: true)
+            VStack(alignment: .leading, spacing: 2) {
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    if !message.isRead {
+                        Circle().fill(Palette.ink).frame(width: 6, height: 6)
+                            .alignmentGuide(.firstTextBaseline) { d in d[.bottom] - 1 }
+                            .accessibilityHidden(true)
+                    }
+                    Text(message.from.displayName)
+                        .font(.system(size: 14, weight: message.isRead ? .medium : .semibold))
+                        .foregroundStyle(Palette.ink)
+                        .lineLimit(1)
+                        .layoutPriority(1)
+                    if message.isFlagged {
+                        Image(systemName: "star.fill").font(.system(size: 10)).foregroundStyle(Palette.snoozeInk)
+                    }
+                    if message.hasAttachments {
+                        Image(systemName: "paperclip").font(.system(size: 10)).foregroundStyle(Palette.ink2)
+                    }
+                    Spacer(minLength: 6)
+                    Text(message.folder == .later ? (message.snoozedUntil.map(Formatters.wake) ?? "") : Formatters.shortDate(message.date))
+                        .font(.system(size: 12))
+                        .foregroundStyle(Palette.ink2)
+                        .lineLimit(1)
+                        .fixedSize()
+                }
+                Text(message.subject.isEmpty ? "(no subject)" : message.subject)
+                    .font(.system(size: 13.5, weight: message.isRead ? .regular : .semibold))
+                    .foregroundStyle(Palette.ink)
+                    .lineLimit(1)
+                Text(message.gist ?? message.snippet)
+                    .font(.system(size: 13))
+                    .foregroundStyle(Palette.ink2)
+                    .lineLimit(1)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 10)
+        .background(selected ? Palette.sunk : .clear, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("\(message.isRead ? "" : "Unread. ")\(message.from.displayName). \(message.subject). \(message.gist ?? message.snippet)")
+        .accessibilityAddTraits(selected ? [.isSelected, .isButton] : .isButton)
+    }
+}
+#endif
+
 struct Tag: View {
     let text: String
     let color: Color
