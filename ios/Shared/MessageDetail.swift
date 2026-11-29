@@ -28,7 +28,7 @@ struct MessageDetail: View {
         } else {
             VStack { Spacer(); EmptyState(folder: .inbox); Spacer() }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .background(Palette.cream)
+                .background(Palette.chrome)
         }
     }
 
@@ -55,7 +55,7 @@ struct MessageDetail: View {
                     if let gist = message.gist, message.folder != .spam {
                         Card {
                             VStack(alignment: .leading, spacing: 6) {
-                                Eyebrow(text: "In short", color: Palette.blue)
+                                Eyebrow(text: "In short")
                                 Text(gist).font(.system(.body, weight: .medium)).foregroundStyle(Palette.ink)
                             }
                         }
@@ -69,7 +69,12 @@ struct MessageDetail: View {
             }
             actionBar(message)
         }
-        .background(Palette.cream)
+        #if os(iOS)
+        .paperSheet(phone: true)
+        #else
+        .paperSheet()
+        #endif
+        .background(Palette.chrome)
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
         #endif
@@ -267,13 +272,13 @@ struct MessageDetail: View {
 
     private func actionBar(_ m: MailMessage) -> some View {
         HStack(spacing: 10) {
-            ActionButton(symbol: "checkmark", title: "Archive", tint: Palette.archive) {
+            ActionButton(symbol: "checkmark", title: "Archive", tint: Palette.ink, filled: true) {
                 model.perform(.archive, on: m); dismiss()
             }
             .keyboardShortcut("e", modifiers: .command)
-            ActionButton(symbol: "clock.fill", title: "Later", tint: Palette.snooze) { onSnooze(m) }
+            ActionButton(symbol: "clock.fill", title: "Later", tint: Palette.snoozeInk) { onSnooze(m) }
                 .keyboardShortcut("l", modifiers: .command)
-            ActionButton(symbol: "arrowshape.turn.up.left.fill", title: "Reply", tint: Palette.blue) { onReply(m, nil) }
+            ActionButton(symbol: "arrowshape.turn.up.left.fill", title: "Reply", tint: Palette.ink) { onReply(m, nil) }
                 .keyboardShortcut("r", modifiers: .command)
             ActionButton(symbol: "trash.fill", title: "Trash", tint: Palette.trash) {
                 model.perform(.trash, on: m); dismiss()
@@ -283,7 +288,8 @@ struct MessageDetail: View {
         .padding(.horizontal, Metrics.gutter)
         .padding(.top, 10)
         .padding(.bottom, 12)
-        .background(Palette.cream.shadow(.drop(color: .black.opacity(0.06), radius: 10, y: -4)))
+        .background(Palette.paper)
+        .overlay(alignment: .top) { Rectangle().fill(Palette.hairline).frame(height: 1) }
     }
 }
 
@@ -291,6 +297,7 @@ struct ActionButton: View {
     let symbol: String
     let title: String
     let tint: Color
+    var filled = false
     let action: () -> Void
 
     var body: some View {
@@ -299,9 +306,9 @@ struct ActionButton: View {
                 Image(systemName: symbol).font(.system(size: 18, weight: .semibold))
                 Text(title).font(.system(.caption, weight: .semibold))
             }
-            .foregroundStyle(tint)
+            .foregroundStyle(filled ? Palette.cream : tint)
             .frame(maxWidth: .infinity, minHeight: 58)
-            .background(tint.opacity(0.1), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+            .background(filled ? tint : tint.opacity(0.1), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
             .contentShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
         }
         .buttonStyle(.plain)

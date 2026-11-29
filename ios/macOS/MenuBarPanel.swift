@@ -9,30 +9,37 @@ struct MenuBarPanel: View {
 
     var body: some View {
         let summary = model.summary
-        VStack(alignment: .leading, spacing: 16) {
-            HStack(alignment: .top) {
-                VStack(alignment: .leading, spacing: 6) {
-                    Eyebrow(text: Date().formatted(.dateTime.weekday(.wide).month(.wide).day()))
-                    Text(model.hasAccounts ? summary.headline : "Welcome to Mailbox")
-                        .font(.system(size: 22, weight: .bold))
-                        .tracking(-0.5)
-                        .foregroundStyle(Palette.ink)
+        VStack(alignment: .leading, spacing: 8) {
+            // Black summary card: the at-a-glance line.
+            VStack(alignment: .leading, spacing: 14) {
+                HStack(alignment: .top) {
+                    VStack(alignment: .leading, spacing: 6) {
+                        Eyebrow(text: Date().formatted(.dateTime.weekday(.wide).month(.wide).day()), color: Color(hex: 0xCFC5B5))
+                        Text(model.hasAccounts ? summary.headline : "Welcome to Mailbox")
+                            .font(.system(size: 22, weight: .bold))
+                            .tracking(-0.5)
+                            .foregroundStyle(Palette.cream)
+                    }
+                    Spacer()
+                    AppMark(size: 32)
                 }
-                Spacer()
-                AppMark(size: 36)
+                if model.hasAccounts {
+                    HStack(spacing: 6) {
+                        DarkStat(value: summary.important + summary.alerts, title: "Need you")
+                        DarkStat(value: summary.alerts, title: "Money")
+                        DarkStat(value: summary.keptOutToday, title: "Kept out")
+                        DarkStat(value: summary.spamCaughtToday, title: "Spam", highlight: true)
+                    }
+                }
             }
+            .padding(18)
+            .background(Palette.ink, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
 
+            VStack(alignment: .leading, spacing: 12) {
             if model.hasAccounts {
-                LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
-                    StatTile(title: "Need you", value: summary.important + summary.alerts, symbol: "star.fill", color: Palette.trash)
-                    StatTile(title: "Account & money", value: summary.alerts, symbol: "creditcard.fill", color: Palette.color(for: .alert))
-                    StatTile(title: "Kept out today", value: summary.keptOutToday, symbol: "tray.2.fill", color: Palette.list)
-                    StatTile(title: "Spam blocked today", value: summary.spamCaughtToday, symbol: "xmark.shield.fill", color: Palette.archive)
-                }
-
                 if let wake = summary.nextWake {
                     HStack(spacing: 10) {
-                        Image(systemName: "clock.fill").foregroundStyle(Palette.snooze)
+                        Image(systemName: "clock.fill").foregroundStyle(Palette.snoozeInk)
                         Text("\(summary.snoozed) snoozed · next back \(Formatters.wake(wake))")
                             .font(.system(.footnote, weight: .medium))
                             .foregroundStyle(Palette.ink)
@@ -86,15 +93,39 @@ struct MenuBarPanel: View {
                     .help("Quit Mailbox")
             }
             .font(.system(.footnote, weight: .medium))
+            }
+            .padding(14)
+            .background(Palette.paper, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Palette.hairline))
         }
-        .padding(18)
-        .frame(width: 360)
-        .background(Palette.cream)
+        .padding(8)
+        .frame(width: 380)
+        .background(Palette.chrome)
     }
 
     private func open() {
         openWindow(id: "main")
         NSApp.activate(ignoringOtherApps: true)
+    }
+}
+
+/// A number on the black summary card.
+struct DarkStat: View {
+    let value: Int
+    let title: String
+    var highlight = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text("\(value)")
+                .font(.system(size: 20, weight: .bold, design: .rounded))
+                .foregroundStyle(highlight ? Color(hex: 0x7FD69A) : Palette.cream)
+                .contentTransition(.numericText())
+            Text(title).font(.system(size: 11, weight: .medium)).foregroundStyle(Color(hex: 0xCFC5B5)).lineLimit(1)
+        }
+        .padding(10)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Palette.cream.opacity(0.08), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
     }
 }
 
@@ -147,7 +178,7 @@ struct PanelRow: View {
         }
         .padding(.horizontal, 8)
         .frame(minHeight: 44)
-        .background(hovering ? Palette.sunk : .clear, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .background(hovering ? Palette.sunk : .clear, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
         .contentShape(Rectangle())
         .onHover { hovering = $0 }
         .onTapGesture(perform: open)

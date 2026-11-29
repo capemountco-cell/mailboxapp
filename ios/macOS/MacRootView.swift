@@ -52,6 +52,9 @@ struct MacRootView: View {
                 }
             }
             .listStyle(.sidebar)
+            .scrollContentBackground(.hidden)
+            .background(Palette.chrome)
+            .tint(Palette.ink)
             .navigationSplitViewColumnWidth(min: 200, ideal: 220)
         } content: {
             VStack(spacing: 0) {
@@ -76,7 +79,8 @@ struct MacRootView: View {
                              folder: sidebar?.folder ?? .inbox, selection: $selection, onSnooze: { snoozing = $0 })
                 }
             }
-            .background(Palette.cream)
+            .paperSheet()
+            .background(Palette.chrome)
             .navigationSplitViewColumnWidth(min: 340, ideal: 400)
             .searchable(text: $search, placement: .toolbar, prompt: "Search mail")
             .toolbar {
@@ -100,7 +104,7 @@ struct MacRootView: View {
                     Text("Swipe on your trackpad to archive or snooze.").foregroundStyle(Palette.ink2)
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .background(Palette.cream)
+                .background(Palette.chrome)
             }
         }
         .overlay(alignment: .bottom) {

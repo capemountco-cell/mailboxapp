@@ -7,7 +7,7 @@ struct OnboardingView: View {
 
     var body: some View {
         ZStack {
-            Palette.cream.ignoresSafeArea()
+            Palette.chrome.ignoresSafeArea()
             // Soft warm glow, echoing the app icon.
             Circle()
                 .fill(Palette.hot)
@@ -186,7 +186,7 @@ struct AddAccountView: View {
                 .frame(maxWidth: 600)
                 .frame(maxWidth: .infinity)
             }
-            .background(Palette.cream)
+            .background(Palette.chrome)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
             }
@@ -337,7 +337,7 @@ struct SettingsView: View {
             .frame(maxWidth: 640)
             .frame(maxWidth: .infinity)
         }
-        .background(Palette.cream)
+        .background(Palette.chrome)
         .navigationTitle("Settings")
         .sheet(isPresented: $showAdd) { AddAccountView() }
         .confirmationDialog("Remove this account from Mailbox?", isPresented: Binding(
@@ -398,7 +398,7 @@ struct PrivacyView: View {
             .frame(maxWidth: 680, alignment: .leading)
             .frame(maxWidth: .infinity)
         }
-        .background(Palette.cream)
+        .background(Palette.chrome)
         .navigationTitle("Privacy")
     }
 

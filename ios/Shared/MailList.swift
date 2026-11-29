@@ -13,7 +13,7 @@ struct MailList: View {
         list
             .listStyle(.plain)
             .scrollContentBackground(.hidden)
-            .background(Palette.cream)
+            .background(Palette.paper)
             .refreshable { await model.refresh() }
             .overlay {
                 if messages.isEmpty { EmptyState(folder: folder).allowsHitTesting(false) }
@@ -33,7 +33,7 @@ struct MailList: View {
                 row(message)
                     .tag(message.id)
                     .listRowInsets(EdgeInsets(top: 0, leading: Metrics.gutter, bottom: 0, trailing: Metrics.gutter))
-                    .listRowBackground(selection == message.id ? Palette.sunk : Palette.cream)
+                    .listRowBackground(selection == message.id ? Palette.sunk : Palette.paper)
                     .listRowSeparatorTint(Palette.hairline)
                     .swipeActions(edge: .leading, allowsFullSwipe: true) { leadingActions(message) }
                     .swipeActions(edge: .trailing, allowsFullSwipe: true) { trailingActions(message) }

@@ -16,7 +16,7 @@ struct SnoozePicker: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
                 VStack(alignment: .leading, spacing: 6) {
-                    Eyebrow(text: "Snooze", color: Palette.snooze)
+                    Eyebrow(text: "Snooze", color: Palette.snoozeInk)
                     DisplayTitle(text: "Bring it back…", size: 28)
                     Text(message.subject).font(.system(.subheadline)).foregroundStyle(Palette.ink2).lineLimit(1)
                 }
@@ -75,7 +75,7 @@ struct SnoozePicker: View {
             }
             .padding(Metrics.gutter)
         }
-        .background(Palette.cream)
+        .background(Palette.chrome)
         .presentationDetents([.medium, .large])
         .presentationDragIndicator(.visible)
         #if os(macOS)
@@ -103,7 +103,7 @@ struct NotificationPrimer: View {
                 .buttonStyle(PillButtonStyle(kind: .secondary))
         }
         .padding(28)
-        .background(Palette.cream)
+        .background(Palette.chrome)
         .presentationDetents([.medium])
         #if os(macOS)
         .frame(width: 420)

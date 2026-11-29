@@ -10,9 +10,9 @@ struct MessageRow: View {
                 Avatar(address: message.from)
                 if !message.isRead {
                     Circle()
-                        .fill(Palette.blue)
+                        .fill(Palette.ink)
                         .frame(width: 12, height: 12)
-                        .overlay(Circle().strokeBorder(Palette.cream, lineWidth: 2))
+                        .overlay(Circle().strokeBorder(Palette.paper, lineWidth: 2))
                         .offset(x: -2, y: -2)
                         .accessibilityHidden(true)
                 }
@@ -32,7 +32,7 @@ struct MessageRow: View {
                         Label(Formatters.wake(until), systemImage: "clock.fill")
                             .labelStyle(.titleAndIcon)
                             .font(.system(.caption, weight: .semibold))
-                            .foregroundStyle(Palette.snooze)
+                            .foregroundStyle(Palette.snoozeInk)
                             .lineLimit(1)
                     } else {
                         Text(Formatters.shortDate(message.date))

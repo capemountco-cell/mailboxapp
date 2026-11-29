@@ -32,19 +32,27 @@ extension Color {
 }
 
 enum Palette {
-    static let cream = Color.dynamic(light: 0xFBF6EC, dark: 0x16130F)
-    static let paper = Color.dynamic(light: 0xFFFDF8, dark: 0x201C16)
-    static let sunk = Color.dynamic(light: 0xF3ECDF, dark: 0x2A251E)
-    static let ink = Color.dynamic(light: 0x1E1A16, dark: 0xF6F0E6)
-    static let ink2 = Color.dynamic(light: 0x6B6258, dark: 0xB0A698)
-    static let ink3 = Color.dynamic(light: 0x9A9084, dark: 0x7D7468)
-    static let hairline = Color.dynamic(light: 0xE9DFCD, dark: 0x352F27)
+    // Captain-style structure, always light: a warm sand frame ("chrome") with content on
+    // a lighter paper sheet, small shade steps instead of shadows, and black ink as the one
+    // "do this" colour. The app always uses this light look (no dark theme).
+    static let chrome = Color(hex: 0xEFE7D8)     // window frame / sidebar
+    static let track = Color(hex: 0xE6DCCA)      // segmented-control track, selected sidebar row
+    static let cream = Color(hex: 0xFBF6EC)
+    static let paper = Color(hex: 0xFFFDF8)      // the content sheet
+    static let raised = Color(hex: 0xF8F2E7)     // buttons and cards sitting on paper
+    static let sunk = Color(hex: 0xF1E9DA)       // selected row on paper
+    static let ink = Color(hex: 0x1E1A16)
+    static let ink2 = Color(hex: 0x6B6258)
+    static let ink3 = Color(hex: 0x7A7064)
+    static let hairline = Color(hex: 0xE3D8C4)
+    static let hairlineStrong = Color(hex: 0xDDD1BC)
 
-    static let blue = Color(hex: 0x2B8BE0)      // Mailbox blue
-    static let archive = Color(hex: 0x3DB862)   // swipe right
-    static let snooze = Color(hex: 0xF2B230)    // swipe left
-    static let trash = Color(hex: 0xE5533D)     // long swipe right
-    static let list = Color(hex: 0xC48A58)      // long swipe left
+    static let blue = Color(hex: 0x2B7FD1)      // Mailbox blue
+    static let archive = Color(hex: 0x2E8A4E)   // swipe right
+    static let snooze = Color(hex: 0xE0A21C)    // swipe left
+    static let snoozeInk = Color(hex: 0x8A6200)  // snooze colour for text and icons on light
+    static let trash = Color(hex: 0xD9472F)     // long swipe right
+    static let list = Color(hex: 0xB07A4A)      // long swipe left
     static let hotStart = Color(hex: 0xFF9A3C)
     static let hotMid = Color(hex: 0xFF4D6D)
     static let hotEnd = Color(hex: 0xD6246E)
@@ -160,8 +168,8 @@ struct PillButtonStyle: ButtonStyle {
             .foregroundStyle(foreground)
             .background(background)
             .clipShape(Capsule())
-            .overlay(Capsule().strokeBorder(kind == .secondary ? Palette.hairline : .clear, lineWidth: 1))
-            .shadow(color: shadow, radius: configuration.isPressed ? 4 : 14, y: configuration.isPressed ? 2 : 8)
+            .overlay(Capsule().strokeBorder(kind == .secondary ? Palette.hairlineStrong : .clear, lineWidth: 1))
+            .shadow(color: shadow, radius: configuration.isPressed ? 2 : 6, y: configuration.isPressed ? 1 : 3)
             .scaleEffect(configuration.isPressed ? 0.98 : 1)
             .animation(.spring(response: 0.25, dampingFraction: 0.8), value: configuration.isPressed)
             .contentShape(Capsule())
@@ -178,7 +186,7 @@ struct PillButtonStyle: ButtonStyle {
     @ViewBuilder private var background: some View {
         switch kind {
         case .primary: Palette.ink
-        case .secondary: Palette.paper
+        case .secondary: Palette.raised
         case .hot: Palette.hot
         case .destructive: Palette.trash
         }
@@ -186,9 +194,9 @@ struct PillButtonStyle: ButtonStyle {
 
     private var shadow: Color {
         switch kind {
-        case .secondary: return .black.opacity(0.04)
-        case .hot: return Palette.hotMid.opacity(0.35)
-        default: return .black.opacity(0.15)
+        case .secondary: return .clear
+        case .hot: return Palette.hotMid.opacity(0.25)
+        default: return .black.opacity(0.10)
         }
     }
 }
@@ -207,8 +215,8 @@ struct CircleIconButton: View {
                 .font(.system(size: 18, weight: .semibold))
                 .foregroundStyle(filled ? .white : tint)
                 .frame(width: Metrics.tap, height: Metrics.tap)
-                .background(filled ? AnyShapeStyle(tint) : AnyShapeStyle(Palette.paper), in: Circle())
-                .overlay(Circle().strokeBorder(filled ? .clear : Palette.hairline, lineWidth: 1))
+                .background(filled ? AnyShapeStyle(tint) : AnyShapeStyle(Palette.raised), in: Circle())
+                .overlay(Circle().strokeBorder(filled ? .clear : Palette.hairlineStrong, lineWidth: 1))
                 .contentShape(Circle())
         }
         .buttonStyle(.plain)
@@ -255,8 +263,8 @@ struct Chip: View {
             .padding(.horizontal, 16)
             .frame(minHeight: 40)
             .foregroundStyle(selected ? Palette.cream : Palette.ink)
-            .background(selected ? Palette.ink : Palette.paper, in: Capsule())
-            .overlay(Capsule().strokeBorder(selected ? .clear : Palette.hairline, lineWidth: 1))
+            .background(selected ? Palette.ink : Palette.raised, in: Capsule())
+            .overlay(Capsule().strokeBorder(selected ? .clear : Palette.hairlineStrong, lineWidth: 1))
             .contentShape(Capsule())
         }
         .buttonStyle(.plain)
@@ -264,7 +272,7 @@ struct Chip: View {
     }
 }
 
-/// Paper card with soft border.
+/// Card: one small shade step up from the paper it sits on, with a hairline.
 struct Card<Content: View>: View {
     @ViewBuilder var content: Content
 
@@ -272,8 +280,25 @@ struct Card<Content: View>: View {
         content
             .padding(18)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Palette.paper, in: RoundedRectangle(cornerRadius: Metrics.radius, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: Metrics.radius, style: .continuous).strokeBorder(Palette.hairline, lineWidth: 1))
+            .background(Palette.raised, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(Palette.hairline, lineWidth: 1))
+    }
+}
+
+extension View {
+    /// The Captain-style content panel: paper, inset from the sand frame, rounded, hairline edge.
+    /// `phone` rounds only the top corners and runs to the bottom of the screen.
+    func paperSheet(phone: Bool = false) -> some View {
+        let shape = UnevenRoundedRectangle(
+            topLeadingRadius: phone ? 22 : 12, bottomLeadingRadius: phone ? 0 : 12,
+            bottomTrailingRadius: phone ? 0 : 12, topTrailingRadius: phone ? 22 : 12, style: .continuous)
+        return self
+            .background(Palette.paper)
+            .clipShape(shape)
+            .overlay(shape.strokeBorder(Palette.hairline, lineWidth: 1))
+            .padding(.horizontal, 8)
+            .padding(.vertical, phone ? 0 : 8)
+            .ignoresSafeArea(edges: phone ? .bottom : [])
     }
 }
 
@@ -347,8 +372,8 @@ struct SearchField: View {
         }
         .padding(.leading, 16)
         .frame(minHeight: 48)
-        .background(Palette.paper, in: Capsule())
-        .overlay(Capsule().strokeBorder(Palette.hairline))
+        .background(Palette.raised, in: Capsule())
+        .overlay(Capsule().strokeBorder(Palette.hairlineStrong))
     }
 }
 

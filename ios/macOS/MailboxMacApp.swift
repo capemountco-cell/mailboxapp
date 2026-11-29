@@ -12,7 +12,8 @@ struct MailboxMacApp: App {
                 if model.hasAccounts { MacRootView() } else { OnboardingView() }
             }
             .environment(model)
-            .tint(Palette.blue)
+            .tint(Palette.ink)
+            .preferredColorScheme(.light)
             .frame(minWidth: 900, minHeight: 600)
             .onAppear { model.startAutoRefresh(every: 120) }
         }
@@ -31,6 +32,7 @@ struct MailboxMacApp: App {
         MenuBarExtra {
             MenuBarPanel()
                 .environment(model)
+                .preferredColorScheme(.light)
                 .onAppear { model.startAutoRefresh(every: 120) }
         } label: {
             MenuBarLabel(summary: model.summary)
@@ -40,6 +42,7 @@ struct MailboxMacApp: App {
         Settings {
             NavigationStack { SettingsView() }
                 .environment(model)
+                .preferredColorScheme(.light)
                 .frame(width: 560, height: 640)
         }
     }
