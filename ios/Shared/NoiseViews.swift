@@ -46,12 +46,15 @@ struct NoiseView: View {
                     }
                 }
 
+                ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 8) {
                     Chip(title: "All", count: total, selected: filter == nil) { filter = nil }
                     Chip(title: "Newsletters", count: model.count(.noise, category: .newsletter, unreadOnly: false),
                          color: Palette.list, selected: filter == .newsletter) { filter = filter == .newsletter ? nil : .newsletter }
                     Chip(title: "Receipts", count: model.count(.noise, category: .receipt, unreadOnly: false),
                          color: Palette.archive, selected: filter == .receipt) { filter = filter == .receipt ? nil : .receipt }
+                }
+                .fixedSize()
                 }
 
                 if let note {

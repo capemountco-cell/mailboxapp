@@ -38,8 +38,8 @@ struct MacRootView: View {
     var body: some View {
         @Bindable var model = model
         NavigationSplitView {
-            List(selection: $sidebar) {
-                Section {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 2) {
                     sidebarRow(.folder(.inbox), symbol: MailFolder.inbox.symbol, color: Palette.blue, count: model.count(.inbox))
                     sidebarRow(.folder(.later), symbol: MailFolder.later.symbol, color: Palette.snooze, count: model.count(.later, unreadOnly: false))
                     sidebarRow(.folder(.noise), symbol: MailFolder.noise.symbol, color: Palette.list, count: model.count(.noise))
@@ -47,18 +47,21 @@ struct MacRootView: View {
                     sidebarRow(.folder(.spam), symbol: MailFolder.spam.symbol, color: Palette.ink2, count: model.count(.spam))
                     sidebarRow(.drafts, symbol: "doc.text", color: Palette.ink2, count: model.drafts.count)
                     sidebarRow(.folder(.sent), symbol: MailFolder.sent.symbol, color: Palette.ink2, count: 0)
-                }
-                Section("Sorted for you") {
+                    Text("Sorted for you")
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(Palette.ink3)
+                        .padding(.horizontal, 12)
+                        .padding(.top, 18)
+                        .padding(.bottom, 4)
                     ForEach([MailCategory.important, .alert, .everyday], id: \.self) { c in
                         sidebarRow(.category(c), symbol: c.symbol, color: Palette.color(for: c), count: model.count(.inbox, category: c))
                     }
                 }
+                .padding(.horizontal, 10)
+                .padding(.vertical, 10)
             }
-            .listStyle(.sidebar)
-            .scrollContentBackground(.hidden)
             .background(Palette.chrome)
-            .tint(Palette.ink)
-            .navigationSplitViewColumnWidth(min: 200, ideal: 220)
+            .navigationSplitViewColumnWidth(min: 200, ideal: 220, max: 280)
         } content: {
             VStack(spacing: 0) {
                 VStack(alignment: .leading, spacing: 6) {
@@ -86,9 +89,9 @@ struct MacRootView: View {
                              folder: sidebar?.folder ?? .inbox, selection: $selection, onSnooze: { snoozing = $0 })
                 }
             }
+            .frame(minWidth: 360, idealWidth: 420)
             .paperSheet()
             .background(Palette.chrome)
-            .navigationSplitViewColumnWidth(min: 340, ideal: 400)
             .searchable(text: $search, placement: .toolbar, prompt: "Describe an email or file…")
             .toolbar {
                 ToolbarItemGroup {
@@ -100,6 +103,7 @@ struct MacRootView: View {
                         .help("New email (⌘N)")
                 }
             }
+            .navigationSplitViewColumnWidth(min: 380, ideal: 440, max: 620)
         } detail: {
             if let selection {
                 MessageDetail(messageID: selection, onSnooze: { snoozing = $0 }, onReply: reply)
@@ -136,15 +140,31 @@ struct MacRootView: View {
     }
 
     private func sidebarRow(_ item: SidebarItem, symbol: String, color: Color, count: Int) -> some View {
-        HStack {
-            Label { Text(item.title) } icon: { Image(systemName: symbol).foregroundStyle(color) }
-            Spacer()
-            if count > 0 {
-                Text("\(count)").font(.system(.caption, design: .rounded, weight: .bold)).foregroundStyle(Palette.ink2)
+        let selected = sidebar == item
+        return Button { sidebar = item } label: {
+            HStack(spacing: 10) {
+                Image(systemName: symbol)
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundStyle(color)
+                    .frame(width: 20)
+                Text(item.title)
+                    .font(.system(size: 14, weight: selected ? .semibold : .regular))
+                    .foregroundStyle(Palette.ink)
+                    .lineLimit(1)
+                Spacer(minLength: 4)
+                if count > 0 {
+                    Text("\(count)")
+                        .font(.system(size: 12, weight: .bold, design: .rounded))
+                        .foregroundStyle(Palette.ink2)
+                }
             }
+            .padding(.horizontal, 12)
+            .frame(maxWidth: .infinity, minHeight: 34, alignment: .leading)
+            .background(selected ? Palette.track : .clear, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .contentShape(Rectangle())
         }
-        .tag(item)
-        .frame(minHeight: 30)
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(selected ? .isSelected : [])
     }
 
     private func reply(_ message: MailMessage, _ quick: String?) {

@@ -29,6 +29,7 @@ struct MessageRow: View {
                         .font(.system(size: 16, weight: message.isRead ? .medium : .bold))
                         .foregroundStyle(Palette.ink)
                         .lineLimit(1)
+                        .layoutPriority(1)
                     if message.isFlagged {
                         Image(systemName: "star.fill").font(.caption2).foregroundStyle(Palette.snoozeInk)
                             .accessibilityLabel("Starred")
@@ -40,11 +41,14 @@ struct MessageRow: View {
                     Spacer(minLength: 6)
                     if let label {
                         Text(label.0).font(.system(size: 12, weight: .semibold)).foregroundStyle(label.1).lineLimit(1)
+                            .fixedSize()
                     }
                     if message.folder != .later {
                         Text(Formatters.shortDate(message.date))
                             .font(.system(size: 13))
                             .foregroundStyle(Palette.ink2)
+                            .lineLimit(1)
+                            .fixedSize()
                     }
                 }
                 // One line: the summary if we have one, otherwise the subject.
@@ -53,6 +57,7 @@ struct MessageRow: View {
                     .foregroundStyle(message.isRead ? Palette.ink2 : Palette.ink)
                     .lineLimit(1)
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
         .frame(minHeight: 76)
         .contentShape(Rectangle())
