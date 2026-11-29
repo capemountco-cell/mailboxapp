@@ -184,6 +184,52 @@ public struct MailEngine: Sendable {
         return .unavailable
     }
 
+    /// Searches mail beyond what's on the device, using the provider's own search
+    /// (Gmail's search language on Gmail). Runs from the device straight to the provider.
+    public func searchProvider(_ q: SearchQuery, account: MailAccount, password: String, roles: MailboxRoles,
+                               filter: SpamFilter, knownIDs: Set<String>, limit: Int = 40) async throws -> [MailMessage] {
+        try await session(account, password: password) { client in
+            let caps = await client.capabilities
+            let gmail = account.provider == .gmail || caps.contains("X-GM-EXT-1")
+            var boxes: [(String, MailFolder)] = []
+            if gmail, let all = roles.archive { boxes = [(all, .archive)] }
+            else {
+                boxes = [(roles.inbox, .inbox)]
+                if let a = roles.archive { boxes.append((a, .archive)) }
+            }
+            var out: [MailMessage] = []
+            for (box, folder) in boxes {
+                try await client.select(box, readOnly: true)
+                let criteria = gmail
+                    ? "X-GM-RAW \(IMAPParse.quote(ProviderSearch.ascii(ProviderSearch.gmailQuery(q))))"
+                    : ProviderSearch.imapCriteria(q)
+                var uids = try await client.search(criteria)
+                uids.sort()
+                let wanted = uids.suffix(limit).filter { !knownIDs.contains("\(account.id)|\(box)|\($0)") }
+                guard !wanted.isEmpty else { continue }
+                let fetched = try await client.fetchSummaries(uids: Array(wanted))
+                out += fetched.map {
+                    var m = MessageBuilder.build(fetched: $0, account: account, serverMailbox: box, folder: folder, filter: filter)
+                    if m.folder == .inbox && folder == .archive { m.folder = .archive }
+                    return m
+                }
+            }
+            return out.sorted { $0.date > $1.date }
+        }
+    }
+
+    /// Downloads one attachment's bytes (only that file, not the whole email).
+    public func download(_ attachment: AttachmentInfo, of message: MailMessage, account: MailAccount, password: String) async throws -> Data {
+        guard let section = attachment.section else { throw MailError.protocolError("This file can't be downloaded separately.") }
+        return try await session(account, password: password) { client in
+            try await client.select(message.serverMailbox, readOnly: true)
+            guard let raw = try await client.fetchPart(uid: message.uid, section: section) else {
+                throw MailError.protocolError("The file wasn't found on the server.")
+            }
+            return BodyStructure.decode(raw, encoding: attachment.encoding)
+        }
+    }
+
     public func setFlag(_ flag: String, on: Bool, message: MailMessage, account: MailAccount, password: String) async throws {
         try await session(account, password: password) { client in
             try await client.select(message.serverMailbox)

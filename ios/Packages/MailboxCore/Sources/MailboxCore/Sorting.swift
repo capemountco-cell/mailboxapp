@@ -115,11 +115,12 @@ public enum MessageBuilder {
         let subject = headers.decoded("subject").map { $0.trimmingCharacters(in: .whitespaces) } ?? ""
         let partial = Charset.decode(fetched.partialText ?? Data(), charset: "utf-8")
         let snippet = MIMEParser.snippet(headers: headers, partialBody: partial)
+        let searchText = MIMEParser.searchText(headers: headers, partialBody: partial)
         let date = MailDate.parse(headers["date"]) ?? fetched.internalDate ?? Date()
         let messageID = headers["message-id"]?.trimmingCharacters(in: .whitespaces) ?? ""
         let refs = (headers["references"] ?? "").split(separator: " ").map(String.init).filter { $0.hasPrefix("<") }
         let contentType = HeaderValue(headers["content-type"] ?? "text/plain")
-        let hasAttachments = contentType.value == "multipart/mixed"
+        let hasAttachments = !fetched.attachments.isEmpty || (fetched.attachments.isEmpty && fetched.header != nil && contentType.value == "multipart/mixed" && fetched.size > 60_000)
         let me = account.email.lowercased()
         let toMe = (to + cc).contains { $0.address.lowercased() == me }
 
@@ -151,7 +152,9 @@ public enum MessageBuilder {
             hasAttachments: hasAttachments, isBulk: bulk,
             spamReasons: verdict.reasons,
             unsubscribe: UnsubscribeInfo.parse(headers["list-unsubscribe"], post: headers["list-unsubscribe-post"]),
-            newSender: isNew ? true : nil
+            newSender: isNew ? true : nil,
+            attachments: fetched.attachments.isEmpty ? nil : fetched.attachments,
+            searchText: searchText.isEmpty ? nil : searchText
         )
     }
 }

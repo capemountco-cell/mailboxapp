@@ -126,6 +126,10 @@ public struct MailMessage: Codable, Hashable, Identifiable, Sendable {
     /// First time we've seen this person (shown in the screener). Optional for older saved data.
     public var newSender: Bool?
     public var isNewSender: Bool { newSender ?? false }
+    /// Files attached to this email (names and types only; the files stay on the server until opened).
+    public var attachments: [AttachmentInfo]?
+    /// The first few thousand characters of the email's text, kept on the device for search.
+    public var searchText: String?
     /// Plain-language reasons the filter flagged this message.
     public var spamReasons: [String]
 
@@ -136,7 +140,8 @@ public struct MailMessage: Codable, Hashable, Identifiable, Sendable {
         folder: MailFolder = .inbox, category: MailCategory = .everyday, spamScore: Double = 0,
         gist: String? = nil, snoozedUntil: Date? = nil, references: [String] = [],
         hasAttachments: Bool = false, isBulk: Bool = false, spamReasons: [String] = [],
-        unsubscribe: UnsubscribeInfo? = nil, newSender: Bool? = nil
+        unsubscribe: UnsubscribeInfo? = nil, newSender: Bool? = nil,
+        attachments: [AttachmentInfo]? = nil, searchText: String? = nil
     ) {
         self.id = id
         self.accountID = accountID
@@ -163,6 +168,8 @@ public struct MailMessage: Codable, Hashable, Identifiable, Sendable {
         self.spamReasons = spamReasons
         self.unsubscribe = unsubscribe
         self.newSender = newSender
+        self.attachments = attachments
+        self.searchText = searchText
     }
 }
 
@@ -183,10 +190,22 @@ public struct AttachmentInfo: Codable, Hashable, Sendable {
     public var filename: String
     public var mimeType: String
     public var size: Int
+    /// IMAP part number (e.g. "2" or "1.2") so just this file can be downloaded later.
+    public var section: String?
+    /// Transfer encoding of the part ("base64", "quoted-printable", ...).
+    public var encoding: String?
 
-    public init(filename: String, mimeType: String, size: Int) {
+    public init(filename: String, mimeType: String, size: Int, section: String? = nil, encoding: String? = nil) {
         self.filename = filename
         self.mimeType = mimeType
         self.size = size
+        self.section = section
+        self.encoding = encoding
+    }
+
+    /// Lower-cased file extension ("pdf"), empty if none.
+    public var fileExtension: String {
+        guard let dot = filename.lastIndex(of: ".") else { return "" }
+        return String(filename[filename.index(after: dot)...]).lowercased()
     }
 }

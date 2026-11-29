@@ -72,7 +72,9 @@ struct MacRootView: View {
                 if sidebar?.folder == .inbox && search.isEmpty {
                     ScreenerStrip(onOpen: { selection = $0.id })
                 }
-                if sidebar == .folder(.noise) {
+                if !search.trimmingCharacters(in: .whitespaces).isEmpty {
+                    SearchResultsView(text: search, onOpen: { selection = $0.id }, onSuggestion: { search = $0 })
+                } else if sidebar == .folder(.noise) {
                     NoiseView(search: search, onOpen: { selection = $0.id }, onShowSpam: { sidebar = .folder(.spam) })
                 } else {
                     MailList(messages: model.messages(in: sidebar?.folder ?? .inbox, category: sidebar?.category, search: search),
@@ -82,7 +84,7 @@ struct MacRootView: View {
             .paperSheet()
             .background(Palette.chrome)
             .navigationSplitViewColumnWidth(min: 340, ideal: 400)
-            .searchable(text: $search, placement: .toolbar, prompt: "Search mail")
+            .searchable(text: $search, placement: .toolbar, prompt: "Describe an email or file…")
             .toolbar {
                 ToolbarItemGroup {
                     Button { Task { await model.refresh() } } label: {

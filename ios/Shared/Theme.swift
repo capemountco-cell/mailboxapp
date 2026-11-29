@@ -359,7 +359,7 @@ struct SearchField: View {
     var body: some View {
         HStack(spacing: 10) {
             Image(systemName: "magnifyingglass").foregroundStyle(Palette.ink3)
-            TextField("Search mail", text: $text)
+            TextField("Describe an email or file…", text: $text)
                 .textFieldStyle(.plain)
                 .font(.system(.body))
                 .foregroundStyle(Palette.ink)

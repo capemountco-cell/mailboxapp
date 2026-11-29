@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 
-import { sanitizeItems, suggestReplies, triage } from "@/server/assist";
+import { sanitizeItems, suggestReplies, triage, understandSearch } from "@/server/assist";
 
 // POST /api/assist  — used by the Mailbox iOS and Mac apps.
 // Body: { task: "triage", items: [...] } or { task: "replies", item: {...} }
@@ -31,6 +31,12 @@ export const Route = createFileRoute("/api/assist")({
         if (payload["task"] === "triage") {
           const results = await triage(sanitizeItems(payload["items"]));
           return json({ results: results ?? [], ok: results !== null });
+        }
+        if (payload["task"] === "search") {
+          const query = typeof payload["query"] === "string" ? payload["query"] : "";
+          const today = typeof payload["today"] === "string" ? payload["today"] : new Date().toISOString().slice(0, 10);
+          const search = await understandSearch(query, today);
+          return json({ search, ok: search !== null });
         }
         if (payload["task"] === "replies") {
           const [item] = sanitizeItems([payload["item"]]);

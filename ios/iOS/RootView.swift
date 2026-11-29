@@ -44,7 +44,9 @@ struct RootView: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(.horizontal, Metrics.gutter)
                     }
-                    if folder == .noise {
+                    if !search.trimmingCharacters(in: .whitespaces).isEmpty {
+                        SearchResultsView(text: search, onOpen: { path.append($0.id) }, onSuggestion: { search = $0 })
+                    } else if folder == .noise {
                         NoiseView(search: search, onOpen: { path.append($0.id) },
                                   onShowSpam: { withAnimation { folder = .spam } })
                     } else {

@@ -470,6 +470,16 @@ public enum MIMEParser {
         return makeSnippet(body, limit: limit)
     }
 
+    /// Plain text kept on the device for search (first ~4,000 characters, whitespace collapsed).
+    public static func searchText(headers: MailHeaders, partialBody: String, limit: Int = 4000) -> String {
+        var raw = ""
+        for f in headers.fields { raw += "\(f.name): \(f.value)\n" }
+        raw += "\n" + partialBody
+        let body = extractBody(from: raw).plainText
+        let collapsed = body.split(whereSeparator: { $0.isWhitespace }).joined(separator: " ")
+        return String(collapsed.prefix(limit))
+    }
+
     public static func makeSnippet(_ text: String, limit: Int = 180) -> String {
         let lines = text.split(separator: "\n").map { $0.trimmingCharacters(in: .whitespaces) }
             .filter { !$0.isEmpty && !$0.hasPrefix(">") }

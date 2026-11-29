@@ -31,12 +31,16 @@ const items: [string, string][] = [
     "The filter that decides between Inbox, Noise and Spam runs on your device and learns from your choices on your device. With “Tidy my inbox everywhere” on, Mailbox moves Noise and Spam into folders in your own email account so other apps stay clean. Nothing is deleted.",
   ],
   [
+    "Search",
+    "Searching happens on your device. If smart features are on, the words you type are sent to Mailbox's server to understand what you mean (like \"last month\" or \"from Jordan\"); your emails never are. Older mail is searched by asking your email provider directly from your device.",
+  ],
+  [
     "Unsubscribing",
     "When you tap Unsubscribe, Mailbox uses the sender's own unsubscribe link or address, sent from your device. Some senders ask you to confirm on their website.",
   ],
   [
     "Smart sorting (optional)",
-    "When Smart sorting is on, the sender, subject and a short preview (up to about 600 characters) of new emails — plus the text of an email you open, for quick replies — are sent securely to Mailbox's server to double-check spam, write one-line summaries and suggest replies. It's processed to give you an answer and isn't stored by Mailbox or used for advertising. You can turn it off any time in Settings.",
+    "When Smart sorting is on, the sender, subject and a short preview (up to about 600 characters) of new emails — plus the text of an email you open, for quick replies, and the words you type into search (never the emails themselves) — are sent securely to Mailbox's server to double-check spam, write one-line summaries and suggest replies. It's processed to give you an answer and isn't stored by Mailbox or used for advertising. You can turn it off any time in Settings.",
   ],
   [
     "Tracking",
