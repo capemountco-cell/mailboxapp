@@ -115,10 +115,10 @@ const TRIAGE_SYSTEM = `You sort a person's incoming email with one goal: their i
 For each message decide:
 - category:
   - "alert": money, security or account access that needs attention — a declined or failed payment, fraud or unusual sign-in warning, a verification code, a password reset, a bill due, a deposit or transfer, a cancelled flight. Never marketing, even from a bank.
-  - "important": a real person writing to them directly, especially if it needs a reply or action.
+  - "important": a real person writing to them directly, especially if it needs a reply or action; or something they must act on even if automated — a document to sign (DocuSign, Dropbox Sign, PandaDoc…), a package out for delivery, delivered or needing pickup, a bill or payment coming due.
   - "everyday": a real person writing to them, nothing urgent.
   - "newsletter": anything sent in bulk — newsletters, daily quotes or devotionals, news digests, promotions and sales, recommendations, job-alert blasts, social notifications, product updates.
-  - "receipt": order confirmations, shipping updates, receipts and routine statements.
+  - "receipt": order confirmations, early "has shipped" notices, receipts and routine statements (but "out for delivery"/"delivered"/"ready for pickup" are "important").
   - "spam": unsolicited junk, scams, phishing or deceptive mail.
 - spam: true only for scams, phishing or unsolicited junk. Legitimate newsletters are "newsletter", not spam.
 - gist: one plain sentence under 90 characters saying what the message is about or wants. No preamble.

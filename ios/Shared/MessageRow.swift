@@ -1,8 +1,17 @@
 import SwiftUI
 import MailboxCore
 
+/// By default only emails that matter get a coloured circle: important, and money & security.
+enum AvatarPolicy {
+    static let key = "showAllSenderInitials"
+    static func shows(_ m: MailMessage, all: Bool) -> Bool {
+        all || m.category == .important || m.category == .alert
+    }
+}
+
 struct MessageRow: View {
     let message: MailMessage
+    @AppStorage(AvatarPolicy.key) private var allAvatars = false
 
     /// Short label shown beside the time, only when it carries meaning.
     private var label: (String, Color)? {
@@ -22,7 +31,9 @@ struct MessageRow: View {
                 .fill(message.isRead ? Color.clear : Palette.blue)
                 .frame(width: 8, height: 8)
                 .accessibilityHidden(true)
-            Avatar(address: message.from, size: 36)
+            if AvatarPolicy.shows(message, all: allAvatars) {
+                Avatar(address: message.from, size: 36)
+            }
             VStack(alignment: .leading, spacing: 3) {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     Text(message.from.displayName)
@@ -68,57 +79,105 @@ struct MessageRow: View {
 }
 
 #if os(macOS)
-/// Mac row from the design: coloured initials, name with an unread dot, subject, then the short summary.
+/// Mac row: tinted initials, name, subject, one-line summary and tags. Hover it and
+/// Archive / Later appear at its right end — zero travel to triage (Fitts's law).
 struct MacMessageRow: View {
     let message: MailMessage
     let selected: Bool
+    var onArchive: () -> Void = {}
+    var onLater: () -> Void = {}
+    @State private var hovering = false
+    @AppStorage(AvatarPolicy.key) private var allAvatars = false
+    private var files: [AttachmentInfo] { message.attachments ?? [] }
+
+    private var timeText: String {
+        if message.folder == .later, let until = message.snoozedUntil { return Formatters.wake(until) }
+        return Formatters.shortDate(message.date)
+    }
+
+    private func rowButton(_ symbol: String, tint: Color, help: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: symbol)
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(tint)
+                .frame(width: 30, height: 30)
+                .background(Palette.paper, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(Palette.hairline))
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .help(help)
+    }
+
+    private var tag: (String, Color, Color)? {
+        if message.folder == .later, let until = message.snoozedUntil { return ("Back \(Formatters.wake(until))", Palette.snoozeInk, Palette.snoozeTint) }
+        if message.isNewSender { return ("New sender", Color(hex: 0x1F4FB8), Color(hex: 0xE3EBFD)) }
+        switch message.category {
+        case .important: return ("Important", Palette.importantInk, Palette.importantTint)
+        case .alert: return ("Money & security", Palette.moneyInk, Palette.moneyTint)
+        default: return nil
+        }
+    }
 
     var body: some View {
+        // Calm row: one bold thing (unread sender), subject in regular, summary in grey.
         HStack(alignment: .top, spacing: 12) {
-            Avatar(address: message.from, size: 38, colored: true)
-            VStack(alignment: .leading, spacing: 2) {
-                HStack(alignment: .firstTextBaseline, spacing: 6) {
-                    if !message.isRead {
-                        Circle().fill(Palette.ink).frame(width: 6, height: 6)
-                            .alignmentGuide(.firstTextBaseline) { d in d[.bottom] - 1 }
-                            .accessibilityHidden(true)
-                    }
+            Circle()
+                .fill(message.isRead ? Color.clear : Palette.blue)
+                .frame(width: 6, height: 6)
+                .padding(.top, AvatarPolicy.shows(message, all: allAvatars) ? 14 : 7)
+                .accessibilityHidden(true)
+            if AvatarPolicy.shows(message, all: allAvatars) {
+                Avatar(address: message.from, size: 34)
+            }
+            VStack(alignment: .leading, spacing: 3) {
+                HStack(alignment: .center, spacing: 6) {
                     Text(message.from.displayName)
                         .font(.system(size: 14, weight: message.isRead ? .medium : .semibold))
-                        .foregroundStyle(Palette.ink)
+                        .foregroundStyle(message.isRead ? Color(hex: 0x3A393F) : Palette.ink)
                         .lineLimit(1)
                         .layoutPriority(1)
                     if message.isFlagged {
                         Image(systemName: "star.fill").font(.system(size: 10)).foregroundStyle(Palette.snoozeInk)
                     }
-                    if message.hasAttachments {
-                        Image(systemName: "paperclip").font(.system(size: 10)).foregroundStyle(Palette.ink2)
+                    if !files.isEmpty {
+                        Image(systemName: "paperclip").font(.system(size: 10, weight: .semibold)).foregroundStyle(Palette.ink3)
                     }
                     Spacer(minLength: 6)
-                    Text(message.folder == .later ? (message.snoozedUntil.map(Formatters.wake) ?? "") : Formatters.shortDate(message.date))
-                        .font(.system(size: 12))
-                        .foregroundStyle(Palette.ink2)
-                        .lineLimit(1)
-                        .fixedSize()
+                    if hovering {
+                        rowButton("checkmark", tint: Palette.ink,
+                                  help: message.folder == .inbox || message.folder == .later ? "Archive" : "Move to Inbox", action: onArchive)
+                        rowButton("clock", tint: Palette.snoozeInk, help: "Later", action: onLater)
+                    } else {
+                        Text(timeText)
+                            .font(.system(size: 12))
+                            .foregroundStyle(Palette.ink3)
+                            .lineLimit(1)
+                            .fixedSize()
+                    }
                 }
+                .frame(height: 20)
                 Text(message.subject.isEmpty ? "(no subject)" : message.subject)
-                    .font(.system(size: 13.5, weight: message.isRead ? .regular : .semibold))
-                    .foregroundStyle(Palette.ink)
+                    .font(.system(size: 14))
+                    .foregroundStyle(message.isRead ? Color(hex: 0x3A393F) : Palette.ink)
                     .lineLimit(1)
                 Text(message.gist ?? message.snippet)
                     .font(.system(size: 13))
-                    .foregroundStyle(Palette.ink2)
+                    .foregroundStyle(Palette.ink3)
                     .lineLimit(1)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .padding(.horizontal, 10)
-        .padding(.vertical, 10)
-        .background(selected ? Palette.sunk : .clear, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .padding(.horizontal, 12)
+        .padding(.vertical, 14)
+        .background(selected ? Palette.raised : .clear, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
         .contentShape(Rectangle())
+        .onHover { h in withAnimation(.easeOut(duration: 0.12)) { hovering = h } }
         .accessibilityElement(children: .combine)
         .accessibilityLabel("\(message.isRead ? "" : "Unread. ")\(message.from.displayName). \(message.subject). \(message.gist ?? message.snippet)")
         .accessibilityAddTraits(selected ? [.isSelected, .isButton] : .isButton)
+        .accessibilityAction(named: "Archive", onArchive)
+        .accessibilityAction(named: "Later", onLater)
     }
 }
 #endif

@@ -68,6 +68,34 @@ public enum Categorizer {
         return authenticated(headers)
     }
 
+    /// Things you have to act on, even when they come from automated senders:
+    /// documents to sign, packages arriving, bills coming due.
+    static let actionPhrases = [
+        // signatures
+        "please docusign", "review and sign", "signature requested", "signature request", "awaiting your signature",
+        "needs your signature", "sign the document", "please sign", "ready for signature", "requests your signature",
+        "has sent you a document", "sent you a document to review",
+        // packages
+        "out for delivery", "has been delivered", "was delivered", "package delivered", "delivered today",
+        "arriving today", "delivery attempt", "ready for pickup", "delivery exception", "missed delivery",
+        // bills
+        "payment due", "bill is due", "invoice is due", "is past due", "payment is overdue",
+    ]
+    static let signatureDomains = ["docusign.net", "docusign.com", "hellosign.com", "dropboxsign.com", "pandadoc.com",
+                                   "echosign.com", "adobesign.com", "signnow.com"]
+
+    /// A document to sign, a package arriving, a bill due — from a sender that checks out.
+    public static func needsAction(subject: String, snippet: String, from: EmailAddress, headers: MailHeaders, bulk: Bool) -> Bool {
+        let domain = from.address.split(separator: "@").last.map { $0.lowercased() } ?? ""
+        let text = " " + (subject + " " + snippet).lowercased() + " "
+        let lookIn = bulk ? " " + subject.lowercased() + " " : text
+        let fromSigningService = signatureDomains.contains { domain == $0 || domain.hasSuffix("." + $0) }
+        let hit = fromSigningService || actionPhrases.contains { lookIn.contains($0) }
+        guard hit else { return false }
+        if !fromSigningService && promoWords.contains(where: { text.contains($0) }) { return false }
+        return authenticated(headers)
+    }
+
     public static func categorize(
         from: EmailAddress, subject: String, snippet: String, headers: MailHeaders,
         spam: SpamVerdict, isKnownContact: Bool, isFlagged: Bool, toMe: Bool
@@ -75,6 +103,7 @@ public enum Categorizer {
         if spam.isSpam { return .spam }
         let bulk = isBulk(headers: headers, from: from)
         if isAccountAlert(subject: subject, snippet: snippet, headers: headers, bulk: bulk) { return .alert }
+        if needsAction(subject: subject, snippet: snippet, from: from, headers: headers, bulk: bulk) { return .important }
         if isFlagged || isKnownContact { return .important }
         let text = (subject + " " + snippet).lowercased()
         if receiptWords.contains(where: { text.contains($0) }) { return .receipt }

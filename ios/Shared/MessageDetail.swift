@@ -70,50 +70,44 @@ struct MessageDetail: View {
     private func macContent(_ m: MailMessage) -> some View {
         VStack(spacing: 0) {
             HStack(spacing: 8) {
+                // Actions start at the edge next to the list, where the pointer comes from.
                 Button { model.perform(.archive, on: m); close() } label: {
-                    Label("Archive", systemImage: "checkmark")
-                        .font(.system(size: 13, weight: .semibold))
-                        .foregroundStyle(Palette.cream)
-                        .padding(.horizontal, 14)
-                        .frame(height: 32)
-                        .background(Palette.ink, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                    HStack(spacing: 7) {
+                        Image(systemName: "checkmark").font(.system(size: 13, weight: .bold))
+                        Text("Archive")
+                        Text("E").font(.system(size: 11)).foregroundStyle(Color(hex: 0xB9B8BE))
+                    }
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundStyle(Palette.cream)
+                    .padding(.horizontal, 16)
+                    .frame(height: 40)
+                    .background(Palette.ink, in: RoundedRectangle(cornerRadius: 11, style: .continuous))
+                    .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .modifier(SingleKeyShortcut(key: "e", enabled: shortcutsEnabled))
-                .help("Archive (E)")
-                macButton("Later", symbol: "clock", tint: Palette.snoozeInk) { onSnooze(m) }
+                .help("Archive (E) — then the next email opens")
+                macButton("Later", key: "L", symbol: "clock", tint: Palette.snoozeInk) { onSnooze(m) }
                     .modifier(SingleKeyShortcut(key: "l", enabled: shortcutsEnabled))
-                    .help("Later (L)")
-                macButton("Reply", symbol: "arrowshape.turn.up.left", tint: Palette.ink) { onReply(m, nil) }
+                macButton("Reply", key: "R", symbol: "arrowshape.turn.up.left", tint: Palette.ink) { onReply(m, nil) }
                     .modifier(SingleKeyShortcut(key: "r", enabled: shortcutsEnabled))
-                    .help("Reply (R)")
-                Spacer()
-                Button { model.toggleFlag(m) } label: {
-                    Image(systemName: m.isFlagged ? "star.fill" : "star")
-                        .foregroundStyle(m.isFlagged ? Palette.snoozeInk : Palette.ink2)
-                        .frame(width: 30, height: 30)
-                }
-                .buttonStyle(.plain)
-                .help(m.isFlagged ? "Unstar" : "Star")
-                Button { model.perform(m.folder == .spam ? .notSpam : .spam, on: m); close() } label: {
-                    Image(systemName: m.folder == .spam ? "checkmark.shield" : "xmark.shield")
-                        .foregroundStyle(Palette.ink2)
-                        .frame(width: 30, height: 30)
-                }
-                .buttonStyle(.plain)
-                .help(m.folder == .spam ? "Not spam" : "Mark as spam")
-                Button { model.perform(.trash, on: m); close() } label: {
-                    Image(systemName: "trash")
-                        .foregroundStyle(Palette.ink2)
-                        .frame(width: 30, height: 30)
-                }
-                .buttonStyle(.plain)
-                .modifier(SingleKeyShortcut(key: .delete, enabled: shortcutsEnabled))
-                .help("Move to Trash (⌫)")
+                iconButton(m.isFlagged ? "star.fill" : "star", tint: m.isFlagged ? Palette.snoozeInk : Palette.ink,
+                           help: m.isFlagged ? "Unstar" : "Star") { model.toggleFlag(m) }
+                Spacer(minLength: 8)
                 moreMenu(m)
+                Rectangle().fill(Palette.hairline).frame(width: 1, height: 22).padding(.horizontal, 4)
+                // Risky actions live alone at the far end.
+                iconButton(m.folder == .spam ? "checkmark.shield" : "xmark.shield", tint: Palette.ink,
+                           help: m.folder == .spam ? "Not spam" : "Mark as spam") {
+                    model.perform(m.folder == .spam ? .notSpam : .spam, on: m); close()
+                }
+                iconButton("trash", tint: Palette.trash, help: "Move to Trash (⌫)") {
+                    model.perform(.trash, on: m); close()
+                }
+                .modifier(SingleKeyShortcut(key: .delete, enabled: shortcutsEnabled))
             }
             .padding(.horizontal, 16)
-            .frame(height: 58)
+            .frame(height: 64)
             .overlay(alignment: .bottom) { Rectangle().fill(Palette.hairline).frame(height: 1) }
 
             ScrollView {
@@ -136,9 +130,8 @@ struct MessageDetail: View {
                     .padding(.top, 16)
                     if let gist = m.gist, m.folder != .spam {
                         VStack(alignment: .leading, spacing: 6) {
-                            Text("IN SHORT")
-                                .font(.system(size: 11, weight: .semibold))
-                                .tracking(1.6)
+                            Text("In short")
+                                .font(.system(size: 12, weight: .semibold))
                                 .foregroundStyle(Palette.ink2)
                             Text(gist)
                                 .font(.system(size: 15, weight: .medium))
@@ -148,27 +141,47 @@ struct MessageDetail: View {
                         .padding(14)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .background(Palette.raised, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-                        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Palette.hairline))
                         .padding(.top, 20)
                     }
                     bodyView(m).padding(.top, 24)
-                    if !replies.isEmpty {
-                        FlowLayout(spacing: 10) {
-                            ForEach(replies, id: \.self) { r in
-                                Button { onReply(m, r) } label: {
-                                    Text(r)
-                                        .font(.system(size: 14, weight: .medium))
-                                        .foregroundStyle(Palette.ink)
-                                        .padding(.horizontal, 14)
-                                        .frame(minHeight: 34)
-                                        .background(Palette.raised, in: Capsule())
-                                        .overlay(Capsule().strokeBorder(Palette.hairlineStrong))
-                                        .contentShape(Capsule())
+                    if m.folder != .spam {
+                        // Reply right under the email: no trip to a toolbar or a new window.
+                        VStack(alignment: .leading, spacing: 10) {
+                            if !replies.isEmpty {
+                                FlowLayout(spacing: 8) {
+                                    ForEach(replies, id: \.self) { r in
+                                        Button { onReply(m, r) } label: {
+                                            Text(r)
+                                                .font(.system(size: 14, weight: .medium))
+                                                .foregroundStyle(Palette.ink)
+                                                .padding(.horizontal, 16)
+                                                .frame(minHeight: 38)
+                                                .background(Palette.raised, in: Capsule())
+                                                .contentShape(Capsule())
+                                        }
+                                        .buttonStyle(.plain)
+                                        .help("Opens a reply with this text, ready to edit")
+                                    }
                                 }
-                                .buttonStyle(.plain)
-                                .help("Opens a reply with this text, ready to edit")
                             }
+                            Button { onReply(m, nil) } label: {
+                                HStack {
+                                    Text("Reply to \(m.from.displayName)…").foregroundStyle(Palette.ink3)
+                                    Spacer()
+                                    Text("Reply")
+                                        .font(.system(size: 14, weight: .semibold))
+                                        .foregroundStyle(Palette.cream)
+                                        .padding(.horizontal, 18)
+                                        .frame(height: 40)
+                                        .background(Palette.ink, in: RoundedRectangle(cornerRadius: 11, style: .continuous))
+                                }
+                                .padding(.leading, 4)
+                                .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
                         }
+                        .padding(12)
+                        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Palette.hairline))
                         .padding(.top, 24)
                     }
                 }
@@ -182,19 +195,34 @@ struct MessageDetail: View {
         .sheet(item: $forwardDraft) { ComposeView(draft: $0).environment(model) }
     }
 
-    private func macButton(_ title: String, symbol: String, tint: Color, action: @escaping () -> Void) -> some View {
+    private func macButton(_ title: String, key: String, symbol: String, tint: Color, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            HStack(spacing: 6) {
+            HStack(spacing: 7) {
                 Image(systemName: symbol).foregroundStyle(tint)
                 Text(title).foregroundStyle(Palette.ink)
+                Text(key).font(.system(size: 11)).foregroundStyle(Palette.ink3)
             }
-            .font(.system(size: 13, weight: .medium))
-            .padding(.horizontal, 12)
-            .frame(height: 32)
-            .background(Palette.raised, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(Palette.hairlineStrong))
+            .font(.system(size: 14, weight: .medium))
+            .padding(.horizontal, 14)
+            .frame(height: 40)
+            .overlay(RoundedRectangle(cornerRadius: 11, style: .continuous).strokeBorder(Palette.hairline))
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .help("\(title) (\(key))")
+    }
+
+    private func iconButton(_ symbol: String, tint: Color, help: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: symbol)
+                .font(.system(size: 15, weight: .medium))
+                .foregroundStyle(tint)
+                .frame(width: 40, height: 40)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .help(help)
+        .accessibilityLabel(help)
     }
 
     private func moreMenu(_ m: MailMessage) -> some View {
@@ -220,8 +248,8 @@ struct MessageDetail: View {
             }
         } label: {
             Image(systemName: "ellipsis")
-                .foregroundStyle(Palette.ink2)
-                .frame(width: 30, height: 30)
+                .foregroundStyle(Palette.ink)
+                .frame(width: 40, height: 40)
         }
         .menuStyle(.borderlessButton)
         .menuIndicator(.hidden)

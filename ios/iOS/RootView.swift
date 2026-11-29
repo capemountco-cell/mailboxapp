@@ -11,20 +11,17 @@ struct RootView: View {
     @State private var draft: ComposeDraft?
     @State private var showSettings = false
     @State private var showDrafts = false
+    @State private var showMore = false
+    @FocusState private var searchFocused: Bool
 
-    private let folders: [MailFolder] = [.later, .inbox, .noise, .archive]
+    /// Redesign: places live in a bottom bar, in thumb reach (Fitts's law). The top only informs.
+    private let tabs: [MailFolder] = [.later, .inbox, .noise]
 
     var body: some View {
         @Bindable var model = model
         NavigationStack(path: $path) {
             VStack(spacing: 0) {
                 header
-                FolderSwitcher(folders: folders, selection: $folder)
-                    .padding(.horizontal, 16)
-                    .padding(.bottom, 10)
-                SearchField(text: $search)
-                    .padding(.horizontal, 16)
-                    .padding(.bottom, 12)
                 VStack(spacing: 0) {
                     if let problem = model.syncProblem {
                         ProblemBanner(text: problem) { model.syncProblem = nil }
@@ -33,17 +30,6 @@ struct RootView: View {
                     if folder == .inbox && search.isEmpty {
                         CategoryBar(category: $category).padding(.top, 10).padding(.bottom, 4)
                         ScreenerStrip(onOpen: { path.append($0.id) })
-                    }
-                    if folder == .spam {
-                        Button { withAnimation { folder = .noise } } label: {
-                            Label("Back to Noise", systemImage: "chevron.left")
-                                .font(.system(.subheadline, weight: .semibold))
-                                .frame(minHeight: 44)
-                        }
-                        .buttonStyle(.plain)
-                        .foregroundStyle(Palette.ink)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(.horizontal, Metrics.gutter)
                     }
                     if !search.trimmingCharacters(in: .whitespaces).isEmpty {
                         SearchResultsView(text: search, onOpen: { path.append($0.id) }, onSuggestion: { search = $0 })
@@ -58,13 +44,14 @@ struct RootView: View {
                 .paperSheet(phone: true)
             }
             .background(Palette.chrome.ignoresSafeArea())
+            .safeAreaInset(edge: .bottom, spacing: 0) { bottomControls }
             .toolbar(.hidden, for: .navigationBar)
             .navigationDestination(for: String.self) { id in
                 MessageDetail(messageID: id, onSnooze: { snoozing = $0 }, onReply: reply)
             }
             .overlay(alignment: .bottom) {
                 if let toast = model.toast {
-                    UndoToast(action: toast) { model.undo() }.padding(.bottom, 8)
+                    UndoToast(action: toast) { model.undo() }.padding(.bottom, 150)
                 }
             }
             .sensoryFeedback(.success, trigger: model.toast?.id)
@@ -73,6 +60,19 @@ struct RootView: View {
         .sheet(item: $draft) { ComposeView(draft: $0) }
         .sheet(isPresented: $showSettings) { NavigationStack { SettingsView().toolbar { doneButton } } }
         .sheet(isPresented: $model.showNotificationPrimer) { NotificationPrimer() }
+        .sheet(isPresented: $showMore) {
+            MoreSheet(current: folder, onPick: { f in
+                showMore = false
+                withAnimation { folder = f }
+            }, onDrafts: {
+                showMore = false
+                Task { try? await Task.sleep(nanoseconds: 400_000_000); showDrafts = true }
+            }, onSettings: {
+                showMore = false
+                Task { try? await Task.sleep(nanoseconds: 400_000_000); showSettings = true }
+            })
+            .presentationDetents([.medium, .large])
+        }
         .sheet(isPresented: $showDrafts) {
             NavigationStack {
                 DraftsListView(onOpen: { d in
@@ -97,35 +97,138 @@ struct RootView: View {
 
     private var header: some View {
         HStack(alignment: .bottom) {
-            VStack(alignment: .leading, spacing: 6) {
+            VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 8) {
-                    Eyebrow(text: Formatters.todayEyebrow(model.summary))
+                    Text(subtitle)
+                        .font(.system(size: 13))
+                        .foregroundStyle(Palette.ink2)
                     if model.isSyncing { ProgressView().controlSize(.mini) }
                 }
-                DisplayTitle(text: folder.title)
+                Text(folder.title)
+                    .font(.system(size: 32, weight: .bold))
+                    .tracking(-0.8)
+                    .foregroundStyle(Palette.ink)
             }
             Spacer()
-            if !model.drafts.isEmpty {
-                Button { showDrafts = true } label: {
-                    Text("Drafts \(model.drafts.count)")
-                        .font(.system(size: 14, weight: .semibold))
-                        .foregroundStyle(Palette.ink)
-                        .padding(.horizontal, 14)
-                        .frame(height: Metrics.tap)
-                        .background(Palette.raised, in: Capsule())
-                        .overlay(Capsule().strokeBorder(Palette.hairlineStrong))
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("\(model.drafts.count) saved drafts")
-            }
-            CircleIconButton(symbol: "gearshape.fill", label: "Settings") { showSettings = true }
-            CircleIconButton(symbol: "square.and.pencil", label: "New email", tint: Palette.ink, filled: true) {
-                draft = ComposeDraft()
-            }
         }
         .padding(.horizontal, Metrics.gutter)
         .padding(.top, 8)
-        .padding(.bottom, 14)
+        .padding(.bottom, 12)
+    }
+
+    private var subtitle: String {
+        let day = Date().formatted(.dateTime.weekday(.wide).month(.abbreviated).day())
+        let unread = model.count(folder)
+        return unread > 0 && folder != .later ? "\(day) · \(unread) unread" : day
+    }
+
+    /// Everything you tap sits here, in the thumb's easy reach.
+    private var bottomControls: some View {
+        VStack(spacing: 10) {
+            HStack(spacing: 10) {
+                HStack(spacing: 8) {
+                    Image(systemName: "magnifyingglass")
+                        .font(.system(size: 16, weight: .medium))
+                        .foregroundStyle(Palette.ink2)
+                    TextField("Describe an email or file…", text: $search)
+                        .font(.system(size: 16))
+                        .foregroundStyle(Palette.ink)
+                        .focused($searchFocused)
+                        .submitLabel(.search)
+                        .autocorrectionDisabled()
+                    if !search.isEmpty {
+                        Button { search = ""; searchFocused = false } label: {
+                            Image(systemName: "xmark.circle.fill").foregroundStyle(Palette.ink3)
+                                .frame(width: 32, height: 44)
+                        }
+                        .accessibilityLabel("Clear search")
+                    }
+                }
+                .padding(.horizontal, 16)
+                .frame(height: 52)
+                .background(Palette.paper, in: Capsule())
+                .overlay(Capsule().strokeBorder(Palette.hairline))
+
+                Button { draft = ComposeDraft() } label: {
+                    Image(systemName: "square.and.pencil")
+                        .font(.system(size: 19, weight: .semibold))
+                        .foregroundStyle(Palette.cream)
+                        .frame(width: 52, height: 52)
+                        .background(Palette.ink, in: Circle())
+                        .shadow(color: .black.opacity(0.2), radius: 10, y: 5)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("New email")
+            }
+            if !searchFocused {
+                HStack(spacing: 4) {
+                    ForEach(tabs, id: \.self) { f in tabButton(f) }
+                    Button { showMore = true } label: {
+                        VStack(spacing: 3) {
+                            Image(systemName: "ellipsis").font(.system(size: 19, weight: .semibold))
+                                .frame(height: 22)
+                            Text(moreTitle).font(.system(size: 11, weight: tabs.contains(folder) ? .medium : .bold))
+                        }
+                        .foregroundStyle(tabs.contains(folder) ? Color(hex: 0x4A4950) : Palette.ink)
+                        .frame(maxWidth: .infinity, minHeight: 52)
+                        .background(tabs.contains(folder) ? .clear : Palette.sunk, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                        .overlay(alignment: .topTrailing) {
+                            if !model.drafts.isEmpty {
+                                Circle().fill(Color(hex: 0xE8742A)).frame(width: 7, height: 7).padding(10)
+                            }
+                        }
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(model.drafts.isEmpty ? "More places" : "More places, \(model.drafts.count) drafts")
+                }
+                .padding(6)
+                .background(Palette.paper, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(Palette.hairline))
+                .transition(.move(edge: .bottom).combined(with: .opacity))
+            }
+        }
+        .padding(.horizontal, 12)
+        .padding(.top, 10)
+        .padding(.bottom, 6)
+        .background(Palette.chrome.opacity(0.96).ignoresSafeArea())
+        .animation(.easeOut(duration: 0.2), value: searchFocused)
+        .sensoryFeedback(.selection, trigger: folder)
+    }
+
+    private var moreTitle: String { tabs.contains(folder) ? "More" : folder.title }
+
+    private func tabButton(_ f: MailFolder) -> some View {
+        let selected = folder == f
+        let n = f == .later ? model.count(.later, unreadOnly: false) : model.count(f)
+        return Button { withAnimation(.spring(response: 0.3, dampingFraction: 0.85)) { folder = f; category = nil } } label: {
+            VStack(spacing: 3) {
+                Image(systemName: selected ? f.symbolFilled : f.symbolOutline)
+                    .font(.system(size: 19, weight: .medium))
+                    .frame(height: 22)
+                Text(n > 0 && f != .inbox ? "\(f.title) \(n)" : f.title)
+                    .font(.system(size: 11, weight: selected ? .bold : .medium))
+                    .lineLimit(1)
+            }
+            .foregroundStyle(selected ? Palette.ink : Color(hex: 0x4A4950))
+            .frame(maxWidth: .infinity, minHeight: 52)
+            .background(selected ? Palette.sunk : .clear, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .overlay(alignment: .topTrailing) {
+                if f == .inbox && n > 0 {
+                    Text("\(n)")
+                        .font(.system(size: 11, weight: .bold))
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 5)
+                        .frame(minWidth: 18, minHeight: 18)
+                        .background(Palette.blue, in: Capsule())
+                        .padding(6)
+                }
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+        .accessibilityLabel(n > 0 ? "\(f.title), \(n)" : f.title)
     }
 
     private func reply(_ message: MailMessage, _ quick: String?) {
@@ -133,6 +236,73 @@ struct RootView: View {
             let body = await model.body(for: message)
             draft = ComposeDraft.reply(to: message, quick: quick, quoted: body.plainText)
         }
+    }
+}
+
+/// The less-used places, one tap from the bottom bar.
+struct MoreSheet: View {
+    @Environment(MailboxModel.self) private var model
+    let current: MailFolder
+    let onPick: (MailFolder) -> Void
+    let onDrafts: () -> Void
+    let onSettings: () -> Void
+    @State private var showPlans = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text("More")
+                .font(.system(size: 20, weight: .bold))
+                .foregroundStyle(Palette.ink)
+                .padding(.horizontal, 12)
+                .padding(.bottom, 8)
+            Button { showPlans = true } label: {
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack {
+                        Text("Free plan").font(.system(size: 15, weight: .semibold))
+                        Spacer()
+                        Text("\(min(model.summariesThisMonth, model.freeSummaryLimit)) of \(model.freeSummaryLimit) summaries · Upgrade")
+                            .font(.system(size: 13, weight: .medium))
+                            .foregroundStyle(Palette.ink2)
+                    }
+                    UsageBar(fraction: Double(model.summariesThisMonth) / Double(model.freeSummaryLimit))
+                }
+                .foregroundStyle(Palette.ink)
+                .padding(14)
+                .background(Palette.raised, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .padding(.bottom, 8)
+            row("Archive", symbol: MailFolder.archive.symbolOutline, count: 0, selected: current == .archive) { onPick(.archive) }
+            row("Sent", symbol: MailFolder.sent.symbolOutline, count: 0, selected: current == .sent) { onPick(.sent) }
+            row("Drafts", symbol: "pencil.line", count: model.drafts.count, selected: false, action: onDrafts)
+            row("Spam", symbol: MailFolder.spam.symbolOutline, count: model.count(.spam), selected: current == .spam) { onPick(.spam) }
+            row("Trash", symbol: MailFolder.trash.symbolOutline, count: 0, selected: current == .trash) { onPick(.trash) }
+            Divider().overlay(Palette.hairline).padding(.vertical, 6)
+            row("Settings", symbol: "gearshape", count: 0, selected: false, action: onSettings)
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, 12)
+        .padding(.top, 24)
+        .background(Palette.paper)
+        .sheet(isPresented: $showPlans) { PlansSheet() }
+    }
+
+    private func row(_ title: String, symbol: String, count: Int, selected: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: 14) {
+                Image(systemName: symbol).font(.system(size: 18, weight: .medium)).frame(width: 24)
+                Text(title).font(.system(size: 17, weight: selected ? .semibold : .regular))
+                Spacer()
+                if count > 0 { Text("\(count)").font(.system(size: 15)).foregroundStyle(Palette.ink2) }
+            }
+            .foregroundStyle(Palette.ink)
+            .padding(.horizontal, 12)
+            .frame(minHeight: 52)
+            .background(selected ? Palette.sunk : .clear, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
     }
 }
 

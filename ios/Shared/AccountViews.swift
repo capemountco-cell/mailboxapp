@@ -462,6 +462,7 @@ struct InputField: View {
 
 struct SettingsView: View {
     @Environment(MailboxModel.self) private var model
+    @AppStorage(AvatarPolicy.key) private var allAvatars = false
     @State private var showAdd = false
     @State private var confirmRemove: MailAccount?
 
@@ -511,6 +512,22 @@ struct SettingsView: View {
                         }
                     }
                     .tint(Palette.blue)
+                }
+
+                section("Appearance") {
+                    VStack(alignment: .leading, spacing: 10) {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text("Sender initials").font(.system(.body, weight: .semibold)).foregroundStyle(Palette.ink)
+                            Text("Coloured circles beside senders in the list.")
+                                .font(.system(.footnote)).foregroundStyle(Palette.ink2)
+                        }
+                        Picker("Sender initials", selection: $allAvatars) {
+                            Text("Important & money only").tag(false)
+                            Text("All emails").tag(true)
+                        }
+                        .pickerStyle(.segmented)
+                        .labelsHidden()
+                    }
                 }
 
                 ruleSection("Always in Inbox", senders: model.inboxSenders, empty: "Senders you say yes to appear here.")
