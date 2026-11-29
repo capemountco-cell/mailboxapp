@@ -109,13 +109,21 @@ extension MailProvider {
 
     /// Removes the spaces and dashes providers show for readability.
     public func normalizedAppPassword(_ raw: String) -> String {
-        guard appPasswordShape != nil else { return raw.trimmingCharacters(in: .whitespacesAndNewlines) }
-        return raw.filter { !$0.isWhitespace && $0 != "-" }
+        guard let shape = appPasswordShape else { return raw.trimmingCharacters(in: .whitespacesAndNewlines) }
+        let code = raw.filter { !$0.isWhitespace && $0 != "-" }
+        // Only tidy something that is exactly a code; anything else is sent as typed.
+        guard code.count == shape.length, code.allSatisfy({ $0.isASCII && ($0.isLetter || $0.isNumber) }) else {
+            return raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        }
+        guard shape.alphabet == .letters, code.allSatisfy({ $0.isLetter }) else { return code }
+        // These codes are all lowercase. In Google's font a lowercase l looks like a capital I,
+        // so a typed capital I is read as l; anything else is just lowercased.
+        return String(code.map { $0 == "I" ? "l" : $0 }).lowercased()
     }
 
     /// Judges the field without sending anything anywhere.
     public func checkAppPassword(_ raw: String) -> AppPasswordCheck {
-        let code = normalizedAppPassword(raw)
+        let code = String(raw.filter { !$0.isWhitespace && $0 != "-" }.map { $0 == "I" ? "l" : $0 }).lowercased()
         if code.isEmpty { return .empty }
         guard let shape = appPasswordShape else { return .anyFormat }
         let allowed: (Character) -> Bool = {
@@ -124,11 +132,8 @@ extension MailProvider {
             case .lettersAndDigits: return { $0.isASCII && ($0.isLetter || $0.isNumber) }
             }
         }()
-        // Symbols, digits (where codes have none) or too long: a normal password.
-        if !code.allSatisfy(allowed) || code.count > shape.length { return .looksLikeAccountPassword }
-        // Codes are all one case; "MyPassword" style mixing gives a normal password away.
-        let hasUpper = code.contains { $0.isUppercase }, hasLower = code.contains { $0.isLowercase }
-        if hasUpper && hasLower { return .looksLikeAccountPassword }
+        // Never block: anything that isn't exactly a code is still allowed through.
+        guard code.allSatisfy(allowed), code.count <= shape.length else { return .anyFormat }
         return code.count == shape.length ? .looksRight : .typing(count: code.count, of: shape.length)
     }
 }

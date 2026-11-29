@@ -91,11 +91,7 @@ struct AddAccountView: View {
 
     private var check: AppPasswordCheck { provider.checkAppPassword(password) }
     private var canConnect: Bool {
-        guard email.contains("@"), !working else { return false }
-        switch check {
-        case .looksRight, .anyFormat: return true
-        default: return false
-        }
+        email.contains("@") && !working && check != .empty
     }
     private var codeURL: URL? { provider.appPasswordSteps.last.flatMap { provider.url(for: $0, email: email) } }
     private var detected: MailProvider { MailProvider.detect(email: email) }
@@ -236,7 +232,6 @@ struct AddAccountView: View {
     private var borderColor: Color {
         switch check {
         case .looksRight: return Palette.archive
-        case .looksLikeAccountPassword: return Palette.trash
         default: return Palette.hairlineStrong
         }
     }
@@ -247,11 +242,6 @@ struct AddAccountView: View {
             Label("Looks right", systemImage: "checkmark")
                 .font(.system(size: 14, weight: .medium))
                 .foregroundStyle(Color(hex: 0x1F6B3B))
-        case .looksLikeAccountPassword:
-            Text("That looks like your normal password. Mailbox doesn’t want it — paste the code from \(provider.companyName) instead.")
-                .font(.system(size: 14, weight: .medium))
-                .foregroundStyle(Color(hex: 0xA8331F))
-                .fixedSize(horizontal: false, vertical: true)
         default:
             EmptyView()
         }

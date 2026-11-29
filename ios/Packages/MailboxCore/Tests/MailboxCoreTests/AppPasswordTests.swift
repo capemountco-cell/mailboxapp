@@ -8,9 +8,14 @@ final class AppPasswordTests: XCTestCase {
         XCTAssertEqual(MailProvider.gmail.normalizedAppPassword("abcd efgh ijkl mnop"), "abcdefghijklmnop")
     }
 
-    func testNormalPasswordsAreCaughtBeforeSending() {
-        for pw in ["MyDogRex2019!", "hunter2", "Password", "correct horse battery staple", "abcdefghijklmnopq"] {
-            XCTAssertEqual(MailProvider.gmail.checkAppPassword(pw), .looksLikeAccountPassword, pw)
+    func testCapitalIForLowercaseLStillCounts() {
+        XCTAssertEqual(MailProvider.gmail.checkAppPassword("abcd Ixyz efgh ijkm"), .looksRight)
+        XCTAssertEqual(MailProvider.gmail.normalizedAppPassword("abcd Ixyz ABCD efgh"), "abcdlxyzabcdefgh")
+    }
+
+    func testAnythingElseIsStillAllowed() {
+        for pw in ["MyDogRex2019!", "hunter2", "abcdefghijklmnopq"] {
+            XCTAssertEqual(MailProvider.gmail.checkAppPassword(pw), .anyFormat, pw)
         }
     }
 
