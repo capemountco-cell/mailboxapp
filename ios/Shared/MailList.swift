@@ -10,13 +10,25 @@ struct MailList: View {
     var onSnooze: (MailMessage) -> Void
     /// Mac: called after Archive/Trash from a row so the next email opens.
     var onArchived: () -> Void = {}
-    @AppStorage(CompactList.key) private var compact = false
+    @AppStorage(CompactList.key) private var compactSetting = true
+    /// Search for this text (BlackBerry's "Search sender / subject").
+    var onSearch: (String) -> Void = { _ in }
+    @State private var makeRule: MailMessage?
+
+    /// iPhone uses the BlackBerry-style dense list by default; the Mac keeps its own rows.
+    private var compact: Bool {
+        #if os(iOS)
+        return compactSetting
+        #else
+        return false
+        #endif
+    }
 
     /// Rows grouped by day ("Today", "Yesterday", "Earlier this week", then month).
     private var groups: [(title: String, items: [MailMessage])] {
         var out: [(String, [MailMessage])] = []
         for m in messages {
-            let t = MailList.dayTitle(m.date)
+            let t = compact ? m.date.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day().year()) : MailList.dayTitle(m.date)
             if out.last?.0 == t { out[out.count - 1].1.append(m) } else { out.append((t, [m])) }
         }
         return out.map { (title: $0.0, items: $0.1) }
@@ -41,6 +53,7 @@ struct MailList: View {
             .overlay {
                 if messages.isEmpty { EmptyState(folder: folder).allowsHitTesting(false) }
             }
+            .sheet(item: $makeRule) { MakeRuleSheet(message: $0).environment(model) }
     }
 
     @ViewBuilder private var list: some View {
@@ -54,15 +67,29 @@ struct MailList: View {
             } header: {
                 // "Today" is where you act: full ink. The past steps back into grey.
                 // Press and hold a date to clear everything on or before it (BlackBerry's "mark prior opened").
-                Text(group.title)
-                    .font(.system(size: group.title == "Today" ? 13 : 12, weight: group.title == "Today" ? .bold : .semibold))
-                    .foregroundStyle(group.title == "Today" ? Palette.ink : Palette.ink3)
-                    .textCase(nil)
-                    .padding(.leading, 6)
-                    .padding(.top, 12)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .contentShape(Rectangle())
-                    .contextMenu { priorMenu(group.items.first?.date) }
+                Group {
+                    if compact {
+                        // BlackBerry-style full-date band.
+                        Text(group.title)
+                            .font(.system(size: 12.5, weight: group.items.first.map { Calendar.current.isDateInToday($0.date) } == true ? .bold : .semibold))
+                            .foregroundStyle(Palette.ink)
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 5)
+                            .background(Color.white.opacity(0.55))
+                            .overlay(alignment: .top) { Rectangle().fill(Color.white.opacity(0.9)).frame(height: 1) }
+                            .overlay(alignment: .bottom) { Rectangle().fill(Palette.ink.opacity(0.06)).frame(height: 1) }
+                    } else {
+                        Text(group.title)
+                            .font(.system(size: group.title == "Today" ? 13 : 12, weight: group.title == "Today" ? .bold : .semibold))
+                            .foregroundStyle(group.title == "Today" ? Palette.ink : Palette.ink3)
+                            .padding(.leading, 6)
+                            .padding(.top, 12)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                }
+                .textCase(nil)
+                .contentShape(Rectangle())
+                .contextMenu { priorMenu(group.items.first?.date) }
             }
         }
     }
@@ -76,7 +103,8 @@ struct MailList: View {
                     .listRowBackground(Color.clear)
                     .listRowSeparator(.hidden)
                     #else
-                    .listRowInsets(EdgeInsets(top: 0, leading: 12, bottom: 0, trailing: 20))
+                    .listRowInsets(compact ? EdgeInsets(top: 0, leading: 14, bottom: 0, trailing: 14)
+                                           : EdgeInsets(top: 0, leading: 12, bottom: 0, trailing: 20))
                     .listRowBackground(selection == message.id ? Palette.blue.opacity(0.09) : Color.clear)
                     .listRowSeparatorTint(Palette.hairline)
                     #endif
@@ -150,11 +178,22 @@ struct MailList: View {
     }
 
     @ViewBuilder private func menu(_ m: MailMessage) -> some View {
+        // BlackBerry's one long menu: everything you can do, most used first.
+        Button { model.markRead(m, !m.isRead) } label: {
+            Label(m.isRead ? "Mark unopened" : "Mark opened", systemImage: m.isRead ? "envelope.badge" : "envelope.open")
+        }
+        if folder != .trash {
+            Button { model.bulk(.markRead, onOrBefore: m.date, in: folder) } label: { Label("Mark prior opened", systemImage: "envelope.open.badge.clock") }
+        }
+        Divider()
+        Button { onSearch(m.from.address) } label: { Label("Search sender", systemImage: "person.crop.circle.badge.magnifyingglass") }
+        if !m.subject.isEmpty {
+            Button { onSearch(m.subject) } label: { Label("Search subject", systemImage: "text.magnifyingglass") }
+        }
+        Button { makeRule = m } label: { Label("Make a rule…", systemImage: "line.3.horizontal.decrease.circle") }
+        Divider()
         Button { model.perform(.archive, on: m) } label: { Label("Archive", systemImage: "checkmark.circle") }
         Button { onSnooze(m) } label: { Label("Snooze…", systemImage: "clock") }
-        Button { model.markRead(m, !m.isRead) } label: {
-            Label(m.isRead ? "Mark as Unread" : "Mark as Read", systemImage: m.isRead ? "envelope.badge" : "envelope.open")
-        }
         Button { model.toggleFlag(m) } label: { Label(m.isFlagged ? "Unstar" : "Star", systemImage: "star") }
         Divider()
         Menu {
@@ -167,7 +206,10 @@ struct MailList: View {
         } else {
             Button { model.perform(.spam, on: m) } label: { Label("Spam — block sender", systemImage: "xmark.shield") }
         }
-        Button(role: .destructive) { model.perform(.trash, on: m) } label: { Label("Move to Trash", systemImage: "trash") }
+        Button(role: .destructive) { model.perform(.trash, on: m) } label: { Label("Delete", systemImage: "trash") }
+        if folder != .trash {
+            Button(role: .destructive) { model.bulk(.trash, onOrBefore: m.date, in: folder) } label: { Label("Delete prior", systemImage: "trash.slash") }
+        }
     }
     private func archiveFromRow(_ m: MailMessage) {
         let wasOpen = selection == m.id

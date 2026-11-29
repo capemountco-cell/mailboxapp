@@ -464,7 +464,7 @@ struct SettingsView: View {
     @Environment(MailboxModel.self) private var model
     @AppStorage(AvatarPolicy.key) private var allAvatars = false
     @AppStorage("sendLaterEnabled") private var sendLaterEnabled = false
-    @AppStorage(CompactList.key) private var compactList = false
+    @AppStorage(CompactList.key) private var compactList = true
     @State private var showPlans = false
     @State private var showAdd = false
     @State private var confirmRemove: MailAccount?
@@ -580,8 +580,8 @@ struct SettingsView: View {
                         Divider().overlay(Palette.hairline).padding(.vertical, 6)
                         Toggle(isOn: $compactList) {
                             VStack(alignment: .leading, spacing: 4) {
-                                Text("Compact list").font(.system(.body, weight: .semibold)).foregroundStyle(Palette.ink)
-                                Text("One line per email — time, sender, subject — so more fit on screen.")
+                                Text("Compact list (BlackBerry style)").font(.system(.body, weight: .semibold)).foregroundStyle(Palette.ink)
+                                Text("One line per email — status, time, sender, subject — under full-date bands. Turn off for roomier rows with summaries.")
                                     .font(.system(.footnote)).foregroundStyle(Palette.ink2)
                                     .fixedSize(horizontal: false, vertical: true)
                             }

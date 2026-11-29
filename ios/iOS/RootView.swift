@@ -46,7 +46,11 @@ struct RootView: View {
                                   onShowSpam: { withAnimation { folder = .spam } })
                     } else {
                         MailList(messages: model.messages(in: folder, category: folder == .inbox ? category : nil, search: search),
-                                 folder: folder, selection: .constant(nil), onSnooze: { snoozing = $0 })
+                                 folder: folder, selection: .constant(nil), onSnooze: { snoozing = $0 },
+                                 onSearch: { text in
+                                     search = text
+                                     withAnimation(.easeOut(duration: 0.2)) { searching = true }
+                                 })
                     }
                 }
             }
@@ -54,7 +58,9 @@ struct RootView: View {
             .safeAreaInset(edge: .bottom, spacing: 0) { tabBar }
             .toolbar(.hidden, for: .navigationBar)
             .navigationDestination(for: String.self) { id in
-                MessageDetail(messageID: id, onSnooze: { snoozing = $0 }, onReply: reply)
+                MessageDetail(messageID: id, onSnooze: { snoozing = $0 }, onReply: reply,
+                              neighbors: currentIDs,
+                              onNavigate: { next in if !path.isEmpty { path[path.count - 1] = next } })
             }
             .overlay(alignment: .bottom) {
                 if let toast = model.toast {
@@ -125,7 +131,19 @@ struct RootView: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(model.drafts.isEmpty ? "Folders, plan and settings" : "Folders, plan and settings, \(model.drafts.count) drafts")
-                if model.isSyncing { ProgressView().controlSize(.small) }
+                Spacer()
+                // BlackBerry-style centred title band: place, then account · how many new.
+                VStack(spacing: 1) {
+                    HStack(spacing: 6) {
+                        Text(folder.title).font(.system(size: 17, weight: .bold)).foregroundStyle(Palette.ink)
+                        if model.isSyncing { ProgressView().controlSize(.mini) }
+                    }
+                    Text(bandSubtitle)
+                        .font(.system(size: 11.5))
+                        .foregroundStyle(Palette.ink2)
+                        .lineLimit(1)
+                }
+                .accessibilityElement(children: .combine)
                 Spacer()
                 Button { draft = ComposeDraft() } label: {
                     Image(systemName: "square.and.pencil")
@@ -137,17 +155,21 @@ struct RootView: View {
                 .buttonStyle(.plain)
                 .accessibilityLabel("New email")
             }
-            .frame(height: 44)
-            Text(subtitle)
-                .font(.system(size: 13, weight: .medium))
-                .foregroundStyle(Palette.ink2)
-            Text(folder.title)
-                .font(.system(size: 34, weight: .bold))
-                .tracking(-0.8)
-                .foregroundStyle(Palette.ink)
+            .frame(height: 48)
         }
         .padding(.horizontal, Metrics.gutter)
         .padding(.bottom, 6)
+    }
+
+    private var bandSubtitle: String {
+        let unread = model.count(folder)
+        let email = model.accounts.count == 1 ? (model.accounts.first?.email ?? "") : "All accounts"
+        if folder == .later { return "\(model.count(.later, unreadOnly: false)) waiting" }
+        return unread > 0 ? "\(email) · \(unread) new" : email
+    }
+
+    private var currentIDs: [String] {
+        model.messages(in: folder, category: folder == .inbox ? category : nil, search: search).map(\.id)
     }
 
     private var accountInitial: String {

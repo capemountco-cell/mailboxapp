@@ -21,6 +21,9 @@ struct MessageDetail: View {
     var onClose: () -> Void = {}
     /// Mac: single-key shortcuts (E, L, R, ⌫) are off while typing in search.
     var shortcutsEnabled = true
+    /// iPhone: the emails around this one, for BlackBerry-style next / previous.
+    var neighbors: [String] = []
+    var onNavigate: (String) -> Void = { _ in }
 
     @State private var body_: MessageBody?
     @State private var showOriginal = false
@@ -270,7 +273,7 @@ struct MessageDetail: View {
         // A full-width page (no rounded card) with a real toolbar at the very bottom.
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                header(message)
+                labelledHeader(message)
                 VStack(alignment: .leading, spacing: 16) {
                     if message.folder == .spam { spamCard(message) }
                     if message.isNewSender { screenerCard(message) }
@@ -311,17 +314,28 @@ struct MessageDetail: View {
         .toolbarBackground(.hidden, for: .navigationBar)
         #endif
         .toolbar {
-            ToolbarItemGroup(placement: .primaryAction) {
-                Button { onSnooze(message) } label: {
-                    Image(systemName: "clock").foregroundStyle(Palette.ink)
+            if let i = neighbors.firstIndex(of: message.id), neighbors.count > 1 {
+                ToolbarItem(placement: .principal) {
+                    Text("\(i + 1) of \(neighbors.count)")
+                        .font(.system(size: 13))
+                        .foregroundStyle(Palette.ink2)
                 }
-                .keyboardShortcut("l", modifiers: .command)
-                .accessibilityLabel("Later")
-                Button { model.toggleFlag(message) } label: {
-                    Image(systemName: message.isFlagged ? "star.fill" : "star")
-                        .foregroundStyle(message.isFlagged ? Palette.ink : Palette.ink2)
+                ToolbarItemGroup(placement: .primaryAction) {
+                    Button { onSnooze(message) } label: { Image(systemName: "clock").foregroundStyle(Palette.ink) }
+                        .keyboardShortcut("l", modifiers: .command)
+                        .accessibilityLabel("Later")
+                    Button { if i > 0 { onNavigate(neighbors[i - 1]) } } label: { Image(systemName: "chevron.up").foregroundStyle(Palette.ink) }
+                        .disabled(i == 0)
+                        .accessibilityLabel("Previous email")
+                    Button { if i + 1 < neighbors.count { onNavigate(neighbors[i + 1]) } } label: { Image(systemName: "chevron.down").foregroundStyle(Palette.ink) }
+                        .disabled(i + 1 >= neighbors.count)
+                        .accessibilityLabel("Next email")
                 }
-                .accessibilityLabel(message.isFlagged ? "Unstar" : "Star")
+            } else {
+                ToolbarItem(placement: .primaryAction) {
+                    Button { onSnooze(message) } label: { Image(systemName: "clock").foregroundStyle(Palette.ink) }
+                        .accessibilityLabel("Later")
+                }
             }
         }
         .tint(Palette.ink)
@@ -331,6 +345,7 @@ struct MessageDetail: View {
     @ViewBuilder private func phoneMoreMenu(_ message: MailMessage) -> some View {
         Button { model.perform(.archive, on: message); dismiss() } label: { Label("Archive", systemImage: "archivebox") }
             .keyboardShortcut("e", modifiers: .command)
+        Button { model.toggleFlag(message) } label: { Label(message.isFlagged ? "Unstar" : "Star", systemImage: message.isFlagged ? "star.slash" : "star") }
         Button { model.markRead(message, false); dismiss() } label: { Label("Mark as Unread", systemImage: "envelope.badge") }
         if message.folder != .noise {
             Button { model.perform(.toNoise, on: message); dismiss() } label: { Label("Move to Noise", systemImage: "tray.2") }
@@ -348,6 +363,46 @@ struct MessageDetail: View {
         Button(role: .destructive) { model.perform(.trash, on: message); dismiss() } label: {
             Label("Move to Trash", systemImage: "trash")
         }
+    }
+
+    /// BlackBerry-style header: From / To / Subject / Sent as labelled lines on a glass card.
+    /// Tap the From line for "everything from this sender" rules.
+    private func labelledHeader(_ m: MailMessage) -> some View {
+        VStack(spacing: 0) {
+            Menu {
+                Section("Everything from \(m.from.displayName)") {
+                    Button { model.setRule(.inbox, for: m.from.address) } label: { Label("Always put in Inbox", systemImage: "tray") }
+                    Button { model.setRule(.noise, for: m.from.address); dismiss() } label: { Label("Always send to Noise", systemImage: "tray.2") }
+                    Button(role: .destructive) { model.setRule(.block, for: m.from.address); dismiss() } label: { Label("Block sender", systemImage: "hand.raised") }
+                }
+            } label: {
+                headerLine("From") {
+                    (Text(m.from.displayName).fontWeight(.semibold) + Text("  \(m.from.address)").foregroundColor(Palette.ink2))
+                }
+            }
+            .buttonStyle(.plain)
+            .accessibilityHint("Shows options for this sender")
+            Divider().overlay(Palette.ink.opacity(0.06))
+            if !m.to.isEmpty {
+                headerLine("To") { Text(m.to.map(\.displayName).joined(separator: ", ")) }
+                Divider().overlay(Palette.ink.opacity(0.06))
+            }
+            headerLine("Subject") { Text(m.subject.isEmpty ? "(no subject)" : m.subject).fontWeight(.semibold) }
+            Divider().overlay(Palette.ink.opacity(0.06))
+            headerLine("Sent") { Text(m.date.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day().year().hour().minute())) }
+        }
+        .glass(16, opacity: 0.62)
+    }
+
+    private func headerLine<V: View>(_ label: String, @ViewBuilder _ value: () -> V) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 10) {
+            Text(label).foregroundStyle(Palette.ink2).frame(width: 62, alignment: .leading)
+            value().foregroundStyle(Palette.ink).frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .font(.system(size: 14.5))
+        .padding(.horizontal, 14)
+        .padding(.vertical, 10)
+        .contentShape(Rectangle())
     }
 
     /// Small meaning label beside the time (replaces the big pill above the title).
@@ -601,7 +656,7 @@ struct MessageDetail: View {
             .buttonStyle(.plain)
             .frame(maxWidth: .infinity)
             .keyboardShortcut("r", modifiers: .command)
-            Menu { phoneMoreMenu(m) } label: { barLabel("More", symbol: "ellipsis") }
+            Menu { phoneMoreMenu(m) } label: { barLabel("Menu", symbol: "ellipsis") }
                 .frame(maxWidth: .infinity)
                 .accessibilityLabel("More: archive, move, unsubscribe, block, trash")
         }

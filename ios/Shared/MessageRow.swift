@@ -20,25 +20,39 @@ struct CompactRow: View {
         return message.date.formatted(date: .omitted, time: .shortened)
     }
 
+    private var statusSymbol: String {
+        if message.folder == .sent { return "checkmark" }
+        if message.folder == .later { return "clock" }
+        return message.isRead ? "envelope.open" : "envelope.fill"
+    }
+
+    private var statusLabel: String {
+        if message.folder == .sent { return "Sent" }
+        if message.folder == .later { return "Snoozed" }
+        return message.isRead ? "Opened" : "Unopened"
+    }
+
     var body: some View {
-        HStack(spacing: 8) {
-            Circle()
-                .fill(message.isRead ? Color.clear : Palette.blue)
-                .frame(width: 7, height: 7)
-                .accessibilityHidden(true)
+        HStack(spacing: 9) {
+            // BlackBerry-style status mark: closed envelope = unopened, open = read, check = sent.
+            Image(systemName: statusSymbol)
+                .font(.system(size: 13, weight: message.isRead ? .regular : .semibold))
+                .foregroundStyle(message.isRead && message.folder != .sent ? Palette.ink3 : Palette.blue)
+                .frame(width: 18)
+                .accessibilityLabel(statusLabel)
             Text(timeText)
                 .font(.system(size: 12.5).monospacedDigit())
                 .foregroundStyle(Palette.ink2)
-                .frame(width: 58, alignment: .leading)
+                .frame(width: 60, alignment: .leading)
                 .lineLimit(1)
-            Text(message.from.displayName)
+            Text(message.folder == .sent ? "To: " + (message.to.first?.displayName ?? "") : message.from.displayName)
                 .font(.system(size: 14.5, weight: message.isRead ? .regular : .bold))
-                .foregroundStyle(message.isRead ? Color(hex: 0x3A393F) : Palette.ink)
+                .foregroundStyle(message.isRead ? Color(hex: 0x3C4749) : Palette.ink)
                 .frame(width: 96, alignment: .leading)
                 .lineLimit(1)
             Text(message.subject.isEmpty ? "(no subject)" : message.subject)
-                .font(.system(size: 14.5))
-                .foregroundStyle(message.isRead ? Color(hex: 0x3A393F) : Palette.ink)
+                .font(.system(size: 14.5, weight: message.isRead ? .regular : .semibold))
+                .foregroundStyle(message.isRead ? Color(hex: 0x3C4749) : Palette.ink)
                 .lineLimit(1)
                 .frame(maxWidth: .infinity, alignment: .leading)
             if let first = message.attachments?.first {
@@ -49,10 +63,10 @@ struct CompactRow: View {
                     .accessibilityLabel("Important")
             }
         }
-        .frame(minHeight: 40)
+        .frame(minHeight: 44)
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
-        .accessibilityLabel("\(message.isRead ? "" : "Unread. ")\(message.from.displayName). \(message.subject).")
+        .accessibilityLabel("\(statusLabel). \(message.from.displayName). \(message.subject).")
     }
 }
 
