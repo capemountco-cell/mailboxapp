@@ -303,7 +303,12 @@ struct MessageDetail: View {
         .toolbarBackground(Palette.paper, for: .navigationBar)
         #endif
         .toolbar {
-            ToolbarItem(placement: .primaryAction) {
+            ToolbarItemGroup(placement: .primaryAction) {
+                Button { onSnooze(message) } label: {
+                    Image(systemName: "clock").foregroundStyle(Palette.ink)
+                }
+                .keyboardShortcut("l", modifiers: .command)
+                .accessibilityLabel("Later")
                 Button { model.toggleFlag(message) } label: {
                     Image(systemName: message.isFlagged ? "star.fill" : "star")
                         .foregroundStyle(message.isFlagged ? Palette.ink : Palette.ink2)
@@ -316,12 +321,8 @@ struct MessageDetail: View {
 
     /// Everything else you can do with an email, behind "More" in the bottom toolbar.
     @ViewBuilder private func phoneMoreMenu(_ message: MailMessage) -> some View {
-        Button {
-            Task {
-                let b = await model.body(for: message)
-                forwardDraft = ComposeDraft.forward(message, body: b.plainText)
-            }
-        } label: { Label("Forward", systemImage: "arrowshape.turn.up.right") }
+        Button { model.perform(.archive, on: message); dismiss() } label: { Label("Archive", systemImage: "archivebox") }
+            .keyboardShortcut("e", modifiers: .command)
         Button { model.markRead(message, false); dismiss() } label: { Label("Mark as Unread", systemImage: "envelope.badge") }
         if message.folder != .noise {
             Button { model.perform(.toNoise, on: message); dismiss() } label: { Label("Move to Noise", systemImage: "tray.2") }
@@ -536,24 +537,40 @@ struct MessageDetail: View {
         }
     }
 
-    /// iPhone: a flush toolbar at the very bottom, like built-in apps. Same four actions as the Mac.
+    /// iPhone: three actions at the very bottom — Forward, Reply (centre, the main one), More.
+    /// Later sits at the top right; Archive is the first item in More (rows still swipe to archive).
     private func actionBar(_ m: MailMessage) -> some View {
         HStack(spacing: 0) {
-            barButton("Archive", symbol: "archivebox") { model.perform(.archive, on: m); dismiss() }
-                .keyboardShortcut("e", modifiers: .command)
-            barButton("Later", symbol: "clock") { onSnooze(m) }
-                .keyboardShortcut("l", modifiers: .command)
-            barButton("Reply", symbol: "arrowshape.turn.up.left") { onReply(m, nil) }
-                .keyboardShortcut("r", modifiers: .command)
+            barButton("Forward", symbol: "arrowshape.turn.up.right") { forward(m) }
+            Button { onReply(m, nil) } label: {
+                Label("Reply", systemImage: "arrowshape.turn.up.left.fill")
+                    .labelStyle(.titleAndIcon)
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundStyle(Palette.cream)
+                    .padding(.horizontal, 26)
+                    .frame(height: 46)
+                    .background(Palette.ink, in: Capsule())
+                    .contentShape(Capsule())
+            }
+            .buttonStyle(.plain)
+            .frame(maxWidth: .infinity)
+            .keyboardShortcut("r", modifiers: .command)
             Menu { phoneMoreMenu(m) } label: { barLabel("More", symbol: "ellipsis") }
                 .frame(maxWidth: .infinity)
-                .accessibilityLabel("More: forward, move, unsubscribe, block, trash")
+                .accessibilityLabel("More: archive, move, unsubscribe, block, trash")
         }
-        .padding(.horizontal, 8)
+        .padding(.horizontal, 12)
         .padding(.top, 6)
         .padding(.bottom, 2)
         .background(Palette.paper.opacity(0.97).ignoresSafeArea(edges: .bottom))
         .overlay(alignment: .top) { Rectangle().fill(Palette.hairline).frame(height: 1) }
+    }
+
+    private func forward(_ m: MailMessage) {
+        Task {
+            let b = await model.body(for: m)
+            forwardDraft = ComposeDraft.forward(m, body: b.plainText)
+        }
     }
 
     private func barButton(_ title: String, symbol: String, action: @escaping () -> Void) -> some View {
