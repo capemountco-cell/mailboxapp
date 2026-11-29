@@ -51,9 +51,10 @@ struct MailList: View {
             Section {
                 rowsFor(group.items)
             } header: {
+                // "Today" is where you act: full ink. The past steps back into grey.
                 Text(group.title)
-                    .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(Palette.ink3)
+                    .font(.system(size: group.title == "Today" ? 13 : 12, weight: group.title == "Today" ? .bold : .semibold))
+                    .foregroundStyle(group.title == "Today" ? Palette.ink : Palette.ink3)
                     .textCase(nil)
                     .padding(.leading, 6)
                     .padding(.top, 12)
