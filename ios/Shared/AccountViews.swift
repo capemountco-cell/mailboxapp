@@ -464,6 +464,7 @@ struct SettingsView: View {
     @Environment(MailboxModel.self) private var model
     @AppStorage(AvatarPolicy.key) private var allAvatars = false
     @AppStorage("sendLaterEnabled") private var sendLaterEnabled = false
+    @AppStorage(CompactList.key) private var compactList = true
     @State private var showPlans = false
     @State private var showAdd = false
     @State private var confirmRemove: MailAccount?
@@ -505,6 +506,22 @@ struct SettingsView: View {
                 }
 
                 section("Filtering") {
+                    NavigationLink { RulesView() } label: {
+                        HStack(spacing: 12) {
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text("Rules").font(.system(.body, weight: .semibold)).foregroundStyle(Palette.ink)
+                                Text(model.rules.isEmpty ? "When an email is from… or says… then put it here, mark it read or keep it quiet."
+                                                         : "\(model.rules.filter(\.enabled).count) on · \(model.rules.reduce(0) { $0 + $1.hits }) emails caught")
+                                    .font(.system(.footnote)).foregroundStyle(Palette.ink2)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
+                            Spacer()
+                            Image(systemName: "chevron.right").foregroundStyle(Palette.ink3)
+                        }
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    Divider().overlay(Palette.hairline)
                     Toggle(isOn: $model.tidyServer) {
                         VStack(alignment: .leading, spacing: 4) {
                             Text("Tidy my inbox everywhere").font(.system(.body, weight: .semibold)).foregroundStyle(Palette.ink)
@@ -560,6 +577,16 @@ struct SettingsView: View {
                         }
                         .pickerStyle(.segmented)
                         .labelsHidden()
+                        Divider().overlay(Palette.hairline).padding(.vertical, 6)
+                        Toggle(isOn: $compactList) {
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text("Compact list (BlackBerry style)").font(.system(.body, weight: .semibold)).foregroundStyle(Palette.ink)
+                                Text("One line per email — status, time, sender, subject — under full-date bands. Turn off for roomier rows with summaries.")
+                                    .font(.system(.footnote)).foregroundStyle(Palette.ink2)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
+                        }
+                        .tint(Palette.blue)
                     }
                 }
 

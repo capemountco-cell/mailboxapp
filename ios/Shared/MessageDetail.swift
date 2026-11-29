@@ -21,6 +21,9 @@ struct MessageDetail: View {
     var onClose: () -> Void = {}
     /// Mac: single-key shortcuts (E, L, R, ⌫) are off while typing in search.
     var shortcutsEnabled = true
+    /// iPhone: the emails around this one, for BlackBerry-style next / previous.
+    var neighbors: [String] = []
+    var onNavigate: (String) -> Void = { _ in }
 
     @State private var body_: MessageBody?
     @State private var showOriginal = false
@@ -29,16 +32,18 @@ struct MessageDetail: View {
     @State private var previewURL: URL?
     @State private var downloading: String?
     @State private var fileProblem: String?
+    @State private var makeRule: MailMessage?
 
     var body: some View {
         if let message = model.message(id: messageID) {
             content(message)
                 .task(id: messageID) { await load(message) }
                 .quickLookPreview($previewURL)
+                .sheet(item: $makeRule) { MakeRuleSheet(message: $0).environment(model) }
         } else {
             VStack { Spacer(); EmptyState(folder: .inbox); Spacer() }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .background(Palette.chrome)
+                .background(Color.clear)
         }
     }
 
@@ -134,19 +139,7 @@ struct MessageDetail: View {
                     }
                     .padding(.top, 16)
                     if let gist = m.gist, m.folder != .spam {
-                        VStack(alignment: .leading, spacing: 6) {
-                            Text("In short")
-                                .font(.system(size: 12, weight: .semibold))
-                                .foregroundStyle(Palette.ink2)
-                            Text(gist)
-                                .font(.system(size: 15, weight: .medium))
-                                .foregroundStyle(Palette.ink)
-                                .fixedSize(horizontal: false, vertical: true)
-                        }
-                        .padding(14)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .background(Palette.raised, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-                        .padding(.top, 20)
+                        SummaryToggle(gist: gist).id(m.id).padding(.top, 20)
                     }
                     bodyView(m).padding(.top, 24)
                     if m.folder != .spam {
@@ -196,7 +189,7 @@ struct MessageDetail: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
-        .background(Palette.paper)
+        .background(Color.clear)
         .sheet(item: $forwardDraft) { ComposeView(draft: $0).environment(model) }
     }
 
@@ -242,6 +235,7 @@ struct MessageDetail: View {
             if m.folder != .noise {
                 Button { model.perform(.toNoise, on: m); close() } label: { Label("Move to Noise", systemImage: "tray.2") }
             }
+            Button { makeRule = m } label: { Label("Make a rule…", systemImage: "line.3.horizontal.decrease.circle") }
             if m.unsubscribe != nil {
                 Button {
                     Task { if case .openPage(let url) = await model.unsubscribe(from: m.from.address) { openURL(url) } }
@@ -267,7 +261,7 @@ struct MessageDetail: View {
         // A full-width page (no rounded card) with a real toolbar at the very bottom.
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                header(message)
+                labelledHeader(message)
                 VStack(alignment: .leading, spacing: 16) {
                     if message.folder == .spam { spamCard(message) }
                     if message.isNewSender { screenerCard(message) }
@@ -275,21 +269,7 @@ struct MessageDetail: View {
                 }
                 .padding(.top, 16)
                 if let gist = message.gist, message.folder != .spam {
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text("In short")
-                            .font(.system(size: 12.5, weight: .semibold))
-                            .foregroundStyle(Palette.ink2)
-                        Text(gist)
-                            .font(.system(size: 16))
-                            .lineSpacing(3)
-                            .foregroundStyle(Palette.ink)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                    .padding(.horizontal, 16)
-                    .padding(.vertical, 14)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(Palette.raised, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-                    .padding(.top, 4)
+                    SummaryToggle(gist: gist).id(message.id).padding(.top, 4)
                 }
                 bodyView(message).padding(.top, 20)
                 if !replies.isEmpty { quickReplies(message).padding(.top, 24) }
@@ -300,25 +280,36 @@ struct MessageDetail: View {
             .frame(maxWidth: 720, alignment: .leading)
             .frame(maxWidth: .infinity)
         }
-        .background(Palette.paper.ignoresSafeArea())
+        .background(AppBackground())
         .safeAreaInset(edge: .bottom, spacing: 0) { actionBar(message) }
         .sheet(item: $forwardDraft) { ComposeView(draft: $0).environment(model) }
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
-        .toolbarBackground(Palette.paper, for: .navigationBar)
+        .toolbarBackground(.hidden, for: .navigationBar)
         #endif
         .toolbar {
-            ToolbarItemGroup(placement: .primaryAction) {
-                Button { onSnooze(message) } label: {
-                    Image(systemName: "clock").foregroundStyle(Palette.ink)
+            if let i = neighbors.firstIndex(of: message.id), neighbors.count > 1 {
+                ToolbarItem(placement: .principal) {
+                    Text("\(i + 1) of \(neighbors.count)")
+                        .font(.system(size: 13))
+                        .foregroundStyle(Palette.ink2)
                 }
-                .keyboardShortcut("l", modifiers: .command)
-                .accessibilityLabel("Later")
-                Button { model.toggleFlag(message) } label: {
-                    Image(systemName: message.isFlagged ? "star.fill" : "star")
-                        .foregroundStyle(message.isFlagged ? Palette.ink : Palette.ink2)
+                ToolbarItemGroup(placement: .primaryAction) {
+                    Button { onSnooze(message) } label: { Image(systemName: "clock").foregroundStyle(Palette.ink) }
+                        .keyboardShortcut("l", modifiers: .command)
+                        .accessibilityLabel("Later")
+                    Button { if i > 0 { onNavigate(neighbors[i - 1]) } } label: { Image(systemName: "chevron.up").foregroundStyle(Palette.ink) }
+                        .disabled(i == 0)
+                        .accessibilityLabel("Previous email")
+                    Button { if i + 1 < neighbors.count { onNavigate(neighbors[i + 1]) } } label: { Image(systemName: "chevron.down").foregroundStyle(Palette.ink) }
+                        .disabled(i + 1 >= neighbors.count)
+                        .accessibilityLabel("Next email")
                 }
-                .accessibilityLabel(message.isFlagged ? "Unstar" : "Star")
+            } else {
+                ToolbarItem(placement: .primaryAction) {
+                    Button { onSnooze(message) } label: { Image(systemName: "clock").foregroundStyle(Palette.ink) }
+                        .accessibilityLabel("Later")
+                }
             }
         }
         .tint(Palette.ink)
@@ -328,10 +319,12 @@ struct MessageDetail: View {
     @ViewBuilder private func phoneMoreMenu(_ message: MailMessage) -> some View {
         Button { model.perform(.archive, on: message); dismiss() } label: { Label("Archive", systemImage: "archivebox") }
             .keyboardShortcut("e", modifiers: .command)
+        Button { model.toggleFlag(message) } label: { Label(message.isFlagged ? "Unstar" : "Star", systemImage: message.isFlagged ? "star.slash" : "star") }
         Button { model.markRead(message, false); dismiss() } label: { Label("Mark as Unread", systemImage: "envelope.badge") }
         if message.folder != .noise {
             Button { model.perform(.toNoise, on: message); dismiss() } label: { Label("Move to Noise", systemImage: "tray.2") }
         }
+        Button { makeRule = message } label: { Label("Make a rule…", systemImage: "line.3.horizontal.decrease.circle") }
         if message.unsubscribe != nil {
             Button {
                 Task { if case .openPage(let url) = await model.unsubscribe(from: message.from.address) { openURL(url) } }
@@ -344,6 +337,46 @@ struct MessageDetail: View {
         Button(role: .destructive) { model.perform(.trash, on: message); dismiss() } label: {
             Label("Move to Trash", systemImage: "trash")
         }
+    }
+
+    /// BlackBerry-style header: From / To / Subject / Sent as labelled lines on a glass card.
+    /// Tap the From line for "everything from this sender" rules.
+    private func labelledHeader(_ m: MailMessage) -> some View {
+        VStack(spacing: 0) {
+            Menu {
+                Section("Everything from \(m.from.displayName)") {
+                    Button { model.setRule(.inbox, for: m.from.address) } label: { Label("Always put in Inbox", systemImage: "tray") }
+                    Button { model.setRule(.noise, for: m.from.address); dismiss() } label: { Label("Always send to Noise", systemImage: "tray.2") }
+                    Button(role: .destructive) { model.setRule(.block, for: m.from.address); dismiss() } label: { Label("Block sender", systemImage: "hand.raised") }
+                }
+            } label: {
+                headerLine("From") {
+                    (Text(m.from.displayName).fontWeight(.semibold) + Text("  \(m.from.address)").foregroundColor(Palette.ink2))
+                }
+            }
+            .buttonStyle(.plain)
+            .accessibilityHint("Shows options for this sender")
+            Divider().overlay(Palette.ink.opacity(0.06))
+            if !m.to.isEmpty {
+                headerLine("To") { Text(m.to.map(\.displayName).joined(separator: ", ")) }
+                Divider().overlay(Palette.ink.opacity(0.06))
+            }
+            headerLine("Subject") { Text(m.subject.isEmpty ? "(no subject)" : m.subject).fontWeight(.semibold) }
+            Divider().overlay(Palette.ink.opacity(0.06))
+            headerLine("Sent") { Text(m.date.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day().year().hour().minute())) }
+        }
+        .glass(16, opacity: 0.62)
+    }
+
+    private func headerLine<V: View>(_ label: String, @ViewBuilder _ value: () -> V) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 10) {
+            Text(label).foregroundStyle(Palette.ink2).frame(width: 62, alignment: .leading)
+            value().foregroundStyle(Palette.ink).frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .font(.system(size: 14.5))
+        .padding(.horizontal, 14)
+        .padding(.vertical, 10)
+        .contentShape(Rectangle())
     }
 
     /// Small meaning label beside the time (replaces the big pill above the title).
@@ -597,15 +630,15 @@ struct MessageDetail: View {
             .buttonStyle(.plain)
             .frame(maxWidth: .infinity)
             .keyboardShortcut("r", modifiers: .command)
-            Menu { phoneMoreMenu(m) } label: { barLabel("More", symbol: "ellipsis") }
+            Menu { phoneMoreMenu(m) } label: { barLabel("Menu", symbol: "ellipsis") }
                 .frame(maxWidth: .infinity)
                 .accessibilityLabel("More: archive, move, unsubscribe, block, trash")
         }
         .padding(.horizontal, 12)
-        .padding(.top, 6)
-        .padding(.bottom, 2)
-        .background(Palette.paper.opacity(0.97).ignoresSafeArea(edges: .bottom))
-        .overlay(alignment: .top) { Rectangle().fill(Palette.hairline).frame(height: 1) }
+        .padding(.vertical, 6)
+        .glass(26, opacity: 0.62)
+        .padding(.horizontal, 10)
+        .padding(.bottom, 4)
     }
 
     private func forward(_ m: MailMessage) {
@@ -724,5 +757,73 @@ final class LinkOpener: NSObject, WKNavigationDelegate {
         NSWorkspace.shared.open(url)
         #endif
         return .cancel
+    }
+}
+
+
+/// The email's short summary. Off by default: a small outlined "Summary" button.
+/// Tap it and the summary opens in place inside a no-fill outlined box; "Hide" closes it.
+struct SummaryToggle: View {
+    let gist: String
+    @State private var open = false
+
+    private var outline: Color { Palette.ink.opacity(0.16) }
+
+    var body: some View {
+        if open {
+            VStack(alignment: .leading, spacing: 6) {
+                HStack {
+                    Label("Summary", systemImage: "text.alignleft")
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(Palette.blue)
+                    Spacer()
+                    Button {
+                        withAnimation(.easeOut(duration: 0.2)) { open = false }
+                    } label: {
+                        HStack(spacing: 4) {
+                            Text("Hide")
+                            Image(systemName: "chevron.up").font(.system(size: 11, weight: .semibold))
+                        }
+                        .font(.system(size: 13, weight: .medium))
+                        .foregroundStyle(Palette.ink2)
+                        .frame(minHeight: 32)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Hide summary")
+                }
+                Text(gist)
+                    .font(.system(size: 15))
+                    .lineSpacing(3)
+                    .foregroundStyle(Palette.ink)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .textSelection(.enabled)
+            }
+            .padding(.horizontal, 14)
+            .padding(.top, 6)
+            .padding(.bottom, 14)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(outline, lineWidth: 1))
+            .transition(.opacity)
+        } else {
+            Button {
+                withAnimation(.easeOut(duration: 0.2)) { open = true }
+            } label: {
+                HStack(spacing: 7) {
+                    Image(systemName: "text.alignleft").font(.system(size: 13, weight: .semibold))
+                    Text("Summary")
+                    Image(systemName: "chevron.down").font(.system(size: 11, weight: .semibold))
+                }
+                .font(.system(size: 14, weight: .semibold))
+                .foregroundStyle(Palette.blue)
+                .padding(.leading, 12)
+                .padding(.trailing, 14)
+                .frame(height: 36)
+                .overlay(Capsule().strokeBorder(outline, lineWidth: 1))
+                .contentShape(Capsule())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Show summary")
+        }
     }
 }

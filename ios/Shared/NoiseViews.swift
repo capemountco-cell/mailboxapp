@@ -88,7 +88,7 @@ struct NoiseView: View {
             }
             .padding(.bottom, 12)
         }
-        .background(Palette.paper)
+        .background(Color.clear)
         .refreshable { await model.refresh() }
         .confirmationDialog("Archive everything in Noise?", isPresented: $confirmClear, titleVisibility: .visible) {
             Button("Archive \(total) emails") { model.clearNoise() }

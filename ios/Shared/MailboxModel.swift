@@ -242,6 +242,10 @@ final class MailboxModel {
             }
             await fileFiltered(account: account, password: password, roles: roles)
         }
+        if !arrivedThisSync.isEmpty {
+            applyRules(to: arrivedThisSync)
+            arrivedThisSync = []
+        }
         let previousSync = snapshot.lastSync
         snapshot.lastSync = Date()
         syncProblem = problems.first
@@ -263,6 +267,7 @@ final class MailboxModel {
             } else {
                 snapshot.messages.append(incoming)
                 index[incoming.id] = snapshot.messages.count - 1
+                if folder == .inbox || folder == .noise { arrivedThisSync.insert(incoming.id) }
             }
             if folder == .sent {
                 for r in incoming.to + incoming.cc { snapshot.senderLists.contacts.insert(r.address.lowercased()) }
@@ -488,6 +493,127 @@ final class MailboxModel {
     func unblock(_ sender: String) {
         snapshot.senderLists.blockedSenders.remove(sender)
         persist()
+    }
+
+    // MARK: Email rules (BlackBerry-style: when… then…)
+
+    private var arrivedThisSync: Set<String> = []
+    /// Ids a rule said never / always to notify about (kept for this run of the app).
+    private var ruleMuted: Set<String> = []
+    private var ruleForced: Set<String> = []
+
+    var rules: [MailRule] { snapshot.rules ?? [] }
+
+    func saveRule(_ rule: MailRule) {
+        var list = rules
+        if let i = list.firstIndex(where: { $0.id == rule.id }) { list[i] = rule } else { list.append(rule) }
+        snapshot.rules = list
+        persist()
+    }
+
+    func deleteRule(_ id: UUID) {
+        snapshot.rules = rules.filter { $0.id != id }
+        persist()
+    }
+
+    func moveRules(from source: IndexSet, to destination: Int) {
+        var list = rules
+        list.move(fromOffsets: source, toOffset: destination)
+        snapshot.rules = list
+        persist()
+    }
+
+    func toggleRule(_ id: UUID) {
+        guard var r = rules.first(where: { $0.id == id }) else { return }
+        r.enabled.toggle()
+        saveRule(r)
+    }
+
+    /// How many emails already on this device a rule would catch.
+    func matchCount(_ rule: MailRule) -> Int {
+        snapshot.messages.filter { [.inbox, .noise].contains($0.folder) && rule.matches($0) }.count
+    }
+
+    /// Runs one rule over the emails already here (after saving it). Returns how many it caught.
+    @discardableResult
+    func applyRuleToExisting(_ rule: MailRule) -> Int {
+        let ids = Set(snapshot.messages.filter { [.inbox, .noise].contains($0.folder) && rule.matches($0) }.map(\.id))
+        guard !ids.isEmpty else { return 0 }
+        applyRules(to: ids, only: [rule])
+        return ids.count
+    }
+
+    private func applyRules(to ids: Set<String>, only: [MailRule]? = nil) {
+        let list = only ?? rules
+        guard list.contains(where: \.enabled) else { return }
+        var hits: [UUID: Int] = [:]
+        var moves: [MailFolder: [MailMessage]] = [:]
+        var reads: [MailMessage] = []
+        for i in snapshot.messages.indices where ids.contains(snapshot.messages[i].id) {
+            let m = snapshot.messages[i]
+            guard let out = RuleEngine.evaluate(list, for: m) else { continue }
+            for id in out.matched { hits[id, default: 0] += 1 }
+            if out.important { snapshot.messages[i].category = .important }
+            if out.markRead && !m.isRead { snapshot.messages[i].isRead = true; reads.append(m) }
+            switch out.notify {
+            case .never: ruleMuted.insert(m.id)
+            case .always: ruleForced.insert(m.id)
+            case .usual: break
+            }
+            let target: MailFolder?
+            switch out.place {
+            case .keep: target = nil
+            case .inbox: target = .inbox
+            case .noise: target = .noise
+            case .archive: target = .archive
+            case .trash: target = .trash
+            }
+            if let target, target != m.folder {
+                snapshot.messages[i].folder = target
+                if target == .inbox && !snapshot.messages[i].category.belongsInInbox { snapshot.messages[i].category = .everyday }
+                moves[target, default: []].append(snapshot.messages[i])
+            }
+        }
+        if !hits.isEmpty {
+            var all = rules
+            for j in all.indices { all[j].hits += hits[all[j].id] ?? 0 }
+            snapshot.rules = all
+        }
+        persist()
+        for m in reads { serverFlag("\\Seen", on: true, message: m) }
+        for (folder, items) in moves { Task { await serverMove(items, to: folder) } }
+    }
+
+    // MARK: Everything before a day (BlackBerry's "Mark prior opened")
+
+    enum BulkAction { case markRead, archive, trash }
+
+    /// Emails in this folder from the given day or earlier.
+    func onOrBefore(_ day: Date, in folder: MailFolder) -> [MailMessage] {
+        let end = Calendar.current.startOfDay(for: day).addingTimeInterval(86_400)
+        return snapshot.messages.filter { $0.folder == folder && $0.date < end }
+    }
+
+    func bulk(_ action: BulkAction, onOrBefore day: Date, in folder: MailFolder) {
+        commitPending()
+        let items = onOrBefore(day, in: folder)
+        guard !items.isEmpty else { return }
+        let ids = Set(items.map(\.id))
+        withAnimation {
+            for i in snapshot.messages.indices where ids.contains(snapshot.messages[i].id) {
+                switch action {
+                case .markRead: snapshot.messages[i].isRead = true
+                case .archive: snapshot.messages[i].folder = .archive; snapshot.messages[i].isRead = true
+                case .trash: snapshot.messages[i].folder = .trash
+                }
+            }
+        }
+        persist()
+        switch action {
+        case .markRead: for m in items where !m.isRead { serverFlag("\\Seen", on: true, message: m) }
+        case .archive: Task { await serverMove(items, to: .archive) }
+        case .trash: Task { await serverMove(items, to: .trash) }
+        }
     }
 
     // MARK: Sender rules (always win over automatic sorting)
@@ -876,7 +1002,8 @@ final class MailboxModel {
     /// Notifies only for new important / account & money mail, and keeps the icon badge current.
     private func notifyNewMail(previousSync: Date?) {
         var notified = Set(UserDefaults.standard.stringArray(forKey: Self.notifiedKey) ?? [])
-        let fresh = NotificationPlanner.worthNotifying(snapshot.messages, alreadyNotified: notified, previousSync: previousSync)
+        let fresh = NotificationPlanner.worthNotifying(snapshot.messages, alreadyNotified: notified, previousSync: previousSync,
+                                                       muted: ruleMuted, forced: ruleForced)
         let center = UNUserNotificationCenter.current()
         for m in fresh.prefix(3) {
             let content = UNMutableNotificationContent()
