@@ -177,7 +177,13 @@ final class MailboxModel {
                 problems.append("Sign in to \(account.email) again in Settings.")
                 continue
             }
-            let roles = snapshot.roles[account.id] ?? MailboxRoles()
+            var roles = snapshot.roles[account.id] ?? MailboxRoles()
+            if roles.drafts == nil, let fresh = try? await engine.verify(account, password: password) {
+                // Accounts added before drafts were synced: look up the Drafts folder once.
+                roles.drafts = fresh.drafts
+                if roles.noise == nil { roles.noise = fresh.noise }
+                snapshot.roles[account.id] = roles
+            }
             for folder in [MailFolder.inbox, .noise, .spam, .sent] {
                 guard let box = roles.serverName(for: folder) else { continue }
                 let filter = SpamFilter(model: snapshot.spamModel, lists: snapshot.senderLists)
@@ -525,6 +531,82 @@ final class MailboxModel {
         }
         persist()
         Task { await serverMove(items, to: .archive) }
+    }
+
+    // MARK: Drafts (saved on every change; reopened after a crash)
+
+    let draftStore = DraftStore(directory: DraftStore.defaultDirectory())
+    var drafts: [Draft] = []
+    private var draftSyncTasks: [UUID: Task<Void, Never>] = [:]
+
+    func loadDrafts() { drafts = draftStore.all() }
+
+    /// The draft that was open when the app last closed unexpectedly.
+    func draftToRecover() -> ComposeDraft? {
+        draftStore.draftToRecover().map { ComposeDraft($0, recovered: true) }
+    }
+
+    /// Saves instantly to the device. Returns the stored draft (with its versions).
+    @discardableResult
+    func saveDraft(_ c: ComposeDraft) -> Draft? {
+        var d = draftStore.load(c.id) ?? Draft(id: c.id)
+        d.accountID = c.accountID ?? snapshot.accounts.first?.id
+        d.to = c.to; d.cc = c.cc; d.subject = c.subject; d.body = c.body
+        d.inReplyTo = c.inReplyTo; d.references = c.references
+        let saved = draftStore.save(d)
+        syncDraftSoon(c.id)
+        return saved
+    }
+
+    func openedDraft(_ id: UUID) { draftStore.markOpen(id) }
+
+    func closedDraft(_ id: UUID) {
+        draftStore.markClosed(id)
+        if let d = draftStore.load(id), d.isBlank { draftStore.delete(id) }
+        syncDraftSoon(id, immediately: true)
+        loadDrafts()
+    }
+
+    func sentDraft(_ id: UUID) { removeDraft(id) }
+    func discardDraft(_ id: UUID) { removeDraft(id) }
+
+    private func removeDraft(_ id: UUID) {
+        draftSyncTasks[id]?.cancel()
+        let d = draftStore.load(id)
+        draftStore.delete(id)
+        loadDrafts()
+        if let d, let account = snapshot.accounts.first(where: { $0.id == d.accountID }), let password = Keychain.read(account.id) {
+            let engine = self.engine
+            Task.detached { try? await engine.deleteDraftFromServer(d, account: account, password: password) }
+        }
+    }
+
+    /// Copies the draft to the account's Drafts folder at most every 15 seconds (or right away when leaving the app).
+    func syncDraftSoon(_ id: UUID, immediately: Bool = false) {
+        if !immediately, draftSyncTasks[id] != nil { return }
+        draftSyncTasks[id]?.cancel()
+        draftSyncTasks[id] = Task { [weak self] in
+            if !immediately { try? await Task.sleep(nanoseconds: 15_000_000_000) }
+            guard !Task.isCancelled else { return }
+            await self?.pushDraft(id)
+            self?.draftSyncTasks[id] = nil
+        }
+    }
+
+    private func pushDraft(_ id: UUID) async {
+        guard var d = draftStore.load(id), d.needsServerSync,
+              let account = snapshot.accounts.first(where: { $0.id == d.accountID }) ?? snapshot.accounts.first,
+              let password = Keychain.read(account.id) else { return }
+        let roles = snapshot.roles[account.id] ?? MailboxRoles()
+        guard roles.drafts != nil else { return }
+        let started = Date()
+        guard let result = try? await engine.saveDraftToServer(d, account: account, password: password, roles: roles) else { return }
+        // Re-read: the person may have kept typing while we uploaded.
+        d = draftStore.load(id) ?? d
+        d.serverMailbox = result.mailbox
+        d.serverUID = result.uid
+        d.serverSyncedAt = started
+        draftStore.save(d)
     }
 
     // MARK: Search (matching runs on the device)

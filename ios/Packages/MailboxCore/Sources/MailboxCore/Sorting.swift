@@ -168,6 +168,8 @@ public struct MailboxRoles: Codable, Sendable, Equatable {
     public var sent: String?
     /// Server folder where Noise is filed so other mail apps stay tidy too.
     public var noise: String?
+    /// The account's Drafts folder, where drafts are copied so they appear on every device.
+    public var drafts: String?
 
     public init() {}
 
@@ -190,6 +192,7 @@ public struct MailboxRoles: Codable, Sendable, Equatable {
         roles.spam = find("\\Junk", names: ["[Gmail]/Spam", "Junk", "Spam", "Bulk Mail", "Bulk", "INBOX.Junk", "Junk E-mail"])
         roles.trash = find("\\Trash", names: ["[Gmail]/Trash", "Trash", "Deleted Messages", "Deleted Items", "INBOX.Trash", "Bin"])
         roles.sent = find("\\Sent", names: ["[Gmail]/Sent Mail", "Sent", "Sent Messages", "Sent Items", "INBOX.Sent"])
+        roles.drafts = find("\\Drafts", names: ["[Gmail]/Drafts", "[Google Mail]/Drafts", "Drafts", "INBOX.Drafts", "Draft"])
         roles.noise = boxes.first(where: { $0.displayName.caseInsensitiveCompare(noiseFolderName) == .orderedSame
             || $0.displayName.caseInsensitiveCompare("INBOX." + noiseFolderName) == .orderedSame })?.name
         return roles

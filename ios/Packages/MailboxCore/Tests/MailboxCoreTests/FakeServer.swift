@@ -62,6 +62,7 @@ final class FakeIMAPServer: @unchecked Sendable {
     var selected = "INBOX"
     var password = "app-pass"
     var commands: [String] = []
+    private var pendingAppend: (tag: String, box: String, flags: [String])?
 
     func transport() -> FakeTransport {
         FakeTransport(greeting: "* OK [CAPABILITY IMAP4rev1 AUTH=PLAIN SASL-IR MOVE UIDPLUS] Fake ready\r\n") { [unowned self] line in
@@ -70,6 +71,14 @@ final class FakeIMAPServer: @unchecked Sendable {
     }
 
     func handle(_ line: String) -> String? {
+        if let pending = pendingAppend {
+            // This send is the APPEND literal (the message itself).
+            pendingAppend = nil
+            let raw = line.replacingOccurrences(of: "\r\n", with: "\n").trimmingCharacters(in: .newlines)
+            let uid = UInt32(900 + (boxes[pending.box]?.count ?? 0))
+            boxes[pending.box, default: []].append(.init(uid: uid, raw: raw, flags: pending.flags))
+            return "\(pending.tag) OK [APPENDUID 42 \(uid)] append done\r\n"
+        }
         let trimmed = line.trimmingCharacters(in: .newlines)
         let parts = trimmed.split(separator: " ", maxSplits: 1).map(String.init)
         guard parts.count == 2 else { return nil }
@@ -81,6 +90,18 @@ final class FakeIMAPServer: @unchecked Sendable {
             let decoded = String(decoding: Data(base64Encoded: token) ?? Data(), as: UTF8.self)
             if decoded.hasSuffix("\0" + password) { return "\(tag) OK [CAPABILITY IMAP4rev1 MOVE UIDPLUS] Logged in\r\n" }
             return "\(tag) NO [AUTHENTICATIONFAILED] Invalid credentials\r\n"
+        }
+        if upper.hasPrefix("APPEND") {
+            let box = cmd.split(separator: "\"").dropFirst().first.map(String.init) ?? "INBOX"
+            let flags = cmd.components(separatedBy: "(").dropFirst().first?.components(separatedBy: ")").first?
+                .split(separator: " ").map(String.init) ?? []
+            pendingAppend = (tag, box, flags)
+            return "+ Ready for literal data\r\n"
+        }
+        if upper.hasPrefix("UID EXPUNGE") {
+            let uids = Self.expand(String(cmd.split(separator: " ")[2]))
+            boxes[selected]?.removeAll { uids.contains($0.uid) }
+            return "\(tag) OK expunged\r\n"
         }
         if upper.hasPrefix("CAPABILITY") { return "* CAPABILITY IMAP4rev1 MOVE UIDPLUS\r\n\(tag) OK done\r\n" }
         if upper.hasPrefix("LIST") {

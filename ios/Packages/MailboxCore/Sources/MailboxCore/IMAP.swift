@@ -267,6 +267,13 @@ public enum IMAPParse {
         return tokens.dropFirst(2).compactMap { $0.text.flatMap { UInt32($0) } }
     }
 
+    /// Parses `[APPENDUID 42 1201]` into the new message's UID.
+    public static func appendUID(_ text: String) -> UInt32? {
+        guard let r = text.range(of: "[APPENDUID ", options: .caseInsensitive) else { return nil }
+        let parts = text[r.upperBound...].prefix(while: { $0 != "]" }).split(separator: " ")
+        return parts.count == 2 ? UInt32(parts[1]) : nil
+    }
+
     /// Parses `[COPYUID 42 1:3 101:103]` into old→new UIDs.
     public static func copyUID(_ text: String) -> [UInt32: UInt32]? {
         guard let r = text.range(of: "[COPYUID ", options: .caseInsensitive) else { return nil }
@@ -526,9 +533,20 @@ public actor IMAPClient {
         return IMAPParse.copyUID(lastStatus) ?? [:]
     }
 
-    public func append(_ message: Data, to mailbox: String, flags: [String] = ["\\Seen"]) async throws {
+    /// Appends a message; returns its new UID when the server reports it (UIDPLUS).
+    @discardableResult
+    public func append(_ message: Data, to mailbox: String, flags: [String] = ["\\Seen"]) async throws -> UInt32? {
         let dest = IMAPParse.quote(ModifiedUTF7.encode(mailbox))
         try await run("APPEND \(dest) (\(flags.joined(separator: " "))) {\(message.count)}", literals: [message])
+        return IMAPParse.appendUID(lastStatus)
+    }
+
+    /// Permanently removes messages from the selected mailbox.
+    public func remove(uids: [UInt32]) async throws {
+        guard !uids.isEmpty else { return }
+        let set = IMAPParse.sequenceSet(uids)
+        try await run("UID STORE \(set) +FLAGS.SILENT (\\Deleted)")
+        if capabilities.contains("UIDPLUS") { try await run("UID EXPUNGE \(set)") } else { try await run("EXPUNGE") }
     }
 
     public func createMailbox(_ name: String) async throws {

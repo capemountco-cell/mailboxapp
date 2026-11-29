@@ -10,6 +10,7 @@ struct RootView: View {
     @State private var snoozing: MailMessage?
     @State private var draft: ComposeDraft?
     @State private var showSettings = false
+    @State private var showDrafts = false
 
     private let folders: [MailFolder] = [.later, .inbox, .noise, .archive]
 
@@ -72,6 +73,21 @@ struct RootView: View {
         .sheet(item: $draft) { ComposeView(draft: $0) }
         .sheet(isPresented: $showSettings) { NavigationStack { SettingsView().toolbar { doneButton } } }
         .sheet(isPresented: $model.showNotificationPrimer) { NotificationPrimer() }
+        .sheet(isPresented: $showDrafts) {
+            NavigationStack {
+                DraftsListView(onOpen: { d in
+                    showDrafts = false
+                    Task { try? await Task.sleep(nanoseconds: 400_000_000); draft = d }
+                })
+                .navigationTitle("Drafts")
+                .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { showDrafts = false } } }
+            }
+        }
+        .onAppear {
+            model.loadDrafts()
+            // If the app closed while you were writing, go straight back to that draft.
+            if draft == nil, let recovered = model.draftToRecover() { draft = recovered }
+        }
         .animation(.spring(response: 0.35, dampingFraction: 0.85), value: model.toast)
     }
 
@@ -89,6 +105,19 @@ struct RootView: View {
                 DisplayTitle(text: folder.title)
             }
             Spacer()
+            if !model.drafts.isEmpty {
+                Button { showDrafts = true } label: {
+                    Text("Drafts \(model.drafts.count)")
+                        .font(.system(size: 14, weight: .semibold))
+                        .foregroundStyle(Palette.ink)
+                        .padding(.horizontal, 14)
+                        .frame(height: Metrics.tap)
+                        .background(Palette.raised, in: Capsule())
+                        .overlay(Capsule().strokeBorder(Palette.hairlineStrong))
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("\(model.drafts.count) saved drafts")
+            }
             CircleIconButton(symbol: "gearshape.fill", label: "Settings") { showSettings = true }
             CircleIconButton(symbol: "square.and.pencil", label: "New email", tint: Palette.ink, filled: true) {
                 draft = ComposeDraft()

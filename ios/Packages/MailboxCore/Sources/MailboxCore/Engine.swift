@@ -230,6 +230,35 @@ public struct MailEngine: Sendable {
         }
     }
 
+    /// Copies a draft into the account's Drafts folder (replacing the previous copy), so it shows up
+    /// on every device and in webmail. Returns the folder and the new copy's UID.
+    public func saveDraftToServer(_ draft: Draft, account: MailAccount, password: String, roles: MailboxRoles,
+                                  now: Date = Date()) async throws -> (mailbox: String, uid: UInt32?) {
+        guard let box = roles.drafts ?? draft.serverMailbox else { throw MailError.commandFailed("No Drafts folder") }
+        let outgoing = OutgoingMessage(
+            from: EmailAddress(name: account.displayName == account.email ? "" : account.displayName, address: account.email),
+            to: AddressParser.parseList(draft.to), cc: AddressParser.parseList(draft.cc),
+            subject: draft.subject, body: draft.body, inReplyTo: draft.inReplyTo, references: draft.references)
+        let built = MessageComposer.build(outgoing, date: now, messageID: "<draft-\(draft.id.uuidString.lowercased())@mailbox.local>")
+        return try await session(account, password: password) { client in
+            let newUID = try await client.append(built.data, to: box, flags: ["\\Draft", "\\Seen"])
+            if let old = draft.serverUID, draft.serverMailbox == box, old != newUID {
+                try await client.select(box)
+                try? await client.remove(uids: [old])
+            }
+            return (box, newUID)
+        }
+    }
+
+    /// Deletes the server copy of a draft (after it's sent or discarded).
+    public func deleteDraftFromServer(_ draft: Draft, account: MailAccount, password: String) async throws {
+        guard let box = draft.serverMailbox, let uid = draft.serverUID else { return }
+        try await session(account, password: password) { client in
+            try await client.select(box)
+            try await client.remove(uids: [uid])
+        }
+    }
+
     public func setFlag(_ flag: String, on: Bool, message: MailMessage, account: MailAccount, password: String) async throws {
         try await session(account, password: password) { client in
             try await client.select(message.serverMailbox)

@@ -1,0 +1,112 @@
+import XCTest
+@testable import MailboxCore
+
+final class DraftTests: XCTestCase {
+    func tempStore() -> DraftStore {
+        DraftStore(directory: URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("drafts-\(UUID().uuidString)"))
+    }
+
+    func testEveryChangeIsSavedAndSurvivesARestart() {
+        let store = tempStore()
+        var d = Draft(to: "jordan@reyes.com", subject: "Re: Lease renewal")
+        let t0 = Date(timeIntervalSince1970: 1_000_000)
+        for (i, word) in ["Hi", "Hi Jordan,", "Hi Jordan, thanks"].enumerated() {
+            d.body = word
+            d = store.save(d, now: t0.addingTimeInterval(Double(i)))
+        }
+        // A brand-new store on the same folder = the app launched again.
+        let reopened = DraftStore(directory: store.directory)
+        XCTAssertEqual(reopened.load(d.id)?.body, "Hi Jordan, thanks")
+        XCTAssertEqual(reopened.all().map(\.id), [d.id])
+    }
+
+    func testCrashRecoveryReopensTheOpenDraft() {
+        let store = tempStore()
+        var d = Draft(to: "a@b.com", subject: "Hello")
+        store.markOpen(d.id)
+        d.body = "Something important"
+        d.cursor = 19
+        store.save(d)
+        // App dies here: markClosed never runs.
+        let afterCrash = DraftStore(directory: store.directory)
+        let recovered = afterCrash.draftToRecover()
+        XCTAssertEqual(recovered?.body, "Something important")
+        XCTAssertEqual(recovered?.cursor, 19)
+
+        // A normal close clears the marker, so nothing pops up next time.
+        afterCrash.markClosed(d.id)
+        XCTAssertNil(afterCrash.draftToRecover())
+        XCTAssertNotNil(afterCrash.load(d.id), "closing keeps the draft; only sending removes it")
+    }
+
+    func testBlankDraftsAreNotRecoveredOrListed() {
+        let store = tempStore()
+        let d = Draft()
+        store.markOpen(d.id)
+        store.save(d)
+        XCTAssertNil(store.draftToRecover())
+        XCTAssertTrue(store.all().isEmpty)
+    }
+
+    func testVersionsOnePerPauseCappedAtTwenty() {
+        let store = tempStore()
+        var d = Draft(subject: "Notes")
+        var t = Date(timeIntervalSince1970: 2_000_000)
+        // Quick typing within 30 seconds updates one version.
+        for i in 0..<5 { d.body = String(repeating: "a", count: i + 1); d = store.save(d, now: t); t += 2 }
+        XCTAssertEqual(d.versions.count, 1)
+        XCTAssertEqual(d.versions.last?.body, "aaaaa")
+        // Pauses of 30+ seconds start new versions.
+        for i in 0..<30 { t += 31; d.body += " pause\(i)"; d = store.save(d, now: t) }
+        XCTAssertEqual(d.versions.count, DraftStore.maxVersions)
+        XCTAssertTrue(d.versions.last!.body.hasSuffix("pause29"))
+        // Restoring an earlier version is just using its text.
+        let earlier = d.versions[d.versions.count - 3]
+        XCTAssertNotEqual(earlier.body, d.body)
+    }
+
+    func testDeleteAfterSend() {
+        let store = tempStore()
+        var d = Draft(to: "x@y.com", body: "Bye")
+        store.markOpen(d.id)
+        d = store.save(d)
+        store.delete(d.id)
+        XCTAssertNil(store.load(d.id))
+        XCTAssertNil(store.draftToRecover())
+    }
+
+    func testSavingIsAtomicNoTempFilesLeftBehind() {
+        let store = tempStore()
+        var d = Draft(body: "x")
+        for i in 0..<50 { d.body += "\(i)"; store.save(d) }
+        let files = try! FileManager.default.contentsOfDirectory(atPath: store.directory.path)
+        XCTAssertEqual(files.filter { $0.hasSuffix(".json") }.count, 1)
+        XCTAssertTrue(files.allSatisfy { $0.hasSuffix(".json") || $0.hasSuffix(".marker") }, "unexpected files: \(files)")
+    }
+
+    func testServerDraftCopyIsReplacedNotDuplicated() async throws {
+        XCTAssertEqual(IMAPParse.appendUID("M004 OK [APPENDUID 42 1201] done"), 1201)
+        let server = FakeIMAPServer()
+        server.boxes["[Gmail]/Drafts"] = []
+        let engine = MailEngine { _ in server.transport() }
+        let account = MailAccount(provider: .gmail, email: "me@gmail.com", displayName: "Me")
+        var roles = MailboxRoles(); roles.drafts = "[Gmail]/Drafts"
+
+        var d = Draft(to: "jordan@reyes.com", subject: "Re: Lease", body: "First version")
+        let first = try await engine.saveDraftToServer(d, account: account, password: "app-pass", roles: roles)
+        d.serverMailbox = first.mailbox; d.serverUID = first.uid
+        XCTAssertEqual(server.boxes["[Gmail]/Drafts"]?.count, 1)
+        XCTAssertTrue(server.boxes["[Gmail]/Drafts"]?.first?.flags.contains("\\Draft") ?? false)
+
+        d.body = "Second version, longer"
+        let second = try await engine.saveDraftToServer(d, account: account, password: "app-pass", roles: roles)
+        XCTAssertNotEqual(second.uid, first.uid)
+        XCTAssertEqual(server.boxes["[Gmail]/Drafts"]?.count, 1, "old copy replaced")
+        let raw = server.boxes["[Gmail]/Drafts"]?.first?.raw ?? ""
+        XCTAssertEqual(MIMEParser.extractBody(from: raw).plainText, "Second version, longer")
+
+        d.serverUID = second.uid
+        try await engine.deleteDraftFromServer(d, account: account, password: "app-pass")
+        XCTAssertEqual(server.boxes["[Gmail]/Drafts"]?.count, 0)
+    }
+}
