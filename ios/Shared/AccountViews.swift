@@ -221,11 +221,28 @@ struct AddAccountView: View {
             Text(provider == .other ? "Password" : "Paste the code")
                 .font(.system(size: 14, weight: .semibold))
                 .foregroundStyle(Palette.ink2)
-            SecureOrPlainCodeField(code: $password,
-                                   monospaced: provider.appPasswordShape != nil,
-                                   placeholder: provider.appPasswordShape != nil ? "xxxx xxxx xxxx xxxx" : "",
-                                   border: borderColor)
+            HStack(spacing: 8) {
+                SecureOrPlainCodeField(code: $password,
+                                       monospaced: provider.appPasswordShape != nil,
+                                       placeholder: provider.appPasswordShape != nil ? "xxxx xxxx xxxx xxxx" : "",
+                                       border: borderColor)
+                #if os(iOS)
+                // Pasting avoids mistyping look-alike letters (l and i, I and l).
+                PasteButton(payloadType: String.self) { strings in
+                    if let s = strings.first { password = s.trimmingCharacters(in: .whitespacesAndNewlines) }
+                }
+                .labelStyle(.titleOnly)
+                .buttonBorderShape(.capsule)
+                .tint(Palette.ink)
+                #endif
+            }
             codeStatus
+            if provider.appPasswordShape != nil, check != .looksRight {
+                Text("Tip: copy the code on Google’s page and paste it here — typing it can mix up look-alike letters.")
+                    .font(.system(size: 13))
+                    .foregroundStyle(Palette.ink2)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
         }
     }
 
