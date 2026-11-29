@@ -15,6 +15,7 @@ struct RootView: View {
     @State private var showPlans = false
     @State private var searching = false
     @FocusState private var searchFocused: Bool
+    @Namespace private var placesNS
 
     /// Redesign: places live in a bottom bar, in thumb reach (Fitts's law). The top only informs.
     private let tabs: [MailFolder] = [.later, .inbox, .noise]
@@ -57,7 +58,7 @@ struct RootView: View {
             }
             .overlay(alignment: .bottom) {
                 if let toast = model.toast {
-                    UndoToast(action: toast) { model.undo() }.padding(.bottom, 76)
+                    UndoToast(action: toast) { model.undo() }.padding(.bottom, 124)
                 }
             }
             .sensoryFeedback(.success, trigger: model.toast?.id)
@@ -102,67 +103,57 @@ struct RootView: View {
         ToolbarItem(placement: .confirmationAction) { Button("Done") { showSettings = false } }
     }
 
-    /// Full-width page header: compose top right, then the date and a large title.
-    /// While searching, the search field takes the title's place.
-    @ViewBuilder private var header: some View {
-        if searching {
-            HStack(spacing: 10) {
-                HStack(spacing: 8) {
-                    Image(systemName: "magnifyingglass")
-                        .font(.system(size: 16, weight: .medium))
-                        .foregroundStyle(Palette.ink2)
-                    TextField("Describe an email or file…", text: $search)
-                        .font(.system(size: 16))
-                        .foregroundStyle(Palette.ink)
-                        .focused($searchFocused)
-                        .submitLabel(.search)
-                        .autocorrectionDisabled()
-                    if !search.isEmpty {
-                        Button { search = "" } label: {
-                            Image(systemName: "xmark.circle.fill").foregroundStyle(Palette.ink3)
-                                .frame(width: 32, height: 40)
+    /// Full-width page header: your initial (folders, plan, settings) top left, compose top right,
+    /// then the date and a large title.
+    private var header: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            HStack {
+                Button { showMore = true } label: {
+                    Text(accountInitial)
+                        .font(.system(size: 14, weight: .semibold))
+                        .foregroundStyle(Palette.cream)
+                        .frame(width: 34, height: 34)
+                        .background(Palette.ink, in: Circle())
+                        .overlay(alignment: .topTrailing) {
+                            if !model.drafts.isEmpty {
+                                Circle().fill(Palette.blue).frame(width: 9, height: 9)
+                                    .overlay(Circle().strokeBorder(Palette.paper, lineWidth: 1.5))
+                            }
                         }
-                        .accessibilityLabel("Clear search")
-                    }
+                        .frame(width: 44, height: 44, alignment: .leading)
+                        .contentShape(Rectangle())
                 }
-                .padding(.horizontal, 12)
-                .frame(height: 40)
-                .background(Palette.sunk, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-                Button("Cancel") { endSearch() }
-                    .font(.system(size: 16))
-                    .foregroundStyle(Palette.ink)
-                    .frame(minHeight: 44)
-            }
-            .padding(.horizontal, Metrics.gutter)
-            .padding(.top, 8)
-            .padding(.bottom, 10)
-        } else {
-            VStack(alignment: .leading, spacing: 2) {
-                HStack {
-                    if model.isSyncing { ProgressView().controlSize(.small) }
-                    Spacer()
-                    Button { draft = ComposeDraft() } label: {
-                        Image(systemName: "square.and.pencil")
-                            .font(.system(size: 20, weight: .regular))
-                            .foregroundStyle(Palette.ink)
-                            .frame(width: 44, height: 44, alignment: .trailing)
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("New email")
+                .buttonStyle(.plain)
+                .accessibilityLabel(model.drafts.isEmpty ? "Folders, plan and settings" : "Folders, plan and settings, \(model.drafts.count) drafts")
+                if model.isSyncing { ProgressView().controlSize(.small) }
+                Spacer()
+                Button { draft = ComposeDraft() } label: {
+                    Image(systemName: "square.and.pencil")
+                        .font(.system(size: 20, weight: .regular))
+                        .foregroundStyle(Palette.ink)
+                        .frame(width: 44, height: 44, alignment: .trailing)
+                        .contentShape(Rectangle())
                 }
-                .frame(height: 44)
-                Text(subtitle)
-                    .font(.system(size: 13, weight: .medium))
-                    .foregroundStyle(Palette.ink2)
-                Text(folder.title)
-                    .font(.system(size: 34, weight: .bold))
-                    .tracking(-0.8)
-                    .foregroundStyle(Palette.ink)
+                .buttonStyle(.plain)
+                .accessibilityLabel("New email")
             }
-            .padding(.horizontal, Metrics.gutter)
-            .padding(.bottom, 6)
+            .frame(height: 44)
+            Text(subtitle)
+                .font(.system(size: 13, weight: .medium))
+                .foregroundStyle(Palette.ink2)
+            Text(folder.title)
+                .font(.system(size: 34, weight: .bold))
+                .tracking(-0.8)
+                .foregroundStyle(Palette.ink)
         }
+        .padding(.horizontal, Metrics.gutter)
+        .padding(.bottom, 6)
+    }
+
+    private var accountInitial: String {
+        let a = model.accounts.first
+        let name = (a?.displayName.isEmpty == false ? a?.displayName : a?.email) ?? "M"
+        return String(name.prefix(1)).uppercased()
     }
 
     private var subtitle: String {
@@ -171,78 +162,140 @@ struct RootView: View {
         return unread > 0 && folder != .later ? "\(day) · \(unread) unread" : day
     }
 
-    private func startSearch() {
-        withAnimation(.easeOut(duration: 0.2)) { searching = true }
-        searchFocused = true
-    }
-
     private func endSearch() {
         search = ""
         searchFocused = false
         withAnimation(.easeOut(duration: 0.2)) { searching = false }
     }
 
-    /// A real tab bar, flush with the bottom edge (where thumbs rest), with a hairline on top.
+    /// The bottom bar: a search field built in (like Safari's address bar), and below it just
+    /// three places — Later · Inbox · Noise — with Inbox in the middle. Swipe left or right on
+    /// the bar to move to the next place.
     private var tabBar: some View {
-        HStack(spacing: 0) {
-            ForEach(tabs, id: \.self) { f in tabButton(f) }
-            barItem("Search", symbol: "magnifyingglass", selected: searching) {
-                searching ? endSearch() : startSearch()
+        VStack(spacing: 8) {
+            HStack(spacing: 10) {
+                HStack(spacing: 10) {
+                    Image(systemName: "magnifyingglass")
+                        .font(.system(size: 16, weight: .semibold))
+                        .foregroundStyle(searching ? Palette.ink : Palette.ink2)
+                    TextField("Search or describe an email", text: $search)
+                        .font(.system(size: 16))
+                        .foregroundStyle(Palette.ink)
+                        .focused($searchFocused)
+                        .submitLabel(.search)
+                        .autocorrectionDisabled()
+                    if !search.isEmpty {
+                        Button { search = "" } label: {
+                            Image(systemName: "xmark")
+                                .font(.system(size: 11, weight: .bold))
+                                .foregroundStyle(Palette.cream)
+                                .frame(width: 26, height: 26)
+                                .background(Palette.ink, in: Circle())
+                                .frame(width: 40, height: 44)
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("Clear search")
+                    }
+                }
+                .padding(.leading, 16)
+                .padding(.trailing, search.isEmpty ? 16 : 4)
+                .frame(height: 48)
+                .background(searching ? Palette.paper : Palette.sunk, in: Capsule())
+                .overlay(Capsule().strokeBorder(searching ? Palette.ink : .clear, lineWidth: 1.5))
+                if searching {
+                    Button { endSearch() } label: {
+                        Image(systemName: "xmark")
+                            .font(.system(size: 16, weight: .semibold))
+                            .foregroundStyle(Palette.ink)
+                            .frame(width: 48, height: 48)
+                            .background(Palette.sunk, in: Circle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Close search")
+                    .transition(.move(edge: .trailing).combined(with: .opacity))
+                }
             }
-            barItem(moreTitle, symbol: "ellipsis", selected: !tabs.contains(folder) && !searching,
-                    dot: !model.drafts.isEmpty) { showMore = true }
-                .accessibilityLabel(model.drafts.isEmpty ? "More places" : "More places, \(model.drafts.count) drafts")
+            if !searching {
+                placesRow.transition(.move(edge: .bottom).combined(with: .opacity))
+            }
         }
-        .padding(.horizontal, 6)
-        .padding(.top, 6)
-        .padding(.bottom, 2)
+        .padding(.horizontal, 16)
+        .padding(.top, 10)
+        .padding(.bottom, 4)
         .background(Palette.paper.opacity(0.97).ignoresSafeArea(edges: .bottom))
         .overlay(alignment: .top) { Rectangle().fill(Palette.hairline).frame(height: 1) }
+        .onChange(of: searchFocused) { _, focused in
+            if focused { withAnimation(.easeOut(duration: 0.2)) { searching = true } }
+        }
         .sensoryFeedback(.selection, trigger: folder)
     }
 
-    private var moreTitle: String { tabs.contains(folder) ? "More" : folder.title }
+    /// Later · Inbox · Noise. The black pill slides between them; swipe to move it.
+    private var placesRow: some View {
+        HStack(spacing: 0) {
+            ForEach(tabs, id: \.self) { f in placeButton(f) }
+        }
+        .frame(height: 44)
+        .contentShape(Rectangle())
+        .gesture(
+            DragGesture(minimumDistance: 20)
+                .onEnded { value in
+                    guard abs(value.translation.width) > abs(value.translation.height),
+                          abs(value.translation.width) > 40 else { return }
+                    step(value.translation.width < 0 ? 1 : -1)
+                }
+        )
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Places. Swipe left or right to switch.")
+    }
 
-    private func barItem(_ title: String, symbol: String, selected: Bool, dot: Bool = false,
-                         badge: Int = 0, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            VStack(spacing: 3) {
-                Image(systemName: symbol)
-                    .font(.system(size: 20, weight: selected ? .semibold : .regular))
-                    .frame(height: 24)
-                    .overlay(alignment: .topTrailing) {
-                        if badge > 0 {
-                            Text(badge > 99 ? "99+" : "\(badge)")
-                                .font(.system(size: 10.5, weight: .bold))
-                                .foregroundStyle(.white)
-                                .padding(.horizontal, 4)
-                                .frame(minWidth: 17, minHeight: 17)
-                                .background(Palette.blue, in: Capsule())
-                                .offset(x: 12, y: -4)
-                        } else if dot {
-                            Circle().fill(Palette.blue).frame(width: 7, height: 7).offset(x: 5, y: -1)
-                        }
+    /// Moves to the place on the right (+1) or left (-1). From any other folder, it goes back to Inbox.
+    private func step(_ direction: Int) {
+        let next: MailFolder
+        if let i = tabs.firstIndex(of: folder) {
+            let j = i + direction
+            guard tabs.indices.contains(j) else { return }
+            next = tabs[j]
+        } else {
+            next = .inbox
+        }
+        withAnimation(.spring(response: 0.32, dampingFraction: 0.86)) { folder = next; category = nil }
+    }
+
+    private func placeButton(_ f: MailFolder) -> some View {
+        let selected = folder == f
+        let n = f == .later ? model.count(.later, unreadOnly: false) : model.count(f)
+        return Button {
+            withAnimation(.spring(response: 0.32, dampingFraction: 0.86)) { folder = f; category = nil }
+        } label: {
+            HStack(spacing: 6) {
+                Text(f.title)
+                    .font(.system(size: 15, weight: selected ? .semibold : .medium))
+                if n > 0 {
+                    if f == .inbox {
+                        Text("\(min(n, 99))")
+                            .font(.system(size: 11.5, weight: .bold))
+                            .foregroundStyle(.white)
+                            .padding(.horizontal, 6)
+                            .frame(minHeight: 18)
+                            .background(Palette.blue, in: Capsule())
+                    } else {
+                        Text("\(min(n, 99))").font(.system(size: 13, weight: .medium))
                     }
-                Text(title)
-                    .font(.system(size: 10.5, weight: selected ? .semibold : .medium))
-                    .lineLimit(1)
+                }
             }
-            .foregroundStyle(selected ? Palette.ink : Palette.ink3)
-            .frame(maxWidth: .infinity, minHeight: 50)
+            .foregroundStyle(selected ? Palette.cream : Palette.ink2)
+            .frame(maxWidth: .infinity, minHeight: 40)
+            .background {
+                if selected {
+                    Capsule().fill(Palette.ink).matchedGeometryEffect(id: "placePill", in: placesNS)
+                }
+            }
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(selected ? .isSelected : [])
-    }
-
-    private func tabButton(_ f: MailFolder) -> some View {
-        let selected = folder == f && !searching
-        let n = f == .later ? model.count(.later, unreadOnly: false) : model.count(f)
-        return barItem(f.title, symbol: selected ? f.symbolFilled : f.symbolOutline, selected: selected,
-                       badge: f == .inbox ? n : 0) {
-            if searching { endSearch() }
-            withAnimation(.spring(response: 0.3, dampingFraction: 0.85)) { folder = f; category = nil }
-        }
         .accessibilityLabel(n > 0 ? "\(f.title), \(n)" : f.title)
     }
 
@@ -265,8 +318,9 @@ struct MoreSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text("More")
-                .font(.system(size: 20, weight: .bold))
+            Text(model.accounts.first?.email ?? "Mailbox")
+                .font(.system(size: 17, weight: .semibold))
+                .lineLimit(1)
                 .foregroundStyle(Palette.ink)
                 .padding(.horizontal, 12)
                 .padding(.bottom, 8)
