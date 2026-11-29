@@ -33,25 +33,25 @@ struct CompactRow: View {
     }
 
     var body: some View {
-        HStack(spacing: 9) {
+        HStack(spacing: 8) {
             // BlackBerry-style status mark: closed envelope = unopened, open = read, check = sent.
             Image(systemName: statusSymbol)
-                .font(.system(size: 13, weight: message.isRead ? .regular : .semibold))
+                .font(.system(size: 12, weight: message.isRead ? .regular : .semibold))
                 .foregroundStyle(message.isRead && message.folder != .sent ? Palette.ink3 : Palette.blue)
-                .frame(width: 18)
+                .frame(width: 16)
                 .accessibilityLabel(statusLabel)
             Text(timeText)
-                .font(.system(size: 12.5).monospacedDigit())
+                .font(.system(size: 11.5).monospacedDigit())
                 .foregroundStyle(Palette.ink2)
-                .frame(width: 60, alignment: .leading)
+                .frame(width: 54, alignment: .leading)
                 .lineLimit(1)
             Text(message.folder == .sent ? "To: " + (message.to.first?.displayName ?? "") : message.from.displayName)
-                .font(.system(size: 14.5, weight: message.isRead ? .regular : .bold))
+                .font(.system(size: 13.5, weight: message.isRead ? .regular : .bold))
                 .foregroundStyle(message.isRead ? Color(hex: 0x3C4749) : Palette.ink)
-                .frame(width: 96, alignment: .leading)
+                .frame(width: 90, alignment: .leading)
                 .lineLimit(1)
             Text(message.subject.isEmpty ? "(no subject)" : message.subject)
-                .font(.system(size: 14.5, weight: message.isRead ? .regular : .semibold))
+                .font(.system(size: 13.5, weight: message.isRead ? .regular : .semibold))
                 .foregroundStyle(message.isRead ? Color(hex: 0x3C4749) : Palette.ink)
                 .lineLimit(1)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -59,11 +59,11 @@ struct CompactRow: View {
                 FileTypeBadge(kind: first.kind)
             }
             if message.category == .important && !message.isRead {
-                Text("!").font(.system(size: 14, weight: .heavy)).foregroundStyle(Palette.importantInk)
+                Text("!").font(.system(size: 13, weight: .heavy)).foregroundStyle(Palette.importantInk)
                     .accessibilityLabel("Important")
             }
         }
-        .frame(minHeight: 44)
+        .frame(minHeight: 34)
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
         .accessibilityLabel("\(statusLabel). \(message.from.displayName). \(message.subject).")
@@ -129,7 +129,7 @@ struct MessageRow: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .padding(.vertical, 12)
+        .padding(.vertical, 8)
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
         .accessibilityLabel("\(message.isRead ? "" : "Unread. ")\(message.from.displayName). \(message.subject). \(message.gist ?? message.snippet)")

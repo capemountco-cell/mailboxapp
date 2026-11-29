@@ -28,10 +28,21 @@ struct MailList: View {
     private var groups: [(title: String, items: [MailMessage])] {
         var out: [(String, [MailMessage])] = []
         for m in messages {
-            let t = compact ? m.date.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day().year()) : MailList.dayTitle(m.date)
+            let t = compact ? MailList.bandTitle(m.date) : MailList.dayTitle(m.date)
             if out.last?.0 == t { out[out.count - 1].1.append(m) } else { out.append((t, [m])) }
         }
         return out.map { (title: $0.0, items: $0.1) }
+    }
+
+    /// BlackBerry-style day band: "Today", "Yesterday", then "Fri, Nov 27" (year added when it isn't this year).
+    static func bandTitle(_ d: Date) -> String {
+        let cal = Calendar.current
+        if cal.isDateInToday(d) { return "Today" }
+        if cal.isDateInYesterday(d) { return "Yesterday" }
+        if cal.isDate(d, equalTo: Date(), toGranularity: .year) {
+            return d.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day())
+        }
+        return d.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day().year())
     }
 
     static func dayTitle(_ d: Date) -> String {
@@ -57,7 +68,14 @@ struct MailList: View {
     }
 
     @ViewBuilder private var list: some View {
+        #if os(iOS)
+        // Shorter rows than a typical mail app, so many more emails fit on screen.
         List { rows }
+            .environment(\.defaultMinListRowHeight, compact ? 34 : 44)
+            .environment(\.defaultMinListHeaderHeight, 24)
+        #else
+        List { rows }
+        #endif
     }
 
     @ViewBuilder private var rows: some View {
@@ -67,26 +85,19 @@ struct MailList: View {
             } header: {
                 // "Today" is where you act: full ink. The past steps back into grey.
                 // Press and hold a date to clear everything on or before it (BlackBerry's "mark prior opened").
-                Group {
-                    if compact {
-                        // BlackBerry-style full-date band.
-                        Text(group.title)
-                            .font(.system(size: 12.5, weight: group.items.first.map { Calendar.current.isDateInToday($0.date) } == true ? .bold : .semibold))
-                            .foregroundStyle(Palette.ink)
-                            .frame(maxWidth: .infinity)
-                            .padding(.vertical, 5)
-                            .background(Color.white.opacity(0.55))
-                            .overlay(alignment: .top) { Rectangle().fill(Color.white.opacity(0.9)).frame(height: 1) }
-                            .overlay(alignment: .bottom) { Rectangle().fill(Palette.ink.opacity(0.06)).frame(height: 1) }
-                    } else {
-                        Text(group.title)
-                            .font(.system(size: group.title == "Today" ? 13 : 12, weight: group.title == "Today" ? .bold : .semibold))
-                            .foregroundStyle(group.title == "Today" ? Palette.ink : Palette.ink3)
-                            .padding(.leading, 6)
-                            .padding(.top, 12)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                    }
-                }
+                // Centred band, like BlackBerry, in every list style.
+                Text(group.title)
+                    .font(.system(size: 12, weight: group.title == "Today" ? .bold : .semibold))
+                    .foregroundStyle(group.title == "Today" ? Palette.ink : Color(hex: 0x3C4749))
+                    .frame(maxWidth: .infinity, alignment: .center)
+                    .multilineTextAlignment(.center)
+                    .frame(height: 24)
+                    .background(Color.white.opacity(0.55))
+                    .overlay(alignment: .top) { Rectangle().fill(Color.white.opacity(0.9)).frame(height: 1) }
+                    .overlay(alignment: .bottom) { Rectangle().fill(Palette.ink.opacity(0.06)).frame(height: 1) }
+                    #if os(iOS)
+                    .listRowInsets(EdgeInsets())
+                    #endif
                 .textCase(nil)
                 .contentShape(Rectangle())
                 .contextMenu { priorMenu(group.items.first?.date) }
