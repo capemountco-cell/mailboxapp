@@ -1,8 +1,17 @@
 import SwiftUI
 import MailboxCore
 
+/// By default only emails that matter get a coloured circle: important, and money & security.
+enum AvatarPolicy {
+    static let key = "showAllSenderInitials"
+    static func shows(_ m: MailMessage, all: Bool) -> Bool {
+        all || m.category == .important || m.category == .alert
+    }
+}
+
 struct MessageRow: View {
     let message: MailMessage
+    @AppStorage(AvatarPolicy.key) private var allAvatars = false
 
     /// Short label shown beside the time, only when it carries meaning.
     private var label: (String, Color)? {
@@ -22,7 +31,9 @@ struct MessageRow: View {
                 .fill(message.isRead ? Color.clear : Palette.blue)
                 .frame(width: 8, height: 8)
                 .accessibilityHidden(true)
-            Avatar(address: message.from, size: 36)
+            if AvatarPolicy.shows(message, all: allAvatars) {
+                Avatar(address: message.from, size: 36)
+            }
             VStack(alignment: .leading, spacing: 3) {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     Text(message.from.displayName)
@@ -76,6 +87,7 @@ struct MacMessageRow: View {
     var onArchive: () -> Void = {}
     var onLater: () -> Void = {}
     @State private var hovering = false
+    @AppStorage(AvatarPolicy.key) private var allAvatars = false
     private var files: [AttachmentInfo] { message.attachments ?? [] }
 
     private var timeText: String {
@@ -113,9 +125,11 @@ struct MacMessageRow: View {
             Circle()
                 .fill(message.isRead ? Color.clear : Palette.blue)
                 .frame(width: 6, height: 6)
-                .padding(.top, 14)
+                .padding(.top, AvatarPolicy.shows(message, all: allAvatars) ? 14 : 7)
                 .accessibilityHidden(true)
-            Avatar(address: message.from, size: 34)
+            if AvatarPolicy.shows(message, all: allAvatars) {
+                Avatar(address: message.from, size: 34)
+            }
             VStack(alignment: .leading, spacing: 3) {
                 HStack(alignment: .center, spacing: 6) {
                     Text(message.from.displayName)
