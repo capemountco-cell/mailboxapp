@@ -181,7 +181,7 @@ struct AddAccountView: View {
             }
         }
         #if os(macOS)
-        .frame(minWidth: 480, minHeight: 620)
+        .frame(width: 500, height: 680)
         #endif
     }
 
