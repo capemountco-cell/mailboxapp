@@ -165,6 +165,8 @@ struct ComposeView: View {
     @Environment(MailboxModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     @State var draft: ComposeDraft
+    @AppStorage("sendLaterEnabled") private var sendLaterEnabled = false
+    @State private var showSendLater = false
     @State private var showCc = false
     @State private var sending = false
     @State private var problem: String?
@@ -249,6 +251,10 @@ struct ComposeView: View {
                 }
                 ToolbarItem(placement: .primaryAction) {
                     Menu {
+                        if sendLaterEnabled && model.isPremium {
+                            Button { showSendLater = true } label: { Label("Send later…", systemImage: "clock.badge") }
+                                .disabled(!canSend)
+                        }
                         Button { showVersions = true } label: { Label("Earlier versions", systemImage: "clock.arrow.circlepath") }
                             .disabled(versions.count < 2)
                         Button(role: .destructive) { confirmDiscard = true } label: { Label("Delete draft", systemImage: "trash") }
@@ -304,6 +310,14 @@ struct ComposeView: View {
             } message: {
                 Text("It will be removed from this device and your Drafts folder.")
             }
+        }
+        .sheet(isPresented: $showSendLater) {
+            SendLaterPicker { date in
+                showSendLater = false
+                model.scheduleSend(draft, at: date)
+                dismiss()
+            }
+            .presentationDetents([.medium, .large])
         }
         #if os(macOS)
         .frame(minWidth: 560, minHeight: 520)
@@ -467,7 +481,12 @@ struct DraftsListView: View {
                             Text(d.subject.isEmpty ? "(No subject)" : d.subject)
                                 .font(.system(size: 16, weight: .bold)).foregroundStyle(Palette.ink).lineLimit(1)
                             Spacer()
-                            Text(Formatters.shortDate(d.updatedAt)).font(.system(size: 13)).foregroundStyle(Palette.ink2)
+                            if let at = d.sendAt {
+                                Label("Sends " + at.formatted(.dateTime.weekday(.abbreviated).hour().minute()), systemImage: "clock")
+                                    .font(.system(size: 13, weight: .semibold)).foregroundStyle(Palette.snoozeInk)
+                            } else {
+                                Text(Formatters.shortDate(d.updatedAt)).font(.system(size: 13)).foregroundStyle(Palette.ink2)
+                            }
                         }
                         if !d.to.isEmpty { Text("To \(d.to)").font(.system(size: 14)).foregroundStyle(Palette.ink2).lineLimit(1) }
                         Text(d.body.split(whereSeparator: { $0.isNewline }).joined(separator: " "))
@@ -480,6 +499,16 @@ struct DraftsListView: View {
                 .listRowBackground(Palette.paper)
                 .swipeActions {
                     Button(role: .destructive) { model.discardDraft(d.id) } label: { Label("Delete", systemImage: "trash") }
+                    if d.sendAt != nil {
+                        Button { model.cancelScheduledSend(d.id) } label: { Label("Don’t send", systemImage: "clock.badge.xmark") }
+                            .tint(Palette.snoozeInk)
+                    }
+                }
+                .contextMenu {
+                    if d.sendAt != nil {
+                        Button { model.cancelScheduledSend(d.id) } label: { Label("Cancel Send later", systemImage: "clock.badge.xmark") }
+                    }
+                    Button(role: .destructive) { model.discardDraft(d.id) } label: { Label("Delete draft", systemImage: "trash") }
                 }
             }
         }
@@ -487,5 +516,79 @@ struct DraftsListView: View {
         .scrollContentBackground(.hidden)
         .background(Palette.paper)
         .onAppear { model.loadDrafts() }
+    }
+}
+
+
+/// Send later: four big choices, like the design.
+struct SendLaterPicker: View {
+    let onPick: (Date) -> Void
+    @Environment(\.dismiss) private var dismiss
+    @State private var custom = Date().addingTimeInterval(3600)
+    @State private var picking = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 18) {
+            HStack {
+                Text("Send later").font(.system(size: 20, weight: .bold)).foregroundStyle(Palette.ink)
+                Spacer()
+                Text("Premium")
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(Palette.snoozeInk)
+                    .padding(.horizontal, 9).padding(.vertical, 3)
+                    .background(Palette.snoozeTint, in: Capsule())
+            }
+            if picking {
+                DatePicker("Send at", selection: $custom, in: Date()..., displayedComponents: [.date, .hourAndMinute])
+                    #if os(iOS)
+                    .datePickerStyle(.graphical)
+                    #endif
+                    .tint(Palette.ink)
+                Button { onPick(custom) } label: { Text("Send then") }
+                    .buttonStyle(PillButtonStyle(kind: .primary))
+            } else {
+                LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
+                    choice("sun.max", SendLaterOption.tomorrowMorning)
+                    choice("circle.lefthalf.filled", SendLaterOption.tomorrowAfternoon)
+                    choice("briefcase", SendLaterOption.mondayMorning)
+                    Button { withAnimation { picking = true } } label: {
+                        tile(symbol: "calendar", title: "Pick date & time", subtitle: "Any time")
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            Text("Sent from this device at that time. You can change or cancel it in Drafts.")
+                .font(.system(size: 13))
+                .foregroundStyle(Palette.ink2)
+                .frame(maxWidth: .infinity)
+                .multilineTextAlignment(.center)
+        }
+        .padding(20)
+        .background(Palette.paper)
+        #if os(macOS)
+        .frame(width: 440)
+        #endif
+    }
+
+    private func choice(_ symbol: String, _ option: SendLaterOption) -> some View {
+        let date = option.date()
+        return Button { onPick(date) } label: {
+            tile(symbol: symbol, title: option.title,
+                 subtitle: date.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day().hour().minute()))
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func tile(symbol: String, title: String, subtitle: String) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Image(systemName: symbol).font(.system(size: 20, weight: .medium)).foregroundStyle(Palette.ink)
+            Text(title).font(.system(size: 15, weight: .semibold)).foregroundStyle(Palette.ink)
+                .multilineTextAlignment(.leading)
+            Text(subtitle).font(.system(size: 13)).foregroundStyle(Palette.ink2)
+        }
+        .padding(14)
+        .frame(maxWidth: .infinity, minHeight: 104, alignment: .topLeading)
+        .background(Palette.raised, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .contentShape(Rectangle())
     }
 }
