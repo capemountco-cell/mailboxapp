@@ -40,7 +40,7 @@ struct MessageDetail: View {
         } else {
             VStack { Spacer(); EmptyState(folder: .inbox); Spacer() }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .background(Palette.chrome)
+                .background(Color.clear)
         }
     }
 
@@ -198,7 +198,7 @@ struct MessageDetail: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
-        .background(Palette.paper)
+        .background(Color.clear)
         .sheet(item: $forwardDraft) { ComposeView(draft: $0).environment(model) }
     }
 
@@ -281,7 +281,7 @@ struct MessageDetail: View {
                     VStack(alignment: .leading, spacing: 4) {
                         Text("In short")
                             .font(.system(size: 12.5, weight: .semibold))
-                            .foregroundStyle(Palette.ink2)
+                            .foregroundStyle(Palette.blue)
                         Text(gist)
                             .font(.system(size: 16))
                             .lineSpacing(3)
@@ -291,7 +291,7 @@ struct MessageDetail: View {
                     .padding(.horizontal, 16)
                     .padding(.vertical, 14)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(Palette.raised, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    .glass(16, opacity: 0.62)
                     .padding(.top, 4)
                 }
                 bodyView(message).padding(.top, 20)
@@ -303,12 +303,12 @@ struct MessageDetail: View {
             .frame(maxWidth: 720, alignment: .leading)
             .frame(maxWidth: .infinity)
         }
-        .background(Palette.paper.ignoresSafeArea())
+        .background(AppBackground())
         .safeAreaInset(edge: .bottom, spacing: 0) { actionBar(message) }
         .sheet(item: $forwardDraft) { ComposeView(draft: $0).environment(model) }
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
-        .toolbarBackground(Palette.paper, for: .navigationBar)
+        .toolbarBackground(.hidden, for: .navigationBar)
         #endif
         .toolbar {
             ToolbarItemGroup(placement: .primaryAction) {
@@ -606,10 +606,10 @@ struct MessageDetail: View {
                 .accessibilityLabel("More: archive, move, unsubscribe, block, trash")
         }
         .padding(.horizontal, 12)
-        .padding(.top, 6)
-        .padding(.bottom, 2)
-        .background(Palette.paper.opacity(0.97).ignoresSafeArea(edges: .bottom))
-        .overlay(alignment: .top) { Rectangle().fill(Palette.hairline).frame(height: 1) }
+        .padding(.vertical, 6)
+        .glass(26, opacity: 0.62)
+        .padding(.horizontal, 10)
+        .padding(.bottom, 4)
     }
 
     private func forward(_ m: MailMessage) {

@@ -50,7 +50,7 @@ struct RootView: View {
                     }
                 }
             }
-            .background(Palette.paper.ignoresSafeArea())
+            .background(AppBackground())
             .safeAreaInset(edge: .bottom, spacing: 0) { tabBar }
             .toolbar(.hidden, for: .navigationBar)
             .navigationDestination(for: String.self) { id in
@@ -201,7 +201,7 @@ struct RootView: View {
                 .padding(.leading, 16)
                 .padding(.trailing, search.isEmpty ? 16 : 4)
                 .frame(height: 48)
-                .background(searching ? Palette.paper : Palette.sunk, in: Capsule())
+                .background(searching ? Color.white : Palette.ink.opacity(0.05), in: Capsule())
                 .overlay(Capsule().strokeBorder(searching ? Palette.ink : .clear, lineWidth: 1.5))
                 if searching {
                     Button { endSearch() } label: {
@@ -220,11 +220,10 @@ struct RootView: View {
                 placesRow.transition(.move(edge: .bottom).combined(with: .opacity))
             }
         }
-        .padding(.horizontal, 16)
-        .padding(.top, 10)
+        .padding(10)
+        .glass(26, opacity: 0.62)
+        .padding(.horizontal, 10)
         .padding(.bottom, 4)
-        .background(Palette.paper.opacity(0.97).ignoresSafeArea(edges: .bottom))
-        .overlay(alignment: .top) { Rectangle().fill(Palette.hairline).frame(height: 1) }
         .onChange(of: searchFocused) { _, focused in
             if focused { withAnimation(.easeOut(duration: 0.2)) { searching = true } }
         }

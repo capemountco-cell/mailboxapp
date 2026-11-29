@@ -37,19 +37,19 @@ enum Palette {
     // "do this" colour. The app always uses this light look (no dark theme).
     // Redesign: neutral, calm surfaces; colour only where it means something.
     // Black ink = the action. Blue = unread. Soft tints = meaning (money, important, later).
-    static let chrome = Color(hex: 0xF4F2EE)     // window frame behind the sheet
-    static let track = Color(hex: 0xE8E5DF)      // selected tab / segmented track
+    static let chrome = Color(hex: 0xEEF3F2)     // window frame behind the sheet
+    static let track = Color(hex: 0xE3EAE9)      // selected tab / segmented track
     static let cream = Color(hex: 0xFFFFFF)      // text on black
     static let paper = Color(hex: 0xFFFFFF)      // the content sheet
-    static let raised = Color(hex: 0xF6F4F1)     // fields, chips, cards on the sheet
-    static let sunk = Color(hex: 0xF3F1ED)       // open/selected row
-    static let ink = Color(hex: 0x17171A)
-    static let ink2 = Color(hex: 0x6B6A70)
-    static let ink3 = Color(hex: 0x77767C)
-    static let hairline = Color(hex: 0xE6E2DB)
-    static let hairlineStrong = Color(hex: 0xDCD8D0)
+    static let raised = Color(hex: 0xF2F6F5)     // fields, chips, cards on the sheet
+    static let sunk = Color(hex: 0xEAF1F0)       // open/selected row
+    static let ink = Color(hex: 0x111617)
+    static let ink2 = Color(hex: 0x5B6669)
+    static let ink3 = Color(hex: 0x6E787B)
+    static let hairline = Color(hex: 0xE1E7E6)
+    static let hairlineStrong = Color(hex: 0xD5DCDC)
 
-    static let blue = Color(hex: 0x2F6FEB)       // unread, links
+    static let blue = Color(hex: 0x2E6B6A)       // the one accent: unread, links (deep teal)
     static let archive = Color(hex: 0x1F8A4C)    // money & security, archive, verified
     static let snooze = Color(hex: 0xE0A21C)     // swipe left
     static let snoozeInk = Color(hex: 0x8A6200)  // Later text and icons
@@ -95,6 +95,31 @@ enum Palette {
         case .trash: return trash
         case .sent: return ink2
         }
+    }
+}
+
+/// Soft teal light coming in from the top right, at an angle, over a pale grey-white base.
+struct AppBackground: View {
+    var body: some View {
+        ZStack {
+            LinearGradient(colors: [Color(hex: 0xE1ECEB), Color(hex: 0xF0F4F3), Color(hex: 0xF6F7F7)],
+                           startPoint: UnitPoint(x: 0.9, y: 0), endPoint: UnitPoint(x: 0.2, y: 1))
+            RadialGradient(colors: [Color(hex: 0x80B2AE).opacity(0.5), Color(hex: 0x80B2AE).opacity(0)],
+                           center: .topTrailing, startRadius: 0, endRadius: 620)
+        }
+        .ignoresSafeArea()
+    }
+}
+
+extension View {
+    /// Frosted glass panel: blurred, see-through white with a fine white edge and a long soft shadow.
+    func glass(_ radius: CGFloat = 20, opacity: Double = 0.6) -> some View {
+        let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
+        return self
+            .background(.ultraThinMaterial, in: shape)
+            .background(Color.white.opacity(opacity), in: shape)
+            .overlay(shape.strokeBorder(Color.white.opacity(0.9), lineWidth: 1))
+            .shadow(color: Color(hex: 0x102828).opacity(0.12), radius: 24, y: 14)
     }
 }
 

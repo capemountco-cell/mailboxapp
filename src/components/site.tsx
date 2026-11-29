@@ -15,12 +15,12 @@ export function Eyebrow({ children }: { children: ReactNode }) {
   return <p className="text-[13px] font-semibold text-[#2E6B6A]">{children}</p>;
 }
 
-export function Logo() {
+export function Logo({ light = false }: { light?: boolean }) {
   return (
     <span className="flex items-center gap-2.5">
       <span
         aria-hidden
-        className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#111617]"
+        className={`flex h-7 w-7 items-center justify-center rounded-lg ${light ? "bg-white/15" : "bg-[#111617]"}`}
       >
         <svg
           width="16"
@@ -36,7 +36,11 @@ export function Logo() {
           <path d="M3 13h5l1.5 2.5h5L16 13h5" />
         </svg>
       </span>
-      <span className="text-[17px] font-semibold tracking-[-0.02em] text-[#111617]">Mailbox</span>
+      <span
+        className={`text-[17px] font-semibold tracking-[-0.02em] ${light ? "text-white" : "text-[#111617]"}`}
+      >
+        Mailbox
+      </span>
     </span>
   );
 }

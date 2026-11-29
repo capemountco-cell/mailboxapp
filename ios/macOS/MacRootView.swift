@@ -83,10 +83,12 @@ struct MacRootView: View {
                 detailColumn
                     .frame(minWidth: 440, maxWidth: .infinity)
             }
-            .background(Palette.paper)
-            .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Palette.hairline))
-            .padding([.horizontal, .bottom], 8)
+            .background(Color.white.opacity(0.6))
+            .background(.ultraThinMaterial)
+            .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(Color.white.opacity(0.9)))
+            .shadow(color: Color(hex: 0x102828).opacity(0.14), radius: 30, y: 16)
+            .padding([.horizontal, .bottom], 12)
             .blur(radius: showMore ? 3 : 0)
             .overlay {
                 if showMore {
@@ -103,7 +105,7 @@ struct MacRootView: View {
             }
             }
         }
-        .background(Palette.chrome)
+        .background(AppBackground())
         .onExitCommand { if showMore { withAnimation { showMore = false } } }
         .sheet(isPresented: $showPlans) { PlansSheet().environment(model) }
         .background(WindowDragEnabler())
