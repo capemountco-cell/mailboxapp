@@ -9,6 +9,53 @@ enum AvatarPolicy {
     }
 }
 
+enum CompactList { static let key = "compactList" }
+
+/// BlackBerry-style dense row: time · sender · subject on one line, with small status marks.
+struct CompactRow: View {
+    let message: MailMessage
+
+    private var timeText: String {
+        if message.folder == .later, let until = message.snoozedUntil { return Formatters.wake(until) }
+        return message.date.formatted(date: .omitted, time: .shortened)
+    }
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Circle()
+                .fill(message.isRead ? Color.clear : Palette.blue)
+                .frame(width: 7, height: 7)
+                .accessibilityHidden(true)
+            Text(timeText)
+                .font(.system(size: 12.5).monospacedDigit())
+                .foregroundStyle(Palette.ink2)
+                .frame(width: 58, alignment: .leading)
+                .lineLimit(1)
+            Text(message.from.displayName)
+                .font(.system(size: 14.5, weight: message.isRead ? .regular : .bold))
+                .foregroundStyle(message.isRead ? Color(hex: 0x3A393F) : Palette.ink)
+                .frame(width: 96, alignment: .leading)
+                .lineLimit(1)
+            Text(message.subject.isEmpty ? "(no subject)" : message.subject)
+                .font(.system(size: 14.5))
+                .foregroundStyle(message.isRead ? Color(hex: 0x3A393F) : Palette.ink)
+                .lineLimit(1)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            if let first = message.attachments?.first {
+                FileTypeBadge(kind: first.kind)
+            }
+            if message.category == .important && !message.isRead {
+                Text("!").font(.system(size: 14, weight: .heavy)).foregroundStyle(Palette.importantInk)
+                    .accessibilityLabel("Important")
+            }
+        }
+        .frame(minHeight: 40)
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("\(message.isRead ? "" : "Unread. ")\(message.from.displayName). \(message.subject).")
+    }
+}
+
 struct MessageRow: View {
     let message: MailMessage
     @AppStorage(AvatarPolicy.key) private var allAvatars = false

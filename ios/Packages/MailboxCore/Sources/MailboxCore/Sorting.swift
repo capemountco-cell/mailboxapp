@@ -370,14 +370,16 @@ public enum SnoozeEngine {
 /// Decides which new emails are worth interrupting you for. Only people who matter and
 /// money/security/account alerts — never Noise, Spam or anything you've already seen.
 public enum NotificationPlanner {
+    /// `muted` / `forced`: ids a user rule said never / always to notify about.
     public static func worthNotifying(_ messages: [MailMessage], alreadyNotified: Set<String>,
-                                      previousSync: Date?, now: Date = Date()) -> [MailMessage] {
+                                      previousSync: Date?, now: Date = Date(),
+                                      muted: Set<String> = [], forced: Set<String> = []) -> [MailMessage] {
         // On the very first sync everything is "new"; don't flood the lock screen with old mail.
         guard let previousSync else { return [] }
         let cutoff = min(previousSync, now).addingTimeInterval(-15 * 60)
         return messages
-            .filter { $0.folder == .inbox && !$0.isRead && !alreadyNotified.contains($0.id) }
-            .filter { $0.category == .important || $0.category == .alert }
+            .filter { !$0.isRead && !alreadyNotified.contains($0.id) && !muted.contains($0.id) }
+            .filter { ($0.folder == .inbox && ($0.category == .important || $0.category == .alert)) || forced.contains($0.id) }
             .filter { $0.date >= cutoff }
             .sorted { $0.date > $1.date }
     }

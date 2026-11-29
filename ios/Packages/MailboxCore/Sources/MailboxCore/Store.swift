@@ -11,6 +11,8 @@ public struct MailboxSnapshot: Codable, Sendable, Equatable {
     public var lastSync: Date?
     /// Also file Noise and Spam into folders on the mail server, so other apps stay clean. nil = on.
     public var tidyServer: Bool?
+    /// The user's email rules, run top to bottom on new mail. nil = none yet.
+    public var rules: [MailRule]?
 
     public init() {}
 }

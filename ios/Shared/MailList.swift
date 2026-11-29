@@ -10,6 +10,7 @@ struct MailList: View {
     var onSnooze: (MailMessage) -> Void
     /// Mac: called after Archive/Trash from a row so the next email opens.
     var onArchived: () -> Void = {}
+    @AppStorage(CompactList.key) private var compact = false
 
     /// Rows grouped by day ("Today", "Yesterday", "Earlier this week", then month).
     private var groups: [(title: String, items: [MailMessage])] {
@@ -52,12 +53,16 @@ struct MailList: View {
                 rowsFor(group.items)
             } header: {
                 // "Today" is where you act: full ink. The past steps back into grey.
+                // Press and hold a date to clear everything on or before it (BlackBerry's "mark prior opened").
                 Text(group.title)
                     .font(.system(size: group.title == "Today" ? 13 : 12, weight: group.title == "Today" ? .bold : .semibold))
                     .foregroundStyle(group.title == "Today" ? Palette.ink : Palette.ink3)
                     .textCase(nil)
                     .padding(.leading, 6)
                     .padding(.top, 12)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .contentShape(Rectangle())
+                    .contextMenu { priorMenu(group.items.first?.date) }
             }
         }
     }
@@ -86,13 +91,26 @@ struct MailList: View {
         // Hidden link: the row opens the email without the grey arrow on the right.
         ZStack {
             NavigationLink(value: message.id) { EmptyView() }.opacity(0)
-            MessageRow(message: message)
+            if compact { CompactRow(message: message) } else { MessageRow(message: message) }
         }
         #else
         MacMessageRow(message: message, selected: selection == message.id,
                       onArchive: { archiveFromRow(message) }, onLater: { onSnooze(message) })
             .onTapGesture { selection = message.id }
         #endif
+    }
+
+    @ViewBuilder private func priorMenu(_ day: Date?) -> some View {
+        if let day, folder != .trash {
+            let n = model.onOrBefore(day, in: folder).count
+            Section("\(n) email\(n == 1 ? "" : "s") on or before \(day.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day()))") {
+                Button { model.bulk(.markRead, onOrBefore: day, in: folder) } label: { Label("Mark all as read", systemImage: "envelope.open") }
+                if folder != .archive {
+                    Button { model.bulk(.archive, onOrBefore: day, in: folder) } label: { Label("Archive all", systemImage: "archivebox") }
+                }
+                Button(role: .destructive) { model.bulk(.trash, onOrBefore: day, in: folder) } label: { Label("Move all to Trash", systemImage: "trash") }
+            }
+        }
     }
 
     @ViewBuilder private func leadingActions(_ m: MailMessage) -> some View {

@@ -29,12 +29,14 @@ struct MessageDetail: View {
     @State private var previewURL: URL?
     @State private var downloading: String?
     @State private var fileProblem: String?
+    @State private var makeRule: MailMessage?
 
     var body: some View {
         if let message = model.message(id: messageID) {
             content(message)
                 .task(id: messageID) { await load(message) }
                 .quickLookPreview($previewURL)
+                .sheet(item: $makeRule) { MakeRuleSheet(message: $0).environment(model) }
         } else {
             VStack { Spacer(); EmptyState(folder: .inbox); Spacer() }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -242,6 +244,7 @@ struct MessageDetail: View {
             if m.folder != .noise {
                 Button { model.perform(.toNoise, on: m); close() } label: { Label("Move to Noise", systemImage: "tray.2") }
             }
+            Button { makeRule = m } label: { Label("Make a rule…", systemImage: "line.3.horizontal.decrease.circle") }
             if m.unsubscribe != nil {
                 Button {
                     Task { if case .openPage(let url) = await model.unsubscribe(from: m.from.address) { openURL(url) } }
@@ -332,6 +335,7 @@ struct MessageDetail: View {
         if message.folder != .noise {
             Button { model.perform(.toNoise, on: message); dismiss() } label: { Label("Move to Noise", systemImage: "tray.2") }
         }
+        Button { makeRule = message } label: { Label("Make a rule…", systemImage: "line.3.horizontal.decrease.circle") }
         if message.unsubscribe != nil {
             Button {
                 Task { if case .openPage(let url) = await model.unsubscribe(from: message.from.address) { openURL(url) } }
