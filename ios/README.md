@@ -31,4 +31,4 @@ on-device results.
 ## CI
 
 `.github/workflows/apple.yml` runs the core tests, then builds an unsigned `Mailbox.ipa`
-(for Sideloadly) and an ad-hoc signed Mac app, uploaded as workflow artifacts.
+(for Sideloadly) and an ad-hoc signed Mac app (zip and drag-to-install DMG), uploaded as workflow artifacts.

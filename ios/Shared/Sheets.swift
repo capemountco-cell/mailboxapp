@@ -95,9 +95,9 @@ struct NotificationPrimer: View {
                 .font(.system(size: 40, weight: .semibold))
                 .foregroundStyle(Palette.snooze)
             DisplayTitle(text: "Want a nudge?", size: 28)
-            Text("Mailbox can send you a notification when a snoozed email comes back, so nothing slips. That’s the only thing we’ll notify you about.")
+            Text("Mailbox can tell you when an important email or a bank, security or account alert arrives, and when a snoozed email comes back. Newsletters and promotions never notify you.")
                 .font(.system(.body)).foregroundStyle(Palette.ink2)
-            Button("Yes, remind me") { model.answerNotificationPrimer(allow: true) }
+            Button("Yes, notify me") { model.answerNotificationPrimer(allow: true) }
                 .buttonStyle(PillButtonStyle(kind: .hot))
             Button("Not now") { model.answerNotificationPrimer(allow: false) }
                 .buttonStyle(PillButtonStyle(kind: .secondary))

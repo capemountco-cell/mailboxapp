@@ -329,3 +329,26 @@ public enum SnoozeEngine {
         return woken
     }
 }
+
+// MARK: - Notifications
+
+/// Decides which new emails are worth interrupting you for. Only people who matter and
+/// money/security/account alerts — never Noise, Spam or anything you've already seen.
+public enum NotificationPlanner {
+    public static func worthNotifying(_ messages: [MailMessage], alreadyNotified: Set<String>,
+                                      previousSync: Date?, now: Date = Date()) -> [MailMessage] {
+        // On the very first sync everything is "new"; don't flood the lock screen with old mail.
+        guard let previousSync else { return [] }
+        let cutoff = min(previousSync, now).addingTimeInterval(-15 * 60)
+        return messages
+            .filter { $0.folder == .inbox && !$0.isRead && !alreadyNotified.contains($0.id) }
+            .filter { $0.category == .important || $0.category == .alert }
+            .filter { $0.date >= cutoff }
+            .sorted { $0.date > $1.date }
+    }
+
+    /// Badge on the app icon: emails that need you.
+    public static func badge(for messages: [MailMessage]) -> Int {
+        messages.filter { $0.folder == .inbox && !$0.isRead && ($0.category == .important || $0.category == .alert) }.count
+    }
+}

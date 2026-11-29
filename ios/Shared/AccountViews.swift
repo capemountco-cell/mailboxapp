@@ -391,7 +391,7 @@ struct PrivacyView: View {
                 item("Unsubscribing", "When you tap Unsubscribe, Mailbox uses the sender’s own unsubscribe link or address, sent from your device. Some senders ask you to confirm on their website.")
                 item("Smart sorting (optional)", "If Smart sorting is on, the sender, subject and a short preview (up to about 600 characters) of new emails — plus the text of an email you open, for quick replies — are sent securely to Mailbox’s server to double-check spam, write one-line summaries and suggest replies. This text is processed to give you an answer and isn’t stored by Mailbox or used for advertising. Turn it off any time in Settings and nothing leaves your device except the connection to your email provider.")
                 item("Tracking", "Emails are shown as plain text by default so senders can’t see when you open them. Images and the original design load only if you ask.")
-                item("Notifications", "Only used to tell you when a snoozed email comes back, and only if you allow it.")
+                item("Notifications", "Only for important emails, bank, security and account alerts, and snoozed emails coming back — and only if you allow it. Mailbox checks for new mail in the background on your device; nothing is sent to us to do this.")
                 item("No ads, no selling", "We don’t sell or share your data, and there’s no advertising in Mailbox.")
             }
             .padding(Metrics.gutter)
