@@ -26,6 +26,11 @@ targets:
       - path: Resources
     dependencies:
       - package: MailboxCore
+    info:
+      path: iOS/Info.plist
+      properties:
+        UIBackgroundModes: [fetch]
+        BGTaskSchedulerPermittedIdentifiers: [co.capemount.mailbox.refresh]
     settings:
       base:
         PRODUCT_NAME: Mailbox

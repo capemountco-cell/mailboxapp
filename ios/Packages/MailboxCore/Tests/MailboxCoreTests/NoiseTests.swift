@@ -133,3 +133,29 @@ final class NoiseTests: XCTestCase {
         XCTAssertTrue(lists.noiseSenders.isEmpty)
     }
 }
+
+final class NotificationPlannerTests: XCTestCase {
+    func msg(_ id: String, _ cat: MailCategory, folder: MailFolder = .inbox, minutesAgo: Double, read: Bool = false) -> MailMessage {
+        MailMessage(id: id, accountID: "a", uid: 1, serverMailbox: "INBOX", messageID: "", from: EmailAddress(address: "x@y.com"),
+                    subject: id, date: Date(timeIntervalSince1970: 1_000_000 - minutesAgo * 60), snippet: "", isRead: read,
+                    folder: folder, category: cat)
+    }
+
+    func testOnlyNewImportantAndAlertsNotify() {
+        let now = Date(timeIntervalSince1970: 1_000_000)
+        let lastSync = now.addingTimeInterval(-10 * 60)
+        let all = [
+            msg("bank", .alert, minutesAgo: 2),
+            msg("friend", .important, minutesAgo: 5),
+            msg("news", .newsletter, folder: .noise, minutesAgo: 1),
+            msg("people", .everyday, minutesAgo: 1),
+            msg("old", .important, minutesAgo: 600),
+            msg("seen", .important, minutesAgo: 3, read: true),
+            msg("done", .alert, minutesAgo: 4),
+        ]
+        let picked = NotificationPlanner.worthNotifying(all, alreadyNotified: ["done"], previousSync: lastSync, now: now)
+        XCTAssertEqual(picked.map(\.id), ["bank", "friend"])
+        XCTAssertTrue(NotificationPlanner.worthNotifying(all, alreadyNotified: [], previousSync: nil, now: now).isEmpty)
+        XCTAssertEqual(NotificationPlanner.badge(for: all), 4)
+    }
+}

@@ -194,10 +194,12 @@ final class MailboxModel {
             }
             await fileFiltered(account: account, password: password, roles: roles)
         }
+        let previousSync = snapshot.lastSync
         snapshot.lastSync = Date()
         syncProblem = problems.first
         persist()
         await smartSort()
+        notifyNewMail(previousSync: previousSync)
     }
 
     private func merge(_ result: SyncResult, folder: MailFolder, account: MailAccount) {
@@ -564,6 +566,39 @@ final class MailboxModel {
     // MARK: Snooze reminders (local notifications, only after the user agrees)
 
     private static let askedKey = "notificationsAsked"
+    private static let notifiedKey = "notifiedMessageIDs"
+
+    /// Notifies only for new important / account & money mail, and keeps the icon badge current.
+    private func notifyNewMail(previousSync: Date?) {
+        var notified = Set(UserDefaults.standard.stringArray(forKey: Self.notifiedKey) ?? [])
+        let fresh = NotificationPlanner.worthNotifying(snapshot.messages, alreadyNotified: notified, previousSync: previousSync)
+        let center = UNUserNotificationCenter.current()
+        for m in fresh.prefix(3) {
+            let content = UNMutableNotificationContent()
+            content.title = m.from.displayName
+            content.subtitle = m.category == .alert ? "Account & money · \(m.subject)" : m.subject
+            content.body = m.gist ?? m.snippet
+            content.sound = .default
+            content.threadIdentifier = m.category.rawValue
+            center.add(UNNotificationRequest(identifier: "mail-\(m.id)", content: content, trigger: nil))
+        }
+        if fresh.count > 3 {
+            let content = UNMutableNotificationContent()
+            content.title = "\(fresh.count - 3) more emails need you"
+            content.body = "Open Mailbox to see them."
+            center.add(UNNotificationRequest(identifier: "mail-more-\(Date().timeIntervalSince1970)", content: content, trigger: nil))
+        }
+        notified.formUnion(fresh.map(\.id))
+        // Remember only recent ids so this never grows without bound.
+        let recent = Set(snapshot.messages.map(\.id))
+        UserDefaults.standard.set(Array(notified.intersection(recent)), forKey: Self.notifiedKey)
+        center.setBadgeCount(NotificationPlanner.badge(for: snapshot.messages)) { _ in }
+    }
+
+    /// Called by the system in the background (iPhone) — sync, wake snoozed mail, notify.
+    func backgroundRefresh() async {
+        await refresh()
+    }
 
     func requestNotificationsIfNeeded() {
         guard !UserDefaults.standard.bool(forKey: Self.askedKey) else { return }

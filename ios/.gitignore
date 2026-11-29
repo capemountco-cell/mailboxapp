@@ -5,3 +5,4 @@ Packages/MailboxCore/.build/
 Packages/MailboxCore/.swiftpm/
 *.ipa
 *.zip
+iOS/Info.plist
