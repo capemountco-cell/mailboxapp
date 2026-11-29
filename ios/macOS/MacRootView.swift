@@ -501,40 +501,60 @@ struct MacRootView: View {
         }
     }
 
+    /// Like Claude's account row: initial, name · plan, a thin usage bar on Free.
+    /// The whole row opens the plans. No spam / kept-out counts here.
     private var statusLine: some View {
-        TimelineView(.periodic(from: .now, by: 30)) { context in
-            HStack(spacing: 8) {
-                Circle().fill(model.syncProblem == nil ? Palette.archive : Palette.trash).frame(width: 6, height: 6)
-                Text(statusText(now: context.date))
-                    .font(.system(size: 12))
-                    .foregroundStyle(Palette.ink2)
+        let used = min(model.summariesThisMonth, model.freeSummaryLimit)
+        let left = model.freeSummaryLimit - used
+        let name = model.accounts.first.map { a -> String in
+            let n = a.displayName.split(separator: " ").first.map(String.init) ?? a.email
+            return n.contains("@") ? String(n.split(separator: "@").first ?? "") : n
+        } ?? "You"
+        return Button { showPlans = true } label: {
+            HStack(spacing: 12) {
+                Text(String(name.prefix(1)).uppercased())
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(.white)
+                    .frame(width: 30, height: 30)
+                    .background(Palette.trash, in: Circle())
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack(spacing: 4) {
+                        Text(name).font(.system(size: 14.5, weight: .medium)).foregroundStyle(Palette.ink)
+                        Text("· Free").font(.system(size: 14.5)).foregroundStyle(Palette.ink2)
+                        if left <= 5 {
+                            Text("· \(left) left").font(.system(size: 13, weight: .medium)).foregroundStyle(Palette.snoozeInk)
+                        }
+                    }
                     .lineLimit(1)
-                Spacer(minLength: 8)
-                Button { showPlans = true } label: {
-                    Text("\(min(model.summariesThisMonth, model.freeSummaryLimit)) / \(model.freeSummaryLimit) summaries · Upgrade")
-                        .font(.system(size: 12, weight: .semibold))
-                        .foregroundStyle(Palette.ink)
-                        .lineLimit(1)
-                        .frame(minHeight: 32)
-                        .contentShape(Rectangle())
+                    HStack(spacing: 8) {
+                        GeometryReader { geo in
+                            ZStack(alignment: .leading) {
+                                Capsule().fill(Color(hex: 0xEEEBE6))
+                                Capsule().fill(left <= 5 ? Color(hex: 0xC98A00) : Palette.ink)
+                                    .frame(width: max(4, geo.size.width * Double(used) / Double(model.freeSummaryLimit)))
+                            }
+                        }
+                        .frame(height: 4)
+                        Text("\(used)/\(model.freeSummaryLimit)")
+                            .font(.system(size: 11.5))
+                            .foregroundStyle(Palette.ink2)
+                    }
                 }
-                .buttonStyle(.plain)
-                .help("Your plan and this month’s smart summaries")
+                if model.isSyncing {
+                    ProgressView().controlSize(.small).help("Checking for mail")
+                }
+                Image(systemName: "chevron.up.chevron.down")
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(Palette.ink2)
             }
-            .padding(.horizontal, 20)
-            .frame(height: 40)
-            .overlay(alignment: .top) { Rectangle().fill(Palette.hairline).frame(height: 1) }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 12)
+            .contentShape(Rectangle())
         }
-    }
-
-    private func statusText(now: Date) -> String {
-        let kept = model.summary.keptOutToday
-        let keptText = kept > 0 ? " · \(kept) kept out today" : ""
-        if model.isSyncing { return "Checking for mail…" + keptText }
-        guard let last = model.lastSync else { return "Not checked yet" }
-        let minutes = Int(now.timeIntervalSince(last) / 60)
-        let when = minutes < 1 ? "Up to date" : minutes < 60 ? "Checked \(minutes) min ago" : "Checked " + last.formatted(date: .omitted, time: .shortened)
-        return when + keptText
+        .buttonStyle(.plain)
+        .overlay(alignment: .top) { Rectangle().fill(Palette.hairline).frame(height: 1) }
+        .help("Your plan — \(used) of \(model.freeSummaryLimit) smart summaries this month")
+        .accessibilityLabel("Your plan: Free, \(used) of \(model.freeSummaryLimit) smart summaries used. Opens plans.")
     }
 
     /// After Archive (or Trash), open the next email so the pointer never has to go back to the list.
