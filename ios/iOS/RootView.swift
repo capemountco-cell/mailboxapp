@@ -273,13 +273,15 @@ struct MoreSheet: View {
             Button { showPlans = true } label: {
                 VStack(alignment: .leading, spacing: 8) {
                     HStack {
-                        Text("Free plan").font(.system(size: 15, weight: .semibold))
+                        Text(model.isPremium ? "Premium" : "Free plan").font(.system(size: 15, weight: .semibold))
                         Spacer()
-                        Text("\(min(model.summariesThisMonth, model.freeSummaryLimit)) of \(model.freeSummaryLimit) summaries · Upgrade")
+                        Text(model.isPremium ? "Your plan" : "\(min(model.summariesThisMonth, model.freeSummaryLimit)) of \(model.freeSummaryLimit) summaries · Upgrade")
                             .font(.system(size: 13, weight: .medium))
                             .foregroundStyle(Palette.ink2)
                     }
-                    UsageBar(fraction: Double(model.summariesThisMonth) / Double(model.freeSummaryLimit))
+                    if !model.isPremium {
+                        UsageBar(fraction: Double(model.summariesThisMonth) / Double(model.freeSummaryLimit))
+                    }
                 }
                 .foregroundStyle(Palette.ink)
                 .padding(14)

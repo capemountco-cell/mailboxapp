@@ -20,105 +20,229 @@ struct UsageBar: View {
     }
 }
 
-/// Plans: what Free includes, what Premium adds, and the prices.
+/// Plans: what Free includes, what Premium adds, and the prices. Checkout opens Stripe's secure page.
 struct PlansSheet: View {
     @Environment(MailboxModel.self) private var model
     @Environment(\.dismiss) private var dismiss
-    @State private var choice = "yearly"
+    @Environment(\.openURL) private var openURL
+    @State private var choice: PremiumPlan = .yearly
+    @State private var busy = false
+    @State private var waiting = false
+    @State private var note: String?
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 20) {
-            HStack {
-                Text("Mailbox Premium")
-                    .font(.system(size: 24, weight: .bold))
-                    .tracking(-0.4)
-                    .foregroundStyle(Palette.ink)
-                Spacer()
-                Button { dismiss() } label: {
-                    Image(systemName: "xmark")
-                        .font(.system(size: 14, weight: .semibold))
-                        .foregroundStyle(Palette.ink2)
-                        .frame(width: 36, height: 36)
-                        .contentShape(Rectangle())
+        ScrollView {
+            VStack(alignment: .leading, spacing: 20) {
+                HStack {
+                    Text(model.isPremium ? "You’re on Premium" : "Mailbox Premium")
+                        .font(.system(size: 24, weight: .bold))
+                        .tracking(-0.4)
+                        .foregroundStyle(Palette.ink)
+                    Spacer()
+                    Button { dismiss() } label: {
+                        Image(systemName: "xmark")
+                            .font(.system(size: 14, weight: .semibold))
+                            .foregroundStyle(Palette.ink2)
+                            .frame(width: 36, height: 36)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Close")
                 }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Close")
+                if model.isPremium { premiumBody } else { freeBody }
             }
-
-            VStack(alignment: .leading, spacing: 8) {
-                Text("This month: \(min(model.summariesThisMonth, model.freeSummaryLimit)) of \(model.freeSummaryLimit) free smart summaries")
-                    .font(.system(size: 14))
-                    .foregroundStyle(Palette.ink2)
-                UsageBar(fraction: Double(model.summariesThisMonth) / Double(model.freeSummaryLimit))
-            }
-
-            VStack(alignment: .leading, spacing: 10) {
-                feature("Spam and noise filtering", free: true)
-                feature("One email account", free: true)
-                feature("30 smart summaries a month", free: true)
-                feature("Unlimited accounts and summaries", free: false)
-                feature("Describe-it search and file finder", free: false)
-                feature("Quick replies", free: false)
-            }
-
-            VStack(spacing: 8) {
-                plan("monthly", title: "Monthly", price: "$0.99 / month", note: "3-day free trial")
-                plan("yearly", title: "Yearly", price: "$9.99 / year", note: "3-day free trial · best value")
-                plan("lifetime", title: "Lifetime", price: "$19.99 once", note: "Pay once, yours forever")
-            }
-
-            VStack(spacing: 8) {
-                Text("Checkout")
-                    .font(.system(size: 15, weight: .semibold))
-                    .foregroundStyle(Palette.cream)
-                    .frame(maxWidth: .infinity)
-                    .frame(height: 48)
-                    .background(Palette.ink.opacity(0.35), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-                Text("Secure checkout is being set up and will open right here very soon. Works on all your devices.")
-                    .font(.system(size: 12))
-                    .foregroundStyle(Palette.ink2)
-                    .multilineTextAlignment(.center)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
+            .padding(24)
         }
-        .padding(24)
         .frame(maxWidth: 460)
         .background(Palette.paper)
         #if os(macOS)
-        .frame(width: 460)
+        .frame(width: 460, height: 640)
         #endif
+        .task(id: waiting) {
+            // While the payment page is open, check every few seconds until it's paid.
+            guard waiting else { return }
+            for _ in 0..<200 {
+                if await model.checkBilling() { waiting = false; return }
+                if model.pendingCheckout == nil { waiting = false; return }
+                try? await Task.sleep(nanoseconds: 3_000_000_000)
+            }
+            waiting = false
+        }
+    }
+
+    @ViewBuilder private var freeBody: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("This month: \(min(model.summariesThisMonth, model.freeSummaryLimit)) of \(model.freeSummaryLimit) free smart summaries")
+                .font(.system(size: 14))
+                .foregroundStyle(Palette.ink2)
+            UsageBar(fraction: Double(model.summariesThisMonth) / Double(model.freeSummaryLimit))
+        }
+
+        VStack(alignment: .leading, spacing: 10) {
+            feature("Spam and noise filtering", free: true)
+            feature("One email account", free: true)
+            feature("30 smart summaries a month", free: true)
+            feature("Unlimited accounts and summaries", free: false)
+            feature("Describe-it search and file finder", free: false)
+            feature("Quick replies and Send later", free: false)
+        }
+
+        VStack(spacing: 8) {
+            plan(.monthly, note: "3-day free trial")
+            plan(.yearly, note: "3-day free trial · best value")
+            plan(.lifetime, note: "Pay once, yours forever")
+        }
+
+        VStack(spacing: 10) {
+            Button { Task { await checkout() } } label: {
+                HStack(spacing: 8) {
+                    if busy || waiting { ProgressView().tint(Palette.cream) }
+                    Text(waiting ? "Waiting for payment…" : checkoutTitle)
+                }
+                .font(.system(size: 15, weight: .semibold))
+                .foregroundStyle(Palette.cream)
+                .frame(maxWidth: .infinity)
+                .frame(height: 50)
+                .background(Palette.ink, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .disabled(busy || waiting)
+
+            Text(waiting ? "Finish on the secure Stripe page. Mailbox unlocks by itself when you come back."
+                         : choice.hasTrial ? "Free for 3 days, then \(choice.price). Cancel any time. Works on all your devices."
+                                           : "One payment of $19.99. Works on all your devices.")
+                .font(.system(size: 12.5))
+                .foregroundStyle(Palette.ink2)
+                .multilineTextAlignment(.center)
+                .frame(maxWidth: .infinity)
+                .fixedSize(horizontal: false, vertical: true)
+
+            if let note {
+                Text(note)
+                    .font(.system(size: 13, weight: .medium))
+                    .foregroundStyle(Palette.ink)
+                    .multilineTextAlignment(.center)
+                    .frame(maxWidth: .infinity)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+
+            Button { Task { await restore() } } label: {
+                Text("Restore purchase")
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundStyle(Palette.ink2)
+                    .frame(minHeight: 44)
+                    .frame(maxWidth: .infinity)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .disabled(busy)
+        }
+    }
+
+    @ViewBuilder private var premiumBody: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text(model.premiumPlan.map { "\($0.title) plan" } ?? "Premium")
+                .font(.system(size: 15, weight: .semibold))
+                .foregroundStyle(Palette.ink)
+            Text("Unlimited smart summaries and accounts, describe-it search, file finder, quick replies and Send later — on all your devices.")
+                .font(.system(size: 14))
+                .foregroundStyle(Palette.ink2)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Palette.raised, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+
+        if model.premiumPlan != .lifetime {
+            Button { Task { await manage() } } label: {
+                HStack(spacing: 8) {
+                    if busy { ProgressView() }
+                    Text("Change or cancel subscription")
+                }
+                .font(.system(size: 15, weight: .semibold))
+                .foregroundStyle(Palette.ink)
+                .frame(maxWidth: .infinity)
+                .frame(height: 48)
+                .background(Palette.sunk, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .disabled(busy)
+        }
+        if let note {
+            Text(note).font(.system(size: 13)).foregroundStyle(Palette.ink2)
+        }
+    }
+
+    private var checkoutTitle: String {
+        choice.hasTrial ? "Start 3-day free trial" : "Buy Lifetime — $19.99"
+    }
+
+    private func checkout() async {
+        busy = true
+        note = nil
+        defer { busy = false }
+        if let url = await model.startCheckout(choice) {
+            openURL(url)
+            waiting = true
+        } else {
+            note = "Couldn’t open checkout. Check your connection and try again."
+        }
+    }
+
+    private func restore() async {
+        busy = true
+        note = nil
+        defer { busy = false }
+        if await model.restorePurchase() {
+            note = nil
+        } else {
+            note = "No purchase found for \(model.accounts.map(\.email).joined(separator: ", ")). Use the same email you paid with, added as an account."
+        }
+    }
+
+    private func manage() async {
+        busy = true
+        note = nil
+        defer { busy = false }
+        if let url = await model.manageSubscriptionLink() {
+            openURL(url)
+        } else {
+            note = "Couldn’t open the subscription page. Try again in a moment."
+        }
     }
 
     private func feature(_ text: String, free: Bool) -> some View {
         HStack(spacing: 10) {
             Image(systemName: "checkmark")
                 .font(.system(size: 12, weight: .bold))
-                .foregroundStyle(free ? Palette.archive : Palette.ink)
+                .foregroundStyle(Palette.ink)
                 .frame(width: 18)
             Text(text).font(.system(size: 14)).foregroundStyle(Palette.ink)
             Spacer()
             Text(free ? "Free" : "Premium")
                 .font(.system(size: 11.5, weight: .semibold))
-                .foregroundStyle(free ? Palette.moneyInk : Palette.ink)
+                .foregroundStyle(free ? Palette.ink2 : Palette.ink)
                 .padding(.horizontal, 8)
                 .frame(height: 22)
-                .background(free ? Palette.moneyTint : Palette.raised, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+                .background(free ? Palette.sunk : Palette.raised, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
         }
     }
 
-    private func plan(_ id: String, title: String, price: String, note: String) -> some View {
-        let selected = choice == id
-        return Button { choice = id } label: {
+    private func plan(_ p: PremiumPlan, note: String) -> some View {
+        let selected = choice == p
+        return Button { choice = p } label: {
             HStack(spacing: 12) {
                 Image(systemName: selected ? "largecircle.fill.circle" : "circle")
                     .font(.system(size: 18))
                     .foregroundStyle(selected ? Palette.ink : Palette.ink3)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(title).font(.system(size: 15, weight: .semibold)).foregroundStyle(Palette.ink)
+                    Text(p.title).font(.system(size: 15, weight: .semibold)).foregroundStyle(Palette.ink)
                     Text(note).font(.system(size: 12)).foregroundStyle(Palette.ink2)
                 }
                 Spacer()
-                Text(price).font(.system(size: 14, weight: .semibold)).foregroundStyle(Palette.ink)
+                Text(p.price).font(.system(size: 14, weight: .semibold)).foregroundStyle(Palette.ink)
             }
             .padding(.horizontal, 14)
             .frame(minHeight: 58)
@@ -129,6 +253,7 @@ struct PlansSheet: View {
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(selected ? .isSelected : [])
+        .disabled(waiting)
     }
 }
 
