@@ -1,0 +1,93 @@
+import SwiftUI
+import ServiceManagement
+import MailboxCore
+
+@main
+struct MailboxMacApp: App {
+    @State private var model = MailboxModel()
+
+    var body: some Scene {
+        Window("Mailbox", id: "main") {
+            Group {
+                if model.hasAccounts { MacRootView() } else { OnboardingView() }
+            }
+            .environment(model)
+            .tint(Palette.blue)
+            .frame(minWidth: 900, minHeight: 600)
+            .onAppear { model.startAutoRefresh(every: 120) }
+        }
+        .defaultSize(width: 1180, height: 760)
+        .commands {
+            CommandGroup(replacing: .newItem) {
+                Button("New Email") { NotificationCenter.default.post(name: .mailboxCompose, object: nil) }
+                    .keyboardShortcut("n", modifiers: .command)
+            }
+            CommandMenu("Mailbox") {
+                Button("Check for New Mail") { Task { await model.refresh() } }
+                    .keyboardShortcut("r", modifiers: [.command, .shift])
+            }
+        }
+
+        MenuBarExtra {
+            MenuBarPanel()
+                .environment(model)
+                .onAppear { model.startAutoRefresh(every: 120) }
+        } label: {
+            MenuBarLabel(summary: model.summary)
+        }
+        .menuBarExtraStyle(.window)
+
+        Settings {
+            NavigationStack { SettingsView() }
+                .environment(model)
+                .frame(width: 560, height: 640)
+        }
+    }
+}
+
+extension Notification.Name {
+    static let mailboxCompose = Notification.Name("mailboxCompose")
+}
+
+struct MenuBarLabel: View {
+    let summary: InboxSummary
+
+    var body: some View {
+        if summary.important > 0 {
+            Image(systemName: "envelope.badge.fill")
+            Text("\(summary.important)")
+        } else if summary.unread > 0 {
+            Image(systemName: "envelope.fill")
+            Text("\(summary.unread)")
+        } else {
+            Image(systemName: "envelope")
+        }
+    }
+}
+
+struct LaunchAtLoginToggle: View {
+    @State private var enabled = SMAppService.mainApp.status == .enabled
+    @State private var problem: String?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Toggle(isOn: $enabled) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Open at login").font(.system(.body, weight: .semibold)).foregroundStyle(Palette.ink)
+                    Text("Keeps the menu bar counts up to date from the moment you sign in.")
+                        .font(.system(.footnote)).foregroundStyle(Palette.ink2)
+                }
+            }
+            .tint(Palette.blue)
+            .onChange(of: enabled) { _, on in
+                do {
+                    if on { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() }
+                    problem = nil
+                } catch {
+                    problem = "macOS didn’t allow this. You can add Mailbox in System Settings → General → Login Items."
+                }
+            }
+            if let problem { Text(problem).font(.system(.footnote)).foregroundStyle(Palette.trash) }
+        }
+    }
+}

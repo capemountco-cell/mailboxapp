@@ -1,0 +1,322 @@
+import SwiftUI
+import MailboxCore
+#if canImport(WebKit)
+import WebKit
+#endif
+#if os(iOS)
+import UIKit
+#elseif os(macOS)
+import AppKit
+#endif
+
+struct MessageDetail: View {
+    @Environment(MailboxModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
+    let messageID: String
+    var onSnooze: (MailMessage) -> Void
+    var onReply: (MailMessage, String?) -> Void
+
+    @State private var body_: MessageBody?
+    @State private var showOriginal = false
+    @State private var replies: [String] = []
+
+    var body: some View {
+        if let message = model.message(id: messageID) {
+            content(message)
+                .task(id: messageID) { await load(message) }
+        } else {
+            VStack { Spacer(); EmptyState(folder: .inbox); Spacer() }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background(Palette.cream)
+        }
+    }
+
+    private func load(_ message: MailMessage) async {
+        body_ = nil
+        replies = []
+        showOriginal = false
+        model.markRead(message)
+        let loaded = await model.body(for: message)
+        body_ = loaded
+        if message.folder != .spam {
+            replies = await model.quickReplies(for: message, body: loaded.plainText)
+        }
+    }
+
+    @ViewBuilder private func content(_ message: MailMessage) -> some View {
+        VStack(spacing: 0) {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 22) {
+                    header(message)
+                    if message.folder == .spam { spamCard(message) }
+                    if let gist = message.gist, message.folder != .spam {
+                        Card {
+                            VStack(alignment: .leading, spacing: 6) {
+                                Eyebrow(text: "In short", color: Palette.blue)
+                                Text(gist).font(.system(.body, weight: .medium)).foregroundStyle(Palette.ink)
+                            }
+                        }
+                    }
+                    bodyView(message)
+                    if !replies.isEmpty { quickReplies(message) }
+                }
+                .padding(Metrics.gutter)
+                .frame(maxWidth: 720, alignment: .leading)
+                .frame(maxWidth: .infinity)
+            }
+            actionBar(message)
+        }
+        .background(Palette.cream)
+        #if os(iOS)
+        .navigationBarTitleDisplayMode(.inline)
+        #endif
+        .toolbar {
+            ToolbarItem(placement: .primaryAction) {
+                Button { model.toggleFlag(message) } label: {
+                    Image(systemName: message.isFlagged ? "star.fill" : "star")
+                        .foregroundStyle(message.isFlagged ? Palette.snooze : Palette.ink)
+                }
+                .accessibilityLabel(message.isFlagged ? "Unstar" : "Star")
+            }
+        }
+    }
+
+    private func header(_ m: MailMessage) -> some View {
+        VStack(alignment: .leading, spacing: 16) {
+            HStack(spacing: 8) {
+                Tag(text: m.category.title, color: Palette.color(for: m.category), symbol: m.category.symbol)
+                if m.folder == .later, let until = m.snoozedUntil {
+                    Tag(text: "Back \(Formatters.wake(until))", color: Palette.snooze, symbol: "clock.fill")
+                }
+            }
+            Text(m.subject)
+                .font(.system(.title, weight: .bold))
+                .tracking(-0.6)
+                .foregroundStyle(Palette.ink)
+                .textSelection(.enabled)
+            HStack(spacing: 12) {
+                Avatar(address: m.from, size: 48)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(m.from.displayName).font(.system(.body, weight: .semibold)).foregroundStyle(Palette.ink)
+                    Text(m.from.address).font(.system(.footnote)).foregroundStyle(Palette.ink2).textSelection(.enabled)
+                }
+                Spacer()
+                Text(m.date.formatted(date: .abbreviated, time: .shortened))
+                    .font(.system(.footnote))
+                    .foregroundStyle(Palette.ink3)
+                    .multilineTextAlignment(.trailing)
+            }
+            if !m.to.isEmpty {
+                Text("To " + m.to.map(\.displayName).joined(separator: ", "))
+                    .font(.system(.footnote))
+                    .foregroundStyle(Palette.ink3)
+                    .lineLimit(2)
+            }
+        }
+    }
+
+    private func spamCard(_ m: MailMessage) -> some View {
+        Card {
+            VStack(alignment: .leading, spacing: 12) {
+                Eyebrow(text: "Why this is in Spam", color: Palette.list)
+                if m.spamReasons.isEmpty {
+                    Text("It looked like unsolicited or deceptive mail.").foregroundStyle(Palette.ink)
+                } else {
+                    ForEach(m.spamReasons, id: \.self) { reason in
+                        HStack(alignment: .top, spacing: 10) {
+                            Image(systemName: "exclamationmark.shield.fill").foregroundStyle(Palette.list)
+                            Text(reason).foregroundStyle(Palette.ink).fixedSize(horizontal: false, vertical: true)
+                        }
+                        .font(.system(.subheadline))
+                    }
+                }
+                Text("Links and images are hidden in Spam to keep you safe.")
+                    .font(.system(.footnote)).foregroundStyle(Palette.ink2)
+                Button { model.perform(.notSpam, on: m); dismiss() } label: {
+                    Label("Not spam — trust this sender", systemImage: "checkmark.shield.fill")
+                }
+                .buttonStyle(PillButtonStyle(kind: .secondary))
+            }
+        }
+    }
+
+    @ViewBuilder private func bodyView(_ m: MailMessage) -> some View {
+        if let b = body_ {
+            VStack(alignment: .leading, spacing: 16) {
+                if showOriginal, let html = b.html {
+                    HTMLView(html: html)
+                        .frame(minHeight: 520)
+                        .clipShape(RoundedRectangle(cornerRadius: Metrics.radius, style: .continuous))
+                } else {
+                    Text(b.plainText.isEmpty ? m.snippet : b.plainText)
+                        .font(.system(size: 17))
+                        .lineSpacing(6)
+                        .foregroundStyle(Palette.ink)
+                        .textSelection(.enabled)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                if b.html != nil && m.folder != .spam {
+                    Button { withAnimation { showOriginal.toggle() } } label: {
+                        Label(showOriginal ? "Show simple text" : "Show original design",
+                              systemImage: showOriginal ? "text.alignleft" : "photo.on.rectangle")
+                    }
+                    .buttonStyle(PillButtonStyle(kind: .secondary, fullWidth: false))
+                    if !showOriginal {
+                        Text("Shown as plain text so senders can’t track when you open it.")
+                            .font(.system(.footnote)).foregroundStyle(Palette.ink3)
+                    }
+                }
+                if !b.attachments.isEmpty {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Eyebrow(text: "Attachments")
+                        ForEach(b.attachments, id: \.self) { a in
+                            HStack {
+                                Image(systemName: "paperclip")
+                                Text(a.filename).lineLimit(1)
+                                Spacer()
+                                Text(ByteCountFormatter.string(fromByteCount: Int64(a.size), countStyle: .file))
+                                    .foregroundStyle(Palette.ink3)
+                            }
+                            .font(.system(.subheadline))
+                            .padding(14)
+                            .background(Palette.paper, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                        }
+                    }
+                }
+            }
+        } else {
+            VStack(alignment: .leading, spacing: 10) {
+                Text(m.snippet).font(.system(size: 17)).foregroundStyle(Palette.ink2)
+                ProgressView().padding(.top, 8)
+            }
+        }
+    }
+
+    private func quickReplies(_ m: MailMessage) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Eyebrow(text: "Quick reply")
+            ForEach(replies, id: \.self) { r in
+                Button { onReply(m, r) } label: {
+                    HStack {
+                        Text(r).multilineTextAlignment(.leading)
+                        Spacer()
+                        Image(systemName: "arrow.up.right")
+                    }
+                    .font(.system(.body, weight: .medium))
+                    .foregroundStyle(Palette.ink)
+                    .padding(.horizontal, 18)
+                    .frame(minHeight: Metrics.tap)
+                    .background(Palette.paper, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(Palette.hairline))
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+            }
+        }
+    }
+
+    private func actionBar(_ m: MailMessage) -> some View {
+        HStack(spacing: 10) {
+            ActionButton(symbol: "checkmark", title: "Archive", tint: Palette.archive) {
+                model.perform(.archive, on: m); dismiss()
+            }
+            .keyboardShortcut("e", modifiers: .command)
+            ActionButton(symbol: "clock.fill", title: "Later", tint: Palette.snooze) { onSnooze(m) }
+                .keyboardShortcut("l", modifiers: .command)
+            ActionButton(symbol: "arrowshape.turn.up.left.fill", title: "Reply", tint: Palette.blue) { onReply(m, nil) }
+                .keyboardShortcut("r", modifiers: .command)
+            ActionButton(symbol: "trash.fill", title: "Trash", tint: Palette.trash) {
+                model.perform(.trash, on: m); dismiss()
+            }
+            .keyboardShortcut(.delete, modifiers: .command)
+        }
+        .padding(.horizontal, Metrics.gutter)
+        .padding(.top, 10)
+        .padding(.bottom, 12)
+        .background(Palette.cream.shadow(.drop(color: .black.opacity(0.06), radius: 10, y: -4)))
+    }
+}
+
+struct ActionButton: View {
+    let symbol: String
+    let title: String
+    let tint: Color
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            VStack(spacing: 4) {
+                Image(systemName: symbol).font(.system(size: 18, weight: .semibold))
+                Text(title).font(.system(.caption, weight: .semibold))
+            }
+            .foregroundStyle(tint)
+            .frame(maxWidth: .infinity, minHeight: 58)
+            .background(tint.opacity(0.1), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+            .contentShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(title)
+    }
+}
+
+// MARK: - HTML (only when the reader asks for the original design)
+
+#if os(iOS)
+struct HTMLView: UIViewRepresentable {
+    let html: String
+    func makeUIView(context: Context) -> WKWebView {
+        let view = WKWebView(frame: .zero, configuration: HTMLView.configuration())
+        view.isOpaque = false
+        view.backgroundColor = .clear
+        view.navigationDelegate = context.coordinator
+        return view
+    }
+    func updateUIView(_ view: WKWebView, context: Context) {
+        view.loadHTMLString(HTMLView.wrap(html), baseURL: nil)
+    }
+    func makeCoordinator() -> LinkOpener { LinkOpener() }
+}
+#elseif os(macOS)
+struct HTMLView: NSViewRepresentable {
+    let html: String
+    func makeNSView(context: Context) -> WKWebView {
+        let view = WKWebView(frame: .zero, configuration: HTMLView.configuration())
+        view.navigationDelegate = context.coordinator
+        return view
+    }
+    func updateNSView(_ view: WKWebView, context: Context) {
+        view.loadHTMLString(HTMLView.wrap(html), baseURL: nil)
+    }
+    func makeCoordinator() -> LinkOpener { LinkOpener() }
+}
+#endif
+
+extension HTMLView {
+    static func configuration() -> WKWebViewConfiguration {
+        let config = WKWebViewConfiguration()
+        config.defaultWebpagePreferences.allowsContentJavaScript = false
+        return config
+    }
+
+    static func wrap(_ html: String) -> String {
+        """
+        <html><head><meta name="viewport" content="width=device-width, initial-scale=1">
+        <style>body{margin:0;padding:12px;font:17px -apple-system,system-ui;background:#FFFDF8;color:#1E1A16;word-wrap:break-word}
+        img{max-width:100%;height:auto} table{max-width:100% !important}</style></head><body>\(html)</body></html>
+        """
+    }
+}
+
+/// Opens tapped links in the browser instead of inside the email.
+@MainActor
+final class LinkOpener: NSObject, WKNavigationDelegate {
+    func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction) async -> WKNavigationActionPolicy {
+        guard action.navigationType == .linkActivated, let url = action.request.url else { return .allow }
+        #if os(iOS)
+        UIApplication.shared.open(url)
+        #elseif os(macOS)
+        NSWorkspace.shared.open(url)
+        #endif
+        return .cancel
+    }
+}

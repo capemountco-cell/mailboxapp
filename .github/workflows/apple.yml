@@ -1,0 +1,96 @@
+name: Mailbox apps
+
+on:
+  push:
+  workflow_dispatch:
+
+concurrency:
+  group: apple-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  apps:
+    name: Test & build (iOS + Mac)
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Show Xcode version
+        run: xcodebuild -version
+
+      - name: Run core unit tests
+        working-directory: ios/Packages/MailboxCore
+        run: swift test
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode project
+        working-directory: ios
+        run: xcodegen generate
+
+      - name: Build iOS app (unsigned)
+        working-directory: ios
+        run: |
+          set -o pipefail
+          xcodebuild -project Mailbox.xcodeproj -scheme Mailbox \
+            -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            build | tee build-ios.log | grep -E "error:|warning: unre|BUILD (SUCCEEDED|FAILED)" || true
+          test -d build/Build/Products/Release-iphoneos/Mailbox.app
+
+      - name: Package IPA
+        working-directory: ios
+        run: |
+          rm -rf Payload && mkdir Payload
+          cp -R build/Build/Products/Release-iphoneos/Mailbox.app Payload/
+          zip -qry Mailbox.ipa Payload
+          ls -lh Mailbox.ipa
+
+      - name: Upload IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: Mailbox-iOS-ipa
+          path: ios/Mailbox.ipa
+          if-no-files-found: error
+
+      - name: Build Mac app (ad-hoc signed)
+        working-directory: ios
+        run: |
+          set -o pipefail
+          xcodebuild -project Mailbox.xcodeproj -scheme MailboxMac \
+            -configuration Release -destination 'generic/platform=macOS' \
+            -derivedDataPath build \
+            CODE_SIGN_IDENTITY="-" CODE_SIGNING_REQUIRED=NO CODE_SIGN_STYLE=Manual \
+            build | tee build-mac.log | grep -E "error:|BUILD (SUCCEEDED|FAILED)" || true
+          test -d build/Build/Products/Release/Mailbox.app
+          ditto -c -k --keepParent build/Build/Products/Release/Mailbox.app Mailbox-mac.zip
+          ls -lh Mailbox-mac.zip
+
+      - name: Upload Mac app
+        uses: actions/upload-artifact@v4
+        with:
+          name: Mailbox-mac
+          path: ios/Mailbox-mac.zip
+          if-no-files-found: error
+
+      - name: Upload build logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-logs
+          path: ios/build-*.log
+          if-no-files-found: ignore
+
+  web:
+    name: Website builds
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile
+      - run: bun run build
+      - run: bun run test

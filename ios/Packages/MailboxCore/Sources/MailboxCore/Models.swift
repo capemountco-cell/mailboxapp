@@ -1,0 +1,148 @@
+import Foundation
+
+/// Where a message lives, from the user's point of view.
+public enum MailFolder: String, Codable, CaseIterable, Sendable, Hashable {
+    case inbox, later, archive, spam, trash, sent
+
+    public var title: String {
+        switch self {
+        case .inbox: return "Inbox"
+        case .later: return "Later"
+        case .archive: return "Archive"
+        case .spam: return "Spam"
+        case .trash: return "Trash"
+        case .sent: return "Sent"
+        }
+    }
+}
+
+/// The sorting bucket shown as chips in the inbox.
+public enum MailCategory: String, Codable, CaseIterable, Sendable, Hashable {
+    case important, everyday, newsletter, receipt, spam
+
+    public var title: String {
+        switch self {
+        case .important: return "Important"
+        case .everyday: return "Everyday"
+        case .newsletter: return "Newsletters"
+        case .receipt: return "Receipts"
+        case .spam: return "Spam"
+        }
+    }
+}
+
+public struct EmailAddress: Codable, Hashable, Sendable {
+    public var name: String
+    public var address: String
+
+    public init(name: String = "", address: String) {
+        self.name = name
+        self.address = address
+    }
+
+    /// Name if there is one, otherwise the part before the @.
+    public var displayName: String {
+        let trimmed = name.trimmingCharacters(in: .whitespaces)
+        if !trimmed.isEmpty { return trimmed }
+        return address.split(separator: "@").first.map(String.init) ?? address
+    }
+
+    public var domain: String {
+        guard let at = address.lastIndex(of: "@") else { return "" }
+        return String(address[address.index(after: at)...]).lowercased()
+    }
+
+    /// Initials for avatar circles.
+    public var initials: String {
+        let words = displayName.split(whereSeparator: { $0 == " " || $0 == "." || $0 == "_" })
+        let letters = words.prefix(2).compactMap { $0.first }.map { String($0).uppercased() }
+        return letters.isEmpty ? "?" : letters.joined()
+    }
+}
+
+public struct MailMessage: Codable, Hashable, Identifiable, Sendable {
+    /// Stable id: account + mailbox + uid.
+    public var id: String
+    public var accountID: String
+    public var uid: UInt32
+    public var serverMailbox: String
+    public var messageID: String
+    public var from: EmailAddress
+    public var replyTo: EmailAddress?
+    public var to: [EmailAddress]
+    public var cc: [EmailAddress]
+    public var subject: String
+    public var date: Date
+    public var snippet: String
+    public var isRead: Bool
+    public var isFlagged: Bool
+    public var folder: MailFolder
+    public var category: MailCategory
+    public var spamScore: Double
+    /// One-line summary from the server sorter, if available.
+    public var gist: String?
+    public var snoozedUntil: Date?
+    public var references: [String]
+    public var hasAttachments: Bool
+    public var isBulk: Bool
+    /// Plain-language reasons the filter flagged this message.
+    public var spamReasons: [String]
+
+    public init(
+        id: String, accountID: String, uid: UInt32, serverMailbox: String, messageID: String,
+        from: EmailAddress, replyTo: EmailAddress? = nil, to: [EmailAddress] = [], cc: [EmailAddress] = [],
+        subject: String, date: Date, snippet: String, isRead: Bool = false, isFlagged: Bool = false,
+        folder: MailFolder = .inbox, category: MailCategory = .everyday, spamScore: Double = 0,
+        gist: String? = nil, snoozedUntil: Date? = nil, references: [String] = [],
+        hasAttachments: Bool = false, isBulk: Bool = false, spamReasons: [String] = []
+    ) {
+        self.id = id
+        self.accountID = accountID
+        self.uid = uid
+        self.serverMailbox = serverMailbox
+        self.messageID = messageID
+        self.from = from
+        self.replyTo = replyTo
+        self.to = to
+        self.cc = cc
+        self.subject = subject
+        self.date = date
+        self.snippet = snippet
+        self.isRead = isRead
+        self.isFlagged = isFlagged
+        self.folder = folder
+        self.category = category
+        self.spamScore = spamScore
+        self.gist = gist
+        self.snoozedUntil = snoozedUntil
+        self.references = references
+        self.hasAttachments = hasAttachments
+        self.isBulk = isBulk
+        self.spamReasons = spamReasons
+    }
+}
+
+/// A fully downloaded message body for the reading view.
+public struct MessageBody: Codable, Hashable, Sendable {
+    public var plainText: String
+    public var html: String?
+    public var attachments: [AttachmentInfo]
+
+    public init(plainText: String, html: String? = nil, attachments: [AttachmentInfo] = []) {
+        self.plainText = plainText
+        self.html = html
+        self.attachments = attachments
+    }
+}
+
+public struct AttachmentInfo: Codable, Hashable, Sendable {
+    public var filename: String
+    public var mimeType: String
+    public var size: Int
+
+    public init(filename: String, mimeType: String, size: Int) {
+        self.filename = filename
+        self.mimeType = mimeType
+        self.size = size
+    }
+}
