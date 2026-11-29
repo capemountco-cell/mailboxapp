@@ -97,7 +97,7 @@ struct AddAccountView: View {
         default: return false
         }
     }
-    private var codeURL: URL? { provider.appPasswordSteps.last?.url }
+    private var codeURL: URL? { provider.appPasswordSteps.last.flatMap { provider.url(for: $0, email: email) } }
     private var detected: MailProvider { MailProvider.detect(email: email) }
 
     var body: some View {
@@ -347,7 +347,7 @@ struct CodeHelpSheet: View {
                         Text("Google only shows the code page once 2-Step Verification is on.")
                             .font(.system(size: 17)).foregroundStyle(Palette.ink)
                             .fixedSize(horizontal: false, vertical: true)
-                        if let url = provider.appPasswordSteps.first?.url {
+                        if let url = provider.appPasswordSteps.first.flatMap({ provider.url(for: $0, email: email) }) {
                             Button { open(url) } label: {
                                 HStack(spacing: 10) {
                                     Text("Turn on 2-Step Verification")
@@ -356,7 +356,7 @@ struct CodeHelpSheet: View {
                             }
                             .buttonStyle(PillButtonStyle(kind: .primary))
                         }
-                        Text("Then come back and tap “Get code from Google” again.")
+                        Text("Then come back and tap “Get code from Google” again. If Google shows a different account, switch to \(email.isEmpty ? "the one you’re connecting" : email) in the top corner.")
                             .font(.system(size: 15)).foregroundStyle(Palette.ink2)
                         VStack(alignment: .leading, spacing: 8) {
                             Text("Still not available?").font(.system(size: 15, weight: .semibold)).foregroundStyle(Palette.ink)
@@ -368,7 +368,7 @@ struct CodeHelpSheet: View {
                         Text(step.detail)
                             .font(.system(size: 17)).foregroundStyle(Palette.ink)
                             .fixedSize(horizontal: false, vertical: true)
-                        if let url = step.url {
+                        if let url = provider.url(for: step, email: email) {
                             Button { open(url) } label: {
                                 HStack(spacing: 10) {
                                     Text(step.buttonTitle)

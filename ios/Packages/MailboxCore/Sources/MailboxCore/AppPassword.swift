@@ -96,6 +96,17 @@ extension MailProvider {
         }
     }
 
+    /// Opens a step's page for the right account. Google otherwise uses whichever
+    /// account the browser is signed into, which may not be the one being connected.
+    public func url(for step: AppPasswordStep, email: String) -> URL? {
+        guard let url = step.url else { return nil }
+        let address = email.trimmingCharacters(in: .whitespaces)
+        guard self == .gmail, address.contains("@"),
+              var parts = URLComponents(url: url, resolvingAgainstBaseURL: false) else { return url }
+        parts.queryItems = (parts.queryItems ?? []) + [URLQueryItem(name: "authuser", value: address)]
+        return parts.url ?? url
+    }
+
     /// Removes the spaces and dashes providers show for readability.
     public func normalizedAppPassword(_ raw: String) -> String {
         guard appPasswordShape != nil else { return raw.trimmingCharacters(in: .whitespacesAndNewlines) }

@@ -24,6 +24,14 @@ final class AppPasswordTests: XCTestCase {
         XCTAssertEqual(MailProvider.icloud.normalizedAppPassword("abcd-efgh-ijkl-mnop"), "abcdefghijklmnop")
     }
 
+    func testGoogleLinksOpenTheAccountBeingConnected() {
+        let step = MailProvider.gmail.appPasswordSteps[1]
+        XCTAssertEqual(MailProvider.gmail.url(for: step, email: "jordan@gmail.com")?.absoluteString,
+                       "https://myaccount.google.com/apppasswords?authuser=jordan@gmail.com")
+        XCTAssertEqual(MailProvider.gmail.url(for: step, email: "")?.absoluteString,
+                       "https://myaccount.google.com/apppasswords")
+    }
+
     func testProvidersWithoutAFixedShapeAcceptAnything() {
         XCTAssertEqual(MailProvider.other.checkAppPassword("S3cret!"), .anyFormat)
         XCTAssertEqual(MailProvider.zoho.checkAppPassword("x"), .anyFormat)
