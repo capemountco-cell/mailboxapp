@@ -18,63 +18,75 @@ struct NoiseView: View {
         let groups = model.noiseGroups(category: filter, search: search)
         let total = model.count(.noise, unreadOnly: false)
         ScrollView {
-            VStack(alignment: .leading, spacing: 14) {
-                Card {
-                    VStack(alignment: .leading, spacing: 12) {
-                        HStack(alignment: .firstTextBaseline) {
-                            Text("\(model.summary.keptOutToday)")
-                                .font(.system(size: 34, weight: .bold, design: .rounded))
-                                .foregroundStyle(Palette.ink)
-                                .contentTransition(.numericText())
-                            Text("kept out of your Inbox today")
-                                .font(.system(.subheadline, weight: .medium))
-                                .foregroundStyle(Palette.ink2)
-                        }
-                        Text("Newsletters, promotions and automated mail wait here. They never notify you, and your rules always win.")
-                            .font(.system(.footnote))
-                            .foregroundStyle(Palette.ink2)
-                            .fixedSize(horizontal: false, vertical: true)
-                        HStack(spacing: 8) {
-                            Button { confirmClear = true } label: { Label("Clear all \(total)", systemImage: "checkmark") }
-                                .buttonStyle(PillButtonStyle(kind: .primary, fullWidth: true))
-                                .disabled(total == 0)
-                            Button(action: onShowSpam) {
-                                Label("Spam \(model.count(.spam, unreadOnly: false))", systemImage: "xmark.shield.fill")
-                            }
-                            .buttonStyle(PillButtonStyle(kind: .secondary, fullWidth: true))
-                        }
+            VStack(alignment: .leading, spacing: 0) {
+                // One calm line of explanation, then two small actions that never wrap.
+                Text("Newsletters, promotions and automated mail wait here. They never notify you.")
+                    .font(.system(size: 14))
+                    .foregroundStyle(Palette.ink2)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.horizontal, Metrics.gutter)
+                    .padding(.top, 12)
+                HStack(spacing: 10) {
+                    Button { confirmClear = true } label: {
+                        Label("Clear all", systemImage: "checkmark")
+                            .font(.system(size: 14, weight: .semibold))
+                            .lineLimit(1)
+                            .fixedSize()
+                            .foregroundStyle(Palette.cream)
+                            .padding(.horizontal, 16)
+                            .frame(height: 40)
+                            .background(Palette.ink, in: Capsule())
                     }
+                    .buttonStyle(.plain)
+                    .disabled(total == 0)
+                    .opacity(total == 0 ? 0.4 : 1)
+                    Button(action: onShowSpam) {
+                        Text("Spam")
+                            .font(.system(size: 14, weight: .semibold))
+                            .lineLimit(1)
+                            .fixedSize()
+                            .foregroundStyle(Palette.ink)
+                            .padding(.horizontal, 16)
+                            .frame(height: 40)
+                            .background(Palette.sunk, in: Capsule())
+                    }
+                    .buttonStyle(.plain)
+                    Spacer()
                 }
+                .padding(.horizontal, Metrics.gutter)
+                .padding(.top, 12)
+                .padding(.bottom, 8)
 
-                ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 8) {
-                    Chip(title: "All", count: total, selected: filter == nil) { filter = nil }
-                    Chip(title: "Newsletters", count: model.count(.noise, category: .newsletter, unreadOnly: false),
-                         color: Palette.list, selected: filter == .newsletter) { filter = filter == .newsletter ? nil : .newsletter }
-                    Chip(title: "Receipts", count: model.count(.noise, category: .receipt, unreadOnly: false),
-                         color: Palette.archive, selected: filter == .receipt) { filter = filter == .receipt ? nil : .receipt }
+                HStack(spacing: 22) {
+                    filterTab("All", value: nil)
+                    filterTab("Newsletters", value: .newsletter)
+                    filterTab("Receipts", value: .receipt)
+                    Spacer()
                 }
-                .fixedSize()
-                }
+                .padding(.horizontal, Metrics.gutter)
+                .overlay(alignment: .bottom) { Rectangle().fill(Palette.hairline).frame(height: 1) }
 
                 if let note {
-                    Label(note, systemImage: "checkmark.circle.fill")
-                        .font(.system(.footnote, weight: .medium))
+                    Label(note, systemImage: "checkmark.circle")
+                        .font(.system(size: 13.5, weight: .medium))
                         .foregroundStyle(Palette.ink)
                         .padding(12)
                         .frame(maxWidth: .infinity, alignment: .leading)
-                        .background(Palette.archive.opacity(0.12), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                        .background(Palette.raised, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                        .padding(.horizontal, Metrics.gutter)
+                        .padding(.top, 12)
                 }
 
                 if groups.isEmpty {
-                    EmptyState(folder: .noise)
+                    EmptyState(folder: .noise).padding(.top, 40)
                 } else {
-                    Eyebrow(text: "By sender · busiest first")
-                    ForEach(groups) { g in group(g) }
+                    ForEach(groups) { g in
+                        group(g)
+                        Rectangle().fill(Palette.hairline).frame(height: 1).padding(.leading, Metrics.gutter + 48)
+                    }
                 }
             }
-            .padding(.horizontal, Metrics.gutter)
-            .padding(.vertical, 8)
+            .padding(.bottom, 12)
         }
         .background(Palette.paper)
         .refreshable { await model.refresh() }
@@ -85,20 +97,37 @@ struct NoiseView: View {
         }
     }
 
+    private func filterTab(_ title: String, value: MailCategory?) -> some View {
+        let selected = filter == value
+        return Button { filter = value } label: {
+            Text(title)
+                .font(.system(size: 15, weight: selected ? .semibold : .regular))
+                .foregroundStyle(selected ? Palette.ink : Palette.ink2)
+                .padding(.top, 8)
+                .padding(.bottom, 10)
+                .overlay(alignment: .bottom) { Rectangle().fill(selected ? Palette.ink : .clear).frame(height: 2) }
+                .frame(minHeight: 44)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+
+    /// A flat row per sender (no card): name, count, latest subject, then small text actions.
     private func group(_ g: MailboxModel.SenderGroup) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: 8) {
             Button { onOpen(g.latest) } label: {
                 HStack(alignment: .top, spacing: 12) {
-                    Avatar(address: g.latest.from, size: 40)
-                    VStack(alignment: .leading, spacing: 3) {
+                    Avatar(address: g.latest.from, size: 36)
+                    VStack(alignment: .leading, spacing: 2) {
                         HStack(alignment: .firstTextBaseline) {
-                            Text(g.name).font(.system(.body, weight: g.unread > 0 ? .bold : .semibold))
+                            Text(g.name).font(.system(size: 16, weight: g.unread > 0 ? .bold : .medium))
                                 .foregroundStyle(Palette.ink).lineLimit(1)
                             Spacer()
                             Text(g.count == 1 ? "1 email" : "\(g.count) emails")
-                                .font(.system(.caption, weight: .semibold)).foregroundStyle(Palette.ink2)
+                                .font(.system(size: 13)).foregroundStyle(Palette.ink2)
                         }
-                        Text(g.latest.subject).font(.system(.subheadline)).foregroundStyle(Palette.ink2).lineLimit(1)
+                        Text(g.latest.subject).font(.system(size: 14.5)).foregroundStyle(Palette.ink2).lineLimit(1)
                     }
                 }
                 .contentShape(Rectangle())
@@ -106,27 +135,28 @@ struct NoiseView: View {
             .buttonStyle(.plain)
             .accessibilityHint("Opens the latest email from this sender")
 
-            HStack(spacing: 8) {
+            HStack(spacing: 18) {
                 if model.unsubscribed.contains(g.address) {
                     Label("Unsubscribed", systemImage: "checkmark")
-                        .font(.system(.subheadline, weight: .semibold))
-                        .foregroundStyle(Palette.archive)
-                        .frame(maxWidth: .infinity, minHeight: 44)
+                        .font(.system(size: 14, weight: .semibold))
+                        .foregroundStyle(Palette.ink2)
+                        .frame(minHeight: 36)
                 } else if g.unsubscribe != nil {
                     Button { Task { await unsubscribe(g) } } label: {
                         if working.contains(g.address) { ProgressView() } else { Text("Unsubscribe") }
                     }
-                    .buttonStyle(SmallActionStyle(kind: .dark))
+                    .buttonStyle(TextActionStyle(strong: true))
                 }
                 Button("Keep in Inbox") { model.setRule(.inbox, for: g.address) }
-                    .buttonStyle(SmallActionStyle(kind: .light))
+                    .buttonStyle(TextActionStyle())
                 Button("Block") { model.setRule(.block, for: g.address) }
-                    .buttonStyle(SmallActionStyle(kind: .light))
+                    .buttonStyle(TextActionStyle())
+                Spacer(minLength: 0)
             }
+            .padding(.leading, 48)
         }
-        .padding(14)
-        .background(Palette.raised, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(Palette.hairline))
+        .padding(.horizontal, Metrics.gutter)
+        .padding(.vertical, 12)
     }
 
     private func unsubscribe(_ g: MailboxModel.SenderGroup) async {
@@ -158,6 +188,22 @@ struct SmallActionStyle: ButtonStyle {
             .background(kind == .dark ? Palette.ink : Palette.track, in: Capsule())
             .opacity(configuration.isPressed ? 0.8 : 1)
             .contentShape(Capsule())
+    }
+}
+
+/// Small text-only action (for rows), with a 44pt-tall hit area.
+struct TextActionStyle: ButtonStyle {
+    var strong = false
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.system(size: 14, weight: .semibold))
+            .lineLimit(1)
+            .fixedSize()
+            .foregroundStyle(strong ? Palette.ink : Palette.ink2)
+            .frame(minHeight: 36)
+            .contentShape(Rectangle())
+            .opacity(configuration.isPressed ? 0.5 : 1)
     }
 }
 

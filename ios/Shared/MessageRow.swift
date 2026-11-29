@@ -13,64 +13,60 @@ struct MessageRow: View {
     let message: MailMessage
     @AppStorage(AvatarPolicy.key) private var allAvatars = false
 
-    /// Short label shown beside the time, only when it carries meaning.
-    private var label: (String, Color)? {
-        if message.folder == .later, let until = message.snoozedUntil { return (Formatters.wake(until), Palette.snoozeInk) }
-        if message.isNewSender { return ("New sender", Palette.blue) }
-        switch message.category {
-        case .alert: return ("Money", Palette.color(for: .alert))
-        case .important: return ("Important", Color(hex: 0xA8331F))
-        default: return nil
-        }
+    private var timeText: String {
+        if message.folder == .later, let until = message.snoozedUntil { return Formatters.wake(until) }
+        return Formatters.shortDate(message.date)
     }
 
+    /// Calm iPhone row, matching the Mac: sender + time, subject, one grey summary line.
+    /// No tags, no arrow. Initials only for emails that matter (or all, if turned on in Settings).
     var body: some View {
-        HStack(spacing: 12) {
-            // Unread: an 8pt blue dot in its own gutter, never on top of the avatar.
+        let showAvatar = AvatarPolicy.shows(message, all: allAvatars)
+        HStack(alignment: .top, spacing: 10) {
             Circle()
                 .fill(message.isRead ? Color.clear : Palette.blue)
                 .frame(width: 8, height: 8)
+                .padding(.top, 7)
                 .accessibilityHidden(true)
-            if AvatarPolicy.shows(message, all: allAvatars) {
+            if showAvatar {
                 Avatar(address: message.from, size: 36)
+            } else {
+                Color.clear.frame(width: 36, height: 1)
             }
-            VStack(alignment: .leading, spacing: 3) {
-                HStack(alignment: .firstTextBaseline, spacing: 8) {
+            VStack(alignment: .leading, spacing: 2) {
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
                     Text(message.from.displayName)
                         .font(.system(size: 16, weight: message.isRead ? .medium : .bold))
-                        .foregroundStyle(Palette.ink)
+                        .foregroundStyle(message.isRead ? Color(hex: 0x3A393F) : Palette.ink)
                         .lineLimit(1)
                         .layoutPriority(1)
                     if message.isFlagged {
-                        Image(systemName: "star.fill").font(.caption2).foregroundStyle(Palette.snoozeInk)
+                        Image(systemName: "star.fill").font(.system(size: 10)).foregroundStyle(Palette.ink3)
                             .accessibilityLabel("Starred")
                     }
                     if message.hasAttachments {
-                        Image(systemName: "paperclip").font(.caption2).foregroundStyle(Palette.ink2)
+                        Image(systemName: "paperclip").font(.system(size: 11, weight: .semibold)).foregroundStyle(Palette.ink3)
                             .accessibilityLabel("Has attachment")
                     }
                     Spacer(minLength: 6)
-                    if let label {
-                        Text(label.0).font(.system(size: 12, weight: .semibold)).foregroundStyle(label.1).lineLimit(1)
-                            .fixedSize()
-                    }
-                    if message.folder != .later {
-                        Text(Formatters.shortDate(message.date))
-                            .font(.system(size: 13))
-                            .foregroundStyle(Palette.ink2)
-                            .lineLimit(1)
-                            .fixedSize()
-                    }
+                    Text(timeText)
+                        .font(.system(size: 13))
+                        .foregroundStyle(Palette.ink2)
+                        .lineLimit(1)
+                        .fixedSize()
                 }
-                // One line: the summary if we have one, otherwise the subject.
-                Text(message.gist ?? message.subject)
-                    .font(.system(size: 15, weight: message.isRead ? .regular : .medium))
-                    .foregroundStyle(message.isRead ? Palette.ink2 : Palette.ink)
+                Text(message.subject.isEmpty ? "(no subject)" : message.subject)
+                    .font(.system(size: 15, weight: message.isRead ? .regular : .semibold))
+                    .foregroundStyle(message.isRead ? Color(hex: 0x3A393F) : Palette.ink)
+                    .lineLimit(1)
+                Text(message.gist ?? message.snippet)
+                    .font(.system(size: 14.5))
+                    .foregroundStyle(Palette.ink2)
                     .lineLimit(1)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .frame(minHeight: 76)
+        .padding(.vertical, 12)
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
         .accessibilityLabel("\(message.isRead ? "" : "Unread. ")\(message.from.displayName). \(message.subject). \(message.gist ?? message.snippet)")
