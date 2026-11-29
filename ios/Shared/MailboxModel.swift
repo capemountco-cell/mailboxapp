@@ -92,6 +92,16 @@ final class MailboxModel {
     }
     var lastSync: Date? { snapshot.lastSync }
 
+    /// Free plan: smart summaries per calendar month.
+    let freeSummaryLimit = 30
+
+    /// Smart summaries made this month (emails that got a one-line summary).
+    var summariesThisMonth: Int {
+        let cal = Calendar.current
+        let now = Date()
+        return snapshot.messages.filter { $0.gist != nil && cal.isDate($0.date, equalTo: now, toGranularity: .month) }.count
+    }
+
     func messages(in folder: MailFolder, category: MailCategory? = nil, search: String = "") -> [MailMessage] {
         var list = snapshot.messages.filter { $0.folder == folder }
         if let category { list = list.filter { $0.category == category } }

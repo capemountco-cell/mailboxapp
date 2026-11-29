@@ -66,6 +66,7 @@ struct MacRootView: View {
     @State private var draft: ComposeDraft?
     @State private var showMore = false
     @State private var showAddAccount = false
+    @State private var showPlans = false
     @FocusState private var searchFocused: Bool
 
     private let tabs: [MailFolder] = [.inbox, .later, .noise, .archive, .sent]
@@ -74,6 +75,7 @@ struct MacRootView: View {
         @Bindable var model = model
         VStack(spacing: 0) {
             topBar
+            ZStack(alignment: .top) {
             HStack(spacing: 0) {
                 listColumn
                     .frame(minWidth: 380, idealWidth: 460, maxWidth: 520)
@@ -85,8 +87,25 @@ struct MacRootView: View {
             .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Palette.hairline))
             .padding([.horizontal, .bottom], 8)
+            .blur(radius: showMore ? 3 : 0)
+            .overlay {
+                if showMore {
+                    Color.black.opacity(0.06)
+                        .padding([.horizontal, .bottom], 8)
+                        .contentShape(Rectangle())
+                        .onTapGesture { withAnimation(.easeOut(duration: 0.15)) { showMore = false } }
+                }
+            }
+            if showMore {
+                morePanel
+                    .padding(.horizontal, 8)
+                    .transition(.move(edge: .top).combined(with: .opacity))
+            }
+            }
         }
         .background(Palette.chrome)
+        .onExitCommand { if showMore { withAnimation { showMore = false } } }
+        .sheet(isPresented: $showPlans) { PlansSheet().environment(model) }
         .background(WindowDragEnabler())
         .ignoresSafeArea()
         .overlay(alignment: .bottom) {
@@ -205,7 +224,7 @@ struct MacRootView: View {
     }
 
     private var moreButton: some View {
-        Button { showMore.toggle() } label: {
+        Button { withAnimation(.easeOut(duration: 0.18)) { showMore.toggle() } } label: {
             HStack(spacing: 6) {
                 Text(moreSelected ? place.title : "More")
                     .font(.system(size: 14.5, weight: moreSelected ? .semibold : .medium))
@@ -229,50 +248,82 @@ struct MacRootView: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .popover(isPresented: $showMore, arrowEdge: .bottom) { morePanel }
     }
 
+    /// One wide panel under the top band (like Mr Clean's menus): big rows, three columns.
     private var morePanel: some View {
-        HStack(alignment: .top, spacing: 28) {
+        HStack(alignment: .top, spacing: 40) {
             VStack(alignment: .leading, spacing: 2) {
                 panelHeader("Folders")
                 panelRow(.drafts, symbol: "pencil.line", tint: Palette.ink, count: model.drafts.count)
                 panelRow(.folder(.spam), symbol: "xmark.shield", tint: Palette.ink, count: model.count(.spam))
                 panelRow(.folder(.trash), symbol: "trash", tint: Palette.ink, count: 0)
             }
-            .frame(width: 210)
+            .frame(maxWidth: .infinity, alignment: .leading)
             VStack(alignment: .leading, spacing: 2) {
                 panelHeader("Sorted for you")
                 panelRow(.category(.important), symbol: "star", tint: Palette.trash, count: model.count(.inbox, category: .important))
                 panelRow(.category(.alert), symbol: "creditcard", tint: Palette.archive, count: model.count(.inbox, category: .alert))
                 panelRow(.category(.everyday), symbol: "person.2", tint: Palette.blue, count: model.count(.inbox, category: .everyday))
             }
-            .frame(width: 230)
-            VStack(alignment: .leading, spacing: 8) {
-                panelHeader("Mailbox")
-                SettingsLink {
-                    Label("Settings", systemImage: "gearshape")
-                        .font(.system(size: 15, weight: .medium))
-                        .foregroundStyle(Palette.ink)
-                        .frame(maxWidth: .infinity, minHeight: 40, alignment: .leading)
-                        .padding(.horizontal, 12)
-                        .contentShape(Rectangle())
+            .frame(maxWidth: .infinity, alignment: .leading)
+            VStack(alignment: .leading, spacing: 10) {
+                panelHeader("Your plan")
+                planCard
+                HStack(spacing: 8) {
+                    SettingsLink {
+                        Label("Settings", systemImage: "gearshape")
+                            .font(.system(size: 14, weight: .medium))
+                            .foregroundStyle(Palette.ink)
+                            .padding(.horizontal, 12)
+                            .frame(height: 40)
+                            .background(Palette.raised, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    Button { showMore = false; showAddAccount = true } label: {
+                        Label("Add account", systemImage: "plus")
+                            .font(.system(size: 14, weight: .medium))
+                            .foregroundStyle(Palette.ink)
+                            .padding(.horizontal, 12)
+                            .frame(height: 40)
+                            .background(Palette.raised, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
                 }
-                .buttonStyle(.plain)
-                Button { showMore = false; showAddAccount = true } label: {
-                    Label("Add an account", systemImage: "plus")
-                        .font(.system(size: 15, weight: .medium))
-                        .foregroundStyle(Palette.ink)
-                        .frame(maxWidth: .infinity, minHeight: 40, alignment: .leading)
-                        .padding(.horizontal, 12)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
             }
-            .frame(width: 200)
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .padding(22)
-        .background(Palette.paper)
+        .padding(.horizontal, 30)
+        .padding(.vertical, 26)
+        .background(Palette.paper, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Palette.hairline))
+        .shadow(color: .black.opacity(0.10), radius: 20, y: 12)
+    }
+
+    private var planCard: some View {
+        let used = min(model.summariesThisMonth, model.freeSummaryLimit)
+        return VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Text("Free").font(.system(size: 16, weight: .semibold)).foregroundStyle(Palette.ink)
+                Spacer()
+                Text("\(used) of \(model.freeSummaryLimit) summaries").font(.system(size: 13)).foregroundStyle(Palette.ink2)
+            }
+            UsageBar(fraction: Double(used) / Double(model.freeSummaryLimit))
+            Button { showMore = false; showPlans = true } label: {
+                Text("Upgrade — from $0.99/month")
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundStyle(Palette.cream)
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 40)
+                    .background(Palette.ink, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+        }
+        .padding(16)
+        .background(Palette.raised, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
     }
 
     private func panelHeader(_ text: String) -> some View {
@@ -285,7 +336,7 @@ struct MacRootView: View {
 
     private func panelRow(_ item: SidebarItem, symbol: String, tint: Color, count: Int) -> some View {
         let selected = place == item
-        return Button { place = item; showMore = false } label: {
+        return Button { place = item; withAnimation(.easeOut(duration: 0.15)) { showMore = false } } label: {
             HStack(spacing: 12) {
                 Image(systemName: symbol)
                     .font(.system(size: 15, weight: .medium))
@@ -452,7 +503,17 @@ struct MacRootView: View {
                     .font(.system(size: 12))
                     .foregroundStyle(Palette.ink2)
                     .lineLimit(1)
-                Spacer()
+                Spacer(minLength: 8)
+                Button { showPlans = true } label: {
+                    Text("\(min(model.summariesThisMonth, model.freeSummaryLimit)) / \(model.freeSummaryLimit) summaries · Upgrade")
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(Palette.ink)
+                        .lineLimit(1)
+                        .frame(minHeight: 32)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .help("Your plan and this month’s smart summaries")
             }
             .padding(.horizontal, 20)
             .frame(height: 40)

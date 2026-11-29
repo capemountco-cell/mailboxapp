@@ -71,7 +71,7 @@ struct RootView: View {
                 showMore = false
                 Task { try? await Task.sleep(nanoseconds: 400_000_000); showSettings = true }
             })
-            .presentationDetents([.medium])
+            .presentationDetents([.medium, .large])
         }
         .sheet(isPresented: $showDrafts) {
             NavigationStack {
@@ -246,6 +246,7 @@ struct MoreSheet: View {
     let onPick: (MailFolder) -> Void
     let onDrafts: () -> Void
     let onSettings: () -> Void
+    @State private var showPlans = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
@@ -254,6 +255,24 @@ struct MoreSheet: View {
                 .foregroundStyle(Palette.ink)
                 .padding(.horizontal, 12)
                 .padding(.bottom, 8)
+            Button { showPlans = true } label: {
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack {
+                        Text("Free plan").font(.system(size: 15, weight: .semibold))
+                        Spacer()
+                        Text("\(min(model.summariesThisMonth, model.freeSummaryLimit)) of \(model.freeSummaryLimit) summaries · Upgrade")
+                            .font(.system(size: 13, weight: .medium))
+                            .foregroundStyle(Palette.ink2)
+                    }
+                    UsageBar(fraction: Double(model.summariesThisMonth) / Double(model.freeSummaryLimit))
+                }
+                .foregroundStyle(Palette.ink)
+                .padding(14)
+                .background(Palette.raised, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .padding(.bottom, 8)
             row("Archive", symbol: MailFolder.archive.symbolOutline, count: 0, selected: current == .archive) { onPick(.archive) }
             row("Sent", symbol: MailFolder.sent.symbolOutline, count: 0, selected: current == .sent) { onPick(.sent) }
             row("Drafts", symbol: "pencil.line", count: model.drafts.count, selected: false, action: onDrafts)
@@ -266,6 +285,7 @@ struct MoreSheet: View {
         .padding(.horizontal, 12)
         .padding(.top, 24)
         .background(Palette.paper)
+        .sheet(isPresented: $showPlans) { PlansSheet() }
     }
 
     private func row(_ title: String, symbol: String, count: Int, selected: Bool, action: @escaping () -> Void) -> some View {
