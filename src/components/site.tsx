@@ -2,27 +2,29 @@ import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 
 export const HOT = "linear-gradient(135deg, #FFB03A 0%, #FF4D6D 50%, #CE1E6E 100%)";
-export const BLUE = "#1F6FE5";
-export const NAVY = "#13233A";
+
+/** Soft teal light from the top right, at an angle, over a pale grey-white base. */
+export const PAGE_BG =
+  "bg-[radial-gradient(1100px_760px_at_100%_0%,rgba(128,178,174,0.42)_0%,rgba(128,178,174,0)_62%),radial-gradient(900px_700px_at_85%_55%,rgba(170,204,200,0.22)_0%,rgba(170,204,200,0)_60%),linear-gradient(205deg,#E3EDEC_0%,#F1F5F4_32%,#F6F7F7_100%)]";
+
+/** Frosted glass surface. */
+export const GLASS =
+  "border border-white/85 bg-white/55 backdrop-blur-xl backdrop-saturate-150 shadow-[0_1px_2px_rgba(16,32,32,0.04),0_24px_60px_-24px_rgba(16,40,40,0.16)]";
 
 export function Eyebrow({ children }: { children: ReactNode }) {
-  return (
-    <p className="text-xs font-semibold uppercase tracking-[0.22em] text-muted-foreground">
-      {children}
-    </p>
-  );
+  return <p className="text-[13px] font-semibold text-[#2E6B6A]">{children}</p>;
 }
 
-export function Logo({ light = false }: { light?: boolean }) {
+export function Logo() {
   return (
     <span className="flex items-center gap-2.5">
       <span
         aria-hidden
-        className="flex h-[34px] w-[34px] items-center justify-center rounded-[10px] bg-gradient-to-br from-[#3D8BFF] to-[#1F5FD0]"
+        className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#111617]"
       >
         <svg
-          width="19"
-          height="19"
+          width="16"
+          height="16"
           viewBox="0 0 24 24"
           fill="none"
           stroke="#fff"
@@ -34,69 +36,60 @@ export function Logo({ light = false }: { light?: boolean }) {
           <path d="M3 13h5l1.5 2.5h5L16 13h5" />
         </svg>
       </span>
-      <span
-        className={`font-display text-2xl font-semibold tracking-[-0.02em] ${light ? "text-white" : "text-[#13233A]"}`}
-      >
-        mailbox
-      </span>
+      <span className="text-[17px] font-semibold tracking-[-0.02em] text-[#111617]">Mailbox</span>
     </span>
   );
 }
 
 export function SiteHeader() {
   return (
-    <header className="mx-auto flex max-w-[1280px] flex-wrap items-center justify-between gap-4 px-5 py-5 font-display text-[#13233A] sm:px-6">
-      <Link to="/" className="flex min-h-11 items-center" aria-label="Mailbox home">
-        <Logo />
-      </Link>
-      <nav
-        aria-label="Main"
-        className="order-3 flex w-full flex-wrap gap-x-7 gap-y-2 text-[15px] lg:order-none lg:w-auto"
+    <div className="sticky top-0 z-30 mx-auto max-w-[1240px] px-4 pt-4 sm:px-6">
+      <header
+        className={`flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-2xl py-2.5 pl-5 pr-2.5 ${GLASS}`}
       >
-        <a href="/#features" className="hover:text-[#1F6FE5]">
-          Features
-        </a>
-        <a href="/#iphone" className="hover:text-[#1F6FE5]">
-          iPhone
-        </a>
-        <a href="/#privacy" className="hover:text-[#1F6FE5]">
-          Privacy
-        </a>
-        <a href="/#pricing" className="hover:text-[#1F6FE5]">
-          Pricing
-        </a>
-        <a href="/#faq" className="hover:text-[#1F6FE5]">
-          FAQ
-        </a>
-      </nav>
-      <div className="flex items-center gap-4">
-        <a href="/#pricing" className="hidden text-[15px] hover:text-[#1F6FE5] sm:inline">
-          See plans
-        </a>
+        <Link to="/" className="flex min-h-10 items-center" aria-label="Mailbox home">
+          <Logo />
+        </Link>
+        <nav
+          aria-label="Main"
+          className="order-3 flex w-full gap-6 pb-1 text-[14.5px] text-[#4A5557] sm:order-none sm:w-auto sm:pb-0 sm:gap-7"
+        >
+          <a href="/#features" className="hover:text-[#111617]">
+            Features
+          </a>
+          <a href="/#privacy" className="hover:text-[#111617]">
+            Privacy
+          </a>
+          <a href="/#pricing" className="hover:text-[#111617]">
+            Pricing
+          </a>
+          <a href="/#faq" className="hover:text-[#111617]">
+            FAQ
+          </a>
+        </nav>
         <a
           href="/#get"
-          className="inline-flex h-[46px] items-center rounded-xl bg-[#1F6FE5] px-5 text-[15px] font-medium text-white hover:bg-[#1A60C9]"
+          className="inline-flex h-10 items-center rounded-[11px] bg-[#111617] px-[18px] text-sm font-medium text-white hover:bg-[#263032]"
         >
           Get Mailbox
         </a>
-      </div>
-    </header>
+      </header>
+    </div>
   );
 }
 
-/** Light footer for inner pages (the home page has its own gradient footer). */
 export function SiteFooter() {
   return (
-    <footer className="mx-auto flex max-w-[1280px] flex-col gap-3 px-5 pb-14 pt-12 font-display text-sm text-[#5E6A7B] sm:flex-row sm:items-center sm:justify-between sm:px-6">
+    <footer className="mx-auto flex max-w-[1240px] flex-col gap-3 border-t border-[#111617]/[0.08] px-5 pb-12 pt-7 text-[13.5px] text-[#6A7477] sm:flex-row sm:items-center sm:justify-between sm:px-6">
       <p>© 2026 Mailbox. No ads. No selling your data.</p>
       <nav aria-label="Footer" className="flex gap-6">
-        <Link to="/" className="inline-flex min-h-11 items-center hover:text-[#13233A]">
+        <Link to="/" className="inline-flex min-h-11 items-center hover:text-[#111617]">
           Home
         </Link>
-        <Link to="/privacy" className="inline-flex min-h-11 items-center hover:text-[#13233A]">
+        <Link to="/privacy" className="inline-flex min-h-11 items-center hover:text-[#111617]">
           Privacy
         </Link>
-        <a href="/#pricing" className="inline-flex min-h-11 items-center hover:text-[#13233A]">
+        <a href="/#pricing" className="inline-flex min-h-11 items-center hover:text-[#111617]">
           Pricing
         </a>
       </nav>
