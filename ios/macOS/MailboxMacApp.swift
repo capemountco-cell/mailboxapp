@@ -18,6 +18,7 @@ struct MailboxMacApp: App {
             .onAppear { model.startAutoRefresh(every: 120) }
         }
         .defaultSize(width: 1180, height: 760)
+        .windowStyle(.hiddenTitleBar)
         .commands {
             CommandGroup(replacing: .newItem) {
                 Button("New Email") { NotificationCenter.default.post(name: .mailboxCompose, object: nil) }

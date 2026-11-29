@@ -236,14 +236,21 @@ struct CircleIconButton: View {
 struct Avatar: View {
     let address: EmailAddress
     var size: CGFloat = 44
+    /// Mac list: a steady colour per sender with white initials (as in the Mac design).
+    var colored = false
 
     var body: some View {
         Text(address.initials)
             .font(.system(size: size * 0.36, weight: .bold))
-            .foregroundStyle(Palette.ink)
+            .foregroundStyle(colored ? Color.white : Palette.ink)
             .frame(width: size, height: size)
-            .background(Palette.track, in: Circle())
+            .background(colored ? tint : Palette.track, in: Circle())
             .accessibilityHidden(true)
+    }
+
+    private var tint: Color {
+        let key = address.address.lowercased().unicodeScalars.reduce(UInt32(5381)) { ($0 &* 33) &+ $1.value }
+        return Palette.avatarColors[Int(key % UInt32(Palette.avatarColors.count))]
     }
 }
 

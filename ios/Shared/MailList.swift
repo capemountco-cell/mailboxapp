@@ -21,20 +21,22 @@ struct MailList: View {
     }
 
     @ViewBuilder private var list: some View {
-        #if os(iOS)
         List { rows }
-        #else
-        List(selection: $selection) { rows }
-        #endif
     }
 
     @ViewBuilder private var rows: some View {
             ForEach(messages) { message in
                 row(message)
                     .tag(message.id)
+                    #if os(macOS)
+                    .listRowInsets(EdgeInsets(top: 2, leading: 8, bottom: 2, trailing: 8))
+                    .listRowBackground(Palette.paper)
+                    .listRowSeparator(.hidden)
+                    #else
                     .listRowInsets(EdgeInsets(top: 0, leading: 8, bottom: 0, trailing: 16))
                     .listRowBackground(selection == message.id ? Palette.sunk : Palette.paper)
                     .listRowSeparatorTint(Palette.hairline)
+                    #endif
                     .swipeActions(edge: .leading, allowsFullSwipe: true) { leadingActions(message) }
                     .swipeActions(edge: .trailing, allowsFullSwipe: true) { trailingActions(message) }
                     .contextMenu { menu(message) }
@@ -45,7 +47,8 @@ struct MailList: View {
         #if os(iOS)
         NavigationLink(value: message.id) { MessageRow(message: message) }
         #else
-        MessageRow(message: message)
+        MacMessageRow(message: message, selected: selection == message.id)
+            .onTapGesture { selection = message.id }
         #endif
     }
 
