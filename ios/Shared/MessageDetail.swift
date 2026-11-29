@@ -139,19 +139,7 @@ struct MessageDetail: View {
                     }
                     .padding(.top, 16)
                     if let gist = m.gist, m.folder != .spam {
-                        VStack(alignment: .leading, spacing: 6) {
-                            Text("In short")
-                                .font(.system(size: 12, weight: .semibold))
-                                .foregroundStyle(Palette.ink2)
-                            Text(gist)
-                                .font(.system(size: 15, weight: .medium))
-                                .foregroundStyle(Palette.ink)
-                                .fixedSize(horizontal: false, vertical: true)
-                        }
-                        .padding(14)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .background(Palette.raised, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-                        .padding(.top, 20)
+                        SummaryToggle(gist: gist).id(m.id).padding(.top, 20)
                     }
                     bodyView(m).padding(.top, 24)
                     if m.folder != .spam {
@@ -281,21 +269,7 @@ struct MessageDetail: View {
                 }
                 .padding(.top, 16)
                 if let gist = message.gist, message.folder != .spam {
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text("In short")
-                            .font(.system(size: 12.5, weight: .semibold))
-                            .foregroundStyle(Palette.blue)
-                        Text(gist)
-                            .font(.system(size: 16))
-                            .lineSpacing(3)
-                            .foregroundStyle(Palette.ink)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                    .padding(.horizontal, 16)
-                    .padding(.vertical, 14)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .glass(16, opacity: 0.62)
-                    .padding(.top, 4)
+                    SummaryToggle(gist: gist).id(message.id).padding(.top, 4)
                 }
                 bodyView(message).padding(.top, 20)
                 if !replies.isEmpty { quickReplies(message).padding(.top, 24) }
@@ -783,5 +757,73 @@ final class LinkOpener: NSObject, WKNavigationDelegate {
         NSWorkspace.shared.open(url)
         #endif
         return .cancel
+    }
+}
+
+
+/// The email's short summary. Off by default: a small outlined "Summary" button.
+/// Tap it and the summary opens in place inside a no-fill outlined box; "Hide" closes it.
+struct SummaryToggle: View {
+    let gist: String
+    @State private var open = false
+
+    private var outline: Color { Palette.ink.opacity(0.16) }
+
+    var body: some View {
+        if open {
+            VStack(alignment: .leading, spacing: 6) {
+                HStack {
+                    Label("Summary", systemImage: "text.alignleft")
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(Palette.blue)
+                    Spacer()
+                    Button {
+                        withAnimation(.easeOut(duration: 0.2)) { open = false }
+                    } label: {
+                        HStack(spacing: 4) {
+                            Text("Hide")
+                            Image(systemName: "chevron.up").font(.system(size: 11, weight: .semibold))
+                        }
+                        .font(.system(size: 13, weight: .medium))
+                        .foregroundStyle(Palette.ink2)
+                        .frame(minHeight: 32)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Hide summary")
+                }
+                Text(gist)
+                    .font(.system(size: 15))
+                    .lineSpacing(3)
+                    .foregroundStyle(Palette.ink)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .textSelection(.enabled)
+            }
+            .padding(.horizontal, 14)
+            .padding(.top, 6)
+            .padding(.bottom, 14)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(outline, lineWidth: 1))
+            .transition(.opacity)
+        } else {
+            Button {
+                withAnimation(.easeOut(duration: 0.2)) { open = true }
+            } label: {
+                HStack(spacing: 7) {
+                    Image(systemName: "text.alignleft").font(.system(size: 13, weight: .semibold))
+                    Text("Summary")
+                    Image(systemName: "chevron.down").font(.system(size: 11, weight: .semibold))
+                }
+                .font(.system(size: 14, weight: .semibold))
+                .foregroundStyle(Palette.blue)
+                .padding(.leading, 12)
+                .padding(.trailing, 14)
+                .frame(height: 36)
+                .overlay(Capsule().strokeBorder(outline, lineWidth: 1))
+                .contentShape(Capsule())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Show summary")
+        }
     }
 }
