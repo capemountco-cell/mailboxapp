@@ -122,4 +122,29 @@ final class DraftTests: XCTestCase {
         try await engine.deleteDraftFromServer(d, account: account, password: "app-pass")
         XCTAssertEqual(server.boxes["[Gmail]/Drafts"]?.count, 0)
     }
+
+    func testSendLaterChoices() {
+        var cal = Calendar(identifier: .gregorian)
+        cal.timeZone = TimeZone(identifier: "America/Los_Angeles")!
+        // Sunday Nov 29 2026, 2:27 PM
+        let now = cal.date(from: DateComponents(year: 2026, month: 11, day: 29, hour: 14, minute: 27))!
+        let fmt: (Date) -> DateComponents = { cal.dateComponents([.month, .day, .hour, .weekday], from: $0) }
+        XCTAssertEqual(fmt(SendLaterOption.tomorrowMorning.date(from: now, calendar: cal)).day, 30)
+        XCTAssertEqual(fmt(SendLaterOption.tomorrowMorning.date(from: now, calendar: cal)).hour, 8)
+        XCTAssertEqual(fmt(SendLaterOption.tomorrowAfternoon.date(from: now, calendar: cal)).hour, 13)
+        let monday = fmt(SendLaterOption.mondayMorning.date(from: now, calendar: cal))
+        XCTAssertEqual(monday.weekday, 2)
+        XCTAssertEqual(monday.day, 30)
+    }
+
+    func testScheduledDraftsComeDueAndSurviveARestart() {
+        let store = tempStore()
+        var d = Draft(to: "maya@studio.co", subject: "Notes")
+        d.body = "Here you go"
+        d.sendAt = Date(timeIntervalSince1970: 2_000)
+        store.save(d, now: Date(timeIntervalSince1970: 1_000))
+        let reopened = DraftStore(directory: store.directory)
+        XCTAssertTrue(reopened.dueToSend(now: Date(timeIntervalSince1970: 1_500)).isEmpty)
+        XCTAssertEqual(reopened.dueToSend(now: Date(timeIntervalSince1970: 2_001)).map(\.id), [d.id])
+    }
 }

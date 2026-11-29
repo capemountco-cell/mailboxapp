@@ -463,6 +463,8 @@ struct InputField: View {
 struct SettingsView: View {
     @Environment(MailboxModel.self) private var model
     @AppStorage(AvatarPolicy.key) private var allAvatars = false
+    @AppStorage("sendLaterEnabled") private var sendLaterEnabled = false
+    @State private var showPlans = false
     @State private var showAdd = false
     @State private var confirmRemove: MailAccount?
 
@@ -514,6 +516,37 @@ struct SettingsView: View {
                     .tint(Palette.blue)
                 }
 
+                section("Writing") {
+                    VStack(alignment: .leading, spacing: 10) {
+                        Toggle(isOn: Binding(get: { sendLaterEnabled && model.isPremium }, set: { on in
+                            if on && !model.isPremium { showPlans = true } else { sendLaterEnabled = on }
+                        })) {
+                            VStack(alignment: .leading, spacing: 4) {
+                                HStack(spacing: 8) {
+                                    Text("Send later").font(.system(.body, weight: .semibold)).foregroundStyle(Palette.ink)
+                                    Text("Premium")
+                                        .font(.system(size: 11.5, weight: .semibold))
+                                        .foregroundStyle(Palette.snoozeInk)
+                                        .padding(.horizontal, 8).padding(.vertical, 2)
+                                        .background(Palette.snoozeTint, in: Capsule())
+                                }
+                                Text("Adds “Send later” to the compose menu. Emails wait on your device and go out at the time you pick.")
+                                    .font(.system(.footnote)).foregroundStyle(Palette.ink2)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
+                        }
+                        .tint(Palette.blue)
+                        if !model.isPremium {
+                            Button { showPlans = true } label: {
+                                Label("On the Free plan — see plans", systemImage: "lock")
+                                    .font(.system(size: 13.5, weight: .medium))
+                                    .foregroundStyle(Palette.ink)
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                }
+
                 section("Appearance") {
                     VStack(alignment: .leading, spacing: 10) {
                         VStack(alignment: .leading, spacing: 4) {
@@ -562,6 +595,7 @@ struct SettingsView: View {
         }
         .background(Palette.chrome)
         .navigationTitle("Settings")
+        .sheet(isPresented: $showPlans) { PlansSheet().environment(model) }
         .sheet(isPresented: $showAdd) { AddAccountView() }
         .confirmationDialog("Remove this account from Mailbox?", isPresented: Binding(
             get: { confirmRemove != nil }, set: { if !$0 { confirmRemove = nil } }), titleVisibility: .visible) {

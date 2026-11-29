@@ -29,6 +29,8 @@ public struct Draft: Codable, Sendable, Equatable, Identifiable {
     public var serverUID: UInt32?
     /// When the server copy was last brought up to date.
     public var serverSyncedAt: Date?
+    /// Send later: when this email should go out (nil = not scheduled).
+    public var sendAt: Date?
 
     public init(id: UUID = UUID(), accountID: String? = nil, to: String = "", cc: String = "", subject: String = "",
                 body: String = "", inReplyTo: String? = nil, references: [String] = [], now: Date = Date()) {
@@ -175,5 +177,43 @@ public final class DraftStore: @unchecked Sendable {
         lock.unlock()
         guard let id, let d = load(id), !d.isBlank else { return nil }
         return d
+    }
+}
+
+
+/// The quick choices for Send later.
+public enum SendLaterOption: CaseIterable, Sendable {
+    case tomorrowMorning, tomorrowAfternoon, mondayMorning
+
+    public var title: String {
+        switch self {
+        case .tomorrowMorning: return "Tomorrow morning"
+        case .tomorrowAfternoon: return "Tomorrow afternoon"
+        case .mondayMorning: return "Monday morning"
+        }
+    }
+
+    public func date(from now: Date = Date(), calendar: Calendar = .current) -> Date {
+        let startToday = calendar.startOfDay(for: now)
+        switch self {
+        case .tomorrowMorning:
+            let day = calendar.date(byAdding: .day, value: 1, to: startToday)!
+            return calendar.date(bySettingHour: 8, minute: 0, second: 0, of: day)!
+        case .tomorrowAfternoon:
+            let day = calendar.date(byAdding: .day, value: 1, to: startToday)!
+            return calendar.date(bySettingHour: 13, minute: 0, second: 0, of: day)!
+        case .mondayMorning:
+            // The next Monday strictly after today.
+            var day = calendar.date(byAdding: .day, value: 1, to: startToday)!
+            while calendar.component(.weekday, from: day) != 2 { day = calendar.date(byAdding: .day, value: 1, to: day)! }
+            return calendar.date(bySettingHour: 8, minute: 0, second: 0, of: day)!
+        }
+    }
+}
+
+extension DraftStore {
+    /// Scheduled emails whose time has come.
+    public func dueToSend(now: Date = Date()) -> [Draft] {
+        all().filter { d in d.sendAt.map { $0 <= now } ?? false }
     }
 }

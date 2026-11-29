@@ -176,6 +176,7 @@ final class MailboxModel {
     }
 
     func refresh() async {
+        await sendDueScheduled()
         guard !isSyncing else { return }
         wakeSnoozed()
         guard hasAccounts else { return }
@@ -575,6 +576,46 @@ final class MailboxModel {
         if let d = draftStore.load(id), d.isBlank { draftStore.delete(id) }
         syncDraftSoon(id, immediately: true)
         loadDrafts()
+    }
+
+    // MARK: Send later (Premium, off by default)
+
+    /// Premium unlocks paid features. Set by checkout once payments are connected.
+    var isPremium: Bool { UserDefaults.standard.bool(forKey: "mailboxPremium") }
+
+    /// Saves the draft with a send time; it goes out from this device when that time comes.
+    func scheduleSend(_ c: ComposeDraft, at date: Date) {
+        saveDraft(c)
+        guard var d = draftStore.load(c.id) else { return }
+        d.sendAt = date
+        draftStore.save(d)
+        loadDrafts()
+    }
+
+    func cancelScheduledSend(_ id: UUID) {
+        guard var d = draftStore.load(id) else { return }
+        d.sendAt = nil
+        draftStore.save(d)
+        loadDrafts()
+    }
+
+    /// Sends any scheduled emails whose time has come. Runs on every check for mail.
+    func sendDueScheduled() async {
+        for d in draftStore.dueToSend() {
+            guard let account = snapshot.accounts.first(where: { $0.id == d.accountID }) ?? snapshot.accounts.first else { continue }
+            let to = AddressParser.parseList(d.to)
+            guard !to.isEmpty else { continue }
+            let outgoing = OutgoingMessage(
+                from: EmailAddress(name: account.displayName == account.email ? "" : account.displayName, address: account.email),
+                to: to, cc: AddressParser.parseList(d.cc), subject: d.subject, body: d.body,
+                inReplyTo: d.inReplyTo, references: d.references)
+            do {
+                try await send(outgoing, from: account)
+                sentDraft(d.id)
+            } catch {
+                // Stays scheduled; tried again on the next check.
+            }
+        }
     }
 
     func sentDraft(_ id: UUID) { removeDraft(id) }
