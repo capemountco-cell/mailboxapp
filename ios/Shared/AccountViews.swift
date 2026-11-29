@@ -79,7 +79,6 @@ struct AddAccountView: View {
 
     @State private var provider: MailProvider = .gmail
     @State private var email = ""
-    @State private var name = ""
     @State private var password = ""
     @State private var imapHost = ""
     @State private var imapPort = "993"
@@ -88,120 +87,193 @@ struct AddAccountView: View {
     @State private var smtpStartTLS = false
     @State private var working = false
     @State private var problem: String?
-    @State private var showTrouble = false
+    @State private var showHelp = false
 
-    private var codeCheck: AppPasswordCheck { provider.checkAppPassword(password) }
+    private var check: AppPasswordCheck { provider.checkAppPassword(password) }
     private var canConnect: Bool {
-        guard !email.isEmpty, !working else { return false }
-        switch codeCheck {
+        guard email.contains("@"), !working else { return false }
+        switch check {
         case .looksRight, .anyFormat: return true
         default: return false
         }
     }
-
-    private let columns = [GridItem(.adaptive(minimum: 140), spacing: 10)]
+    private var codeURL: URL? { provider.appPasswordSteps.last?.url }
+    private var detected: MailProvider { MailProvider.detect(email: email) }
 
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 24) {
-                    VStack(alignment: .leading, spacing: 6) {
-                        Eyebrow(text: "Step 1")
-                        DisplayTitle(text: "Who’s your email with?", size: 28)
-                    }
-                    LazyVGrid(columns: columns, spacing: 10) {
-                        ForEach(MailProvider.allCases) { p in
-                            Button { provider = p } label: {
-                                Text(p.title)
-                                    .font(.system(.subheadline, weight: .semibold))
-                                    .foregroundStyle(provider == p ? Palette.cream : Palette.ink)
-                                    .frame(maxWidth: .infinity, minHeight: 56)
-                                    .background(provider == p ? Palette.ink : Palette.paper,
-                                                in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-                                    .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous)
-                                        .strokeBorder(provider == p ? .clear : Palette.hairline))
-                                    .contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
-                            }
-                            .buttonStyle(.plain)
-                            .accessibilityAddTraits(provider == p ? .isSelected : [])
-                        }
-                    }
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(provider == .other ? "Connect your email" : "Connect \(provider.title)")
+                        .font(.system(size: 32, weight: .bold))
+                        .tracking(-0.7)
+                        .foregroundStyle(Palette.ink)
+                    promise
+                        .padding(.top, 10)
 
-                    VStack(alignment: .leading, spacing: 6) {
-                        Eyebrow(text: "Step 2")
-                        DisplayTitle(text: "Connect \(provider == .other ? "your email" : provider.title)", size: 28)
-                    }
-                    InputField(title: "Your email address", text: $email, kind: .email)
+                    InputField(title: "Email", text: $email, kind: .email)
+                        .padding(.top, 36)
                         .onChange(of: email) { _, newValue in
                             let guess = MailProvider.detect(email: newValue)
                             if guess != .other { provider = guess }
                         }
 
-                    NeverYourPasswordPanel(provider: provider)
+                    if email.contains("@"), detected == .other {
+                        providerPicker.padding(.top, 12)
+                    }
 
-                    VStack(spacing: 10) {
-                        ForEach(Array(provider.appPasswordSteps.enumerated()), id: \.offset) { i, step in
-                            SetupStepCard(number: i + 1, step: step, highlighted: i == provider.appPasswordSteps.count - 1) {
-                                if let url = step.url { openURL(url) }
+                    if let codeURL {
+                        Button { openURL(codeURL) } label: {
+                            HStack(spacing: 10) {
+                                Text("Get code from \(provider.companyName)")
+                                Image(systemName: "arrow.up.right").font(.system(size: 14, weight: .bold))
                             }
                         }
-                        CodeStepCard(number: provider.appPasswordSteps.count + 1, provider: provider, code: $password)
+                        .buttonStyle(PillButtonStyle(kind: check == .looksRight ? .secondary : .primary))
+                        .padding(.top, 24)
                     }
 
-                    if provider == .gmail {
-                        GoogleTroubleHelp(email: email, expanded: $showTrouble) {
-                            if let url = provider.appPasswordSteps.first?.url { openURL(url) }
-                        }
-                    }
+                    codeField.padding(.top, 24)
 
-                    InputField(title: "Your name on emails you send (optional)", text: $name, kind: .name)
-
-                    if provider == .other {
-                        VStack(alignment: .leading, spacing: 12) {
-                            Eyebrow(text: "Server details")
-                            InputField(title: "Incoming (IMAP) server, e.g. imap.example.com", text: $imapHost, kind: .host)
-                            InputField(title: "IMAP port", text: $imapPort, kind: .number)
-                            InputField(title: "Outgoing (SMTP) server, e.g. smtp.example.com", text: $smtpHost, kind: .host)
-                            InputField(title: "SMTP port", text: $smtpPort, kind: .number)
-                            Toggle("Outgoing server uses STARTTLS (usually port 587)", isOn: $smtpStartTLS)
-                                .tint(Palette.blue)
-                                .frame(minHeight: 44)
-                        }
-                    }
+                    if provider == .other { serverFields.padding(.top, 24) }
 
                     if let problem {
                         Label(problem, systemImage: "exclamationmark.triangle.fill")
                             .font(.system(.subheadline, weight: .medium))
                             .foregroundStyle(Palette.trash)
                             .fixedSize(horizontal: false, vertical: true)
+                            .padding(.top, 20)
                     }
 
                     Button { Task { await connect() } } label: {
                         if working {
                             HStack(spacing: 10) { ProgressView().tint(Palette.cream); Text("Connecting…") }
                         } else {
-                            Text(provider == .other ? "Connect" : "Connect \(provider.title)")
+                            Text("Connect")
                         }
                     }
                     .buttonStyle(PillButtonStyle(kind: .primary))
                     .disabled(!canConnect)
-                    .opacity(canConnect || working ? 1 : 0.5)
+                    .opacity(canConnect || working ? 1 : 0.4)
+                    .padding(.top, 36)
 
-                    Text("The code is kept in your device’s secure Keychain and only ever sent to your email provider. Mailbox never sees or stores your normal password.")
-                        .font(.system(.footnote)).foregroundStyle(Palette.ink3)
+                    if !provider.appPasswordSteps.isEmpty {
+                        Button(provider == .gmail ? "Google says “not available”?" : "Need help with the code?") { showHelp = true }
+                            .font(.system(size: 15))
+                            .foregroundStyle(Palette.ink2)
+                            .buttonStyle(.plain)
+                            .frame(maxWidth: .infinity, minHeight: 44)
+                            .padding(.top, 8)
+                    }
                 }
-                .padding(Metrics.gutter)
-                .frame(maxWidth: 600)
+                .padding(.horizontal, 24)
+                .padding(.vertical, 28)
+                .frame(maxWidth: 520)
                 .frame(maxWidth: .infinity)
             }
             .background(Palette.chrome)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
             }
+            .sheet(isPresented: $showHelp) {
+                CodeHelpSheet(provider: provider, email: email) { url in openURL(url) }
+                    .presentationDetents([.medium, .large])
+            }
         }
         #if os(macOS)
-        .frame(minWidth: 520, minHeight: 640)
+        .frame(minWidth: 480, minHeight: 620)
         #endif
+    }
+
+    private var promise: some View {
+        Group {
+            if provider == .other {
+                Text("Use an app password if your provider offers one.")
+                    .foregroundStyle(Palette.ink2)
+            } else {
+                (Text("Mailbox uses a code from \(provider.companyName) — ").foregroundStyle(Palette.ink2)
+                 + Text("never your \(provider.passwordOwnerName) password.").fontWeight(.semibold).foregroundStyle(Palette.ink))
+            }
+        }
+        .font(.system(size: 17))
+        .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private var providerPicker: some View {
+        Menu {
+            ForEach(MailProvider.allCases) { p in
+                Button(p.title) { provider = p }
+            }
+        } label: {
+            HStack(spacing: 6) {
+                Text("Email provider: \(provider.title)")
+                Image(systemName: "chevron.down").font(.system(size: 12, weight: .bold))
+            }
+            .font(.system(size: 15, weight: .medium))
+            .foregroundStyle(Palette.ink)
+            .frame(minHeight: 44)
+        }
+        #if os(macOS)
+        .menuStyle(.borderlessButton)
+        .menuIndicator(.hidden)
+        #endif
+        .fixedSize()
+    }
+
+    private var codeField: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(provider == .other ? "Password" : "Paste the code")
+                .font(.system(size: 14, weight: .semibold))
+                .foregroundStyle(Palette.ink2)
+            SecureOrPlainCodeField(code: $password,
+                                   monospaced: provider.appPasswordShape != nil,
+                                   placeholder: provider.appPasswordShape != nil ? "xxxx xxxx xxxx xxxx" : "",
+                                   border: borderColor)
+            codeStatus
+        }
+    }
+
+    private var borderColor: Color {
+        switch check {
+        case .looksRight: return Palette.archive
+        case .looksLikeAccountPassword: return Palette.trash
+        default: return Palette.hairlineStrong
+        }
+    }
+
+    @ViewBuilder private var codeStatus: some View {
+        switch check {
+        case .looksRight:
+            Label("Looks right", systemImage: "checkmark")
+                .font(.system(size: 14, weight: .medium))
+                .foregroundStyle(Color(hex: 0x1F6B3B))
+        case .looksLikeAccountPassword:
+            Text("That looks like your normal password. Mailbox doesn’t want it — paste the code from \(provider.companyName) instead.")
+                .font(.system(size: 14, weight: .medium))
+                .foregroundStyle(Color(hex: 0xA8331F))
+                .fixedSize(horizontal: false, vertical: true)
+        default:
+            EmptyView()
+        }
+    }
+
+    private var serverFields: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            InputField(title: "Incoming (IMAP) server, e.g. imap.example.com", text: $imapHost, kind: .host)
+            InputField(title: "IMAP port", text: $imapPort, kind: .number)
+            InputField(title: "Outgoing (SMTP) server, e.g. smtp.example.com", text: $smtpHost, kind: .host)
+            InputField(title: "SMTP port", text: $smtpPort, kind: .number)
+            Toggle("Outgoing server uses STARTTLS (usually port 587)", isOn: $smtpStartTLS)
+                .tint(Palette.blue)
+                .frame(minHeight: 44)
+        }
+    }
+
+    /// "jordan.reyes@gmail.com" → "Jordan Reyes". Changeable later.
+    private var nameFromEmail: String {
+        let local = email.split(separator: "@").first.map(String.init) ?? ""
+        let words = local.split(whereSeparator: { ".-_".contains($0) || $0.isNumber }).map { $0.capitalized }
+        return words.isEmpty ? email : words.joined(separator: " ")
     }
 
     private func connect() async {
@@ -220,7 +292,8 @@ struct AddAccountView: View {
                                   security: smtpStartTLS ? .startTLS : .tls)
         }
         do {
-            try await model.addAccount(email: email, password: provider.normalizedAppPassword(password), provider: provider, displayName: name, imap: imap, smtp: smtp)
+            try await model.addAccount(email: email, password: provider.normalizedAppPassword(password), provider: provider,
+                                       displayName: nameFromEmail, imap: imap, smtp: smtp)
             dismiss()
         } catch {
             problem = (error as? LocalizedError)?.errorDescription ?? "Couldn’t connect. Check your details and try again."
@@ -229,180 +302,12 @@ struct AddAccountView: View {
     }
 }
 
-/// The loud promise: we never want your real password.
-struct NeverYourPasswordPanel: View {
-    let provider: MailProvider
-    var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack(spacing: 10) {
-                Image(systemName: "checkmark.shield.fill")
-                    .font(.system(size: 20, weight: .semibold))
-                    .foregroundStyle(Color(hex: 0x7FD69A))
-                    .accessibilityHidden(true)
-                Text(provider == .other ? "Use an app password if you can" : "We never want your \(provider.passwordOwnerName) password")
-                    .font(.system(size: 17, weight: .bold))
-                    .foregroundStyle(Palette.cream)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            Text(provider == .other
-                 ? "Many providers let you make a separate password just for one app. It keeps your real password private and can be switched off any time."
-                 : "\(provider.companyName) gives you a separate code that only lets Mailbox read and send your mail. It can’t change your account, and you can switch it off any time.")
-                .font(.system(size: 15))
-                .foregroundStyle(Color(hex: 0xD9CFBF))
-                .fixedSize(horizontal: false, vertical: true)
-        }
-        .padding(18)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Palette.ink, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
-        .accessibilityElement(children: .combine)
-    }
-}
-
-struct SetupStepCard: View {
-    let number: Int
-    let step: AppPasswordStep
-    var highlighted: Bool
-    let open: () -> Void
-
-    var body: some View {
-        HStack(alignment: .top, spacing: 14) {
-            Text("\(number)")
-                .font(.system(size: 14, weight: .bold))
-                .foregroundStyle(highlighted ? Palette.cream : Palette.ink)
-                .frame(width: 30, height: 30)
-                .background(highlighted ? Palette.ink : Palette.track, in: Circle())
-                .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 6) {
-                Text(step.title).font(.system(size: 16, weight: .bold)).foregroundStyle(Palette.ink)
-                Text(step.detail).font(.system(size: 15)).foregroundStyle(Palette.ink2)
-                    .fixedSize(horizontal: false, vertical: true)
-                if step.url != nil {
-                    Button(action: open) {
-                        Label(step.buttonTitle, systemImage: "arrow.up.right")
-                            .font(.system(size: 15, weight: .semibold))
-                            .labelStyle(TrailingIconLabelStyle())
-                            .foregroundStyle(highlighted ? Palette.cream : Palette.ink)
-                            .padding(.horizontal, 18)
-                            .frame(minHeight: 44)
-                            .background(highlighted ? Palette.ink : Palette.sunk, in: Capsule())
-                    }
-                    .buttonStyle(.plain)
-                    .padding(.top, 4)
-                }
-            }
-            Spacer(minLength: 0)
-        }
-        .padding(16)
-        .background(Palette.paper, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous)
-            .strokeBorder(highlighted ? Palette.ink : Palette.hairline, lineWidth: highlighted ? 2 : 1))
-        .accessibilityElement(children: .contain)
-        .accessibilityLabel("Step \(number): \(step.title)")
-    }
-}
-
-struct TrailingIconLabelStyle: LabelStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        HStack(spacing: 8) { configuration.title; configuration.icon.font(.system(size: 12, weight: .bold)) }
-    }
-}
-
-/// The last step: paste the code. Catches a normal password before it can be sent.
-struct CodeStepCard: View {
-    let number: Int
-    let provider: MailProvider
-    @Binding var code: String
-
-    private var check: AppPasswordCheck { provider.checkAppPassword(code) }
-    private var isWrong: Bool { check == .looksLikeAccountPassword }
-    private var unit: String { provider.appPasswordShape?.alphabet == .lettersAndDigits ? "characters" : "letters" }
-
-    var body: some View {
-        HStack(alignment: .top, spacing: 14) {
-            Text("\(number)")
-                .font(.system(size: 14, weight: .bold))
-                .foregroundStyle(Palette.ink)
-                .frame(width: 30, height: 30)
-                .background(Palette.track, in: Circle())
-                .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 10) {
-                Text(title).font(.system(size: 16, weight: .bold)).foregroundStyle(Palette.ink)
-                HStack(spacing: 8) {
-                    field
-                    #if os(iOS)
-                    PasteButton(payloadType: String.self) { strings in
-                        if let s = strings.first { code = s.trimmingCharacters(in: .whitespacesAndNewlines) }
-                    }
-                    .buttonBorderShape(.capsule)
-                    .labelStyle(.titleOnly)
-                    .tint(Palette.ink)
-                    #endif
-                }
-                status
-            }
-            Spacer(minLength: 0)
-        }
-        .padding(16)
-        .background(Palette.paper, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous)
-            .strokeBorder(isWrong ? Palette.trash : Palette.hairline, lineWidth: isWrong ? 2 : 1))
-    }
-
-    private var title: String {
-        if let shape = provider.appPasswordShape { return "Paste the \(shape.length)-\(unit.dropLast()) code" }
-        return provider == .other ? "Password or app password" : "Paste the code"
-    }
-
-    private var field: some View {
-        SecureOrPlainCodeField(code: $code, monospaced: provider.appPasswordShape != nil,
-                               placeholder: provider.appPasswordExample ?? "")
-    }
-
-    @ViewBuilder private var status: some View {
-        switch check {
-        case .looksRight:
-            Label("\(provider.appPasswordShape?.length ?? 16) of \(provider.appPasswordShape?.length ?? 16) \(unit) — looks right", systemImage: "checkmark")
-                .font(.system(size: 14, weight: .semibold))
-                .foregroundStyle(Palette.archive)
-        case .typing(let count, let of):
-            Text("\(count) of \(of) \(unit)")
-                .font(.system(size: 14, weight: .medium))
-                .foregroundStyle(Palette.ink2)
-        case .looksLikeAccountPassword:
-            VStack(alignment: .leading, spacing: 8) {
-                HStack(alignment: .top, spacing: 10) {
-                    Image(systemName: "exclamationmark.triangle.fill").accessibilityHidden(true)
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text("That looks like your normal password")
-                            .font(.system(size: 15, weight: .bold))
-                        Text("Mailbox doesn’t want it and hasn’t sent it anywhere. \(provider.companyName)’s code is exactly \(provider.appPasswordShape?.length ?? 16) \(unit)\(provider.appPasswordExample.map { ", like \($0)" } ?? "").")
-                            .font(.system(size: 14))
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                }
-                Button("Clear it") { code = "" }
-                    .font(.system(size: 14, weight: .semibold))
-                    .buttonStyle(.plain)
-                    .padding(.horizontal, 14)
-                    .frame(minHeight: 40)
-                    .background(Color.white.opacity(0.6), in: Capsule())
-            }
-            .foregroundStyle(Color(hex: 0x8E2A18))
-            .padding(12)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Color(hex: 0xFBE6E1), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-            .accessibilityElement(children: .combine)
-        case .empty, .anyFormat:
-            EmptyView()
-        }
-    }
-}
-
-/// Codes are shown while you paste them (they're not your password); anything else stays hidden.
+/// The code field: codes are shown as you paste them (they aren't your password); a real password stays hidden.
 struct SecureOrPlainCodeField: View {
     @Binding var code: String
     var monospaced: Bool
     var placeholder: String
+    var border: Color
 
     var body: some View {
         Group {
@@ -417,91 +322,76 @@ struct SecureOrPlainCodeField: View {
         .foregroundStyle(Palette.ink)
         #if os(iOS)
         .textInputAutocapitalization(.never)
-        .textContentType(.oneTimeCode)
         #endif
         .autocorrectionDisabled(true)
-        .padding(.horizontal, 14)
-        .frame(minHeight: 54)
-        .background(Palette.raised, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Palette.hairlineStrong))
-        .accessibilityLabel("App password")
+        .padding(.horizontal, 18)
+        .frame(minHeight: 56)
+        .background(Palette.paper, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(border, lineWidth: border == Palette.hairlineStrong ? 1 : 1.5))
+        .accessibilityLabel("Code")
     }
 }
 
-/// Help for Google's "The setting you are looking for is not available for your account."
-struct GoogleTroubleHelp: View {
+/// Short help, only for people who need it.
+struct CodeHelpSheet: View {
+    let provider: MailProvider
     let email: String
-    @Binding var expanded: Bool
-    let openTwoStep: () -> Void
-
-    private var isWorkAccount: Bool {
-        let domain = email.split(separator: "@").last.map { $0.lowercased() } ?? ""
-        return !domain.isEmpty && domain.contains(".") && domain != "gmail.com" && domain != "googlemail.com"
-    }
+    let open: (URL) -> Void
+    @Environment(\.dismiss) private var dismiss
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            Button { withAnimation(.easeOut(duration: 0.2)) { expanded.toggle() } } label: {
-                HStack {
-                    Text("Google says “not available”?")
-                        .font(.system(size: 15, weight: .semibold))
-                    Spacer()
-                    Image(systemName: expanded ? "chevron.up" : "chevron.down")
-                        .font(.system(size: 13, weight: .bold))
-                        .accessibilityHidden(true)
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 22) {
+                    if provider == .gmail {
+                        Text("Google only shows the code page once 2-Step Verification is on.")
+                            .font(.system(size: 17)).foregroundStyle(Palette.ink)
+                            .fixedSize(horizontal: false, vertical: true)
+                        if let url = provider.appPasswordSteps.first?.url {
+                            Button { open(url) } label: {
+                                HStack(spacing: 10) {
+                                    Text("Turn on 2-Step Verification")
+                                    Image(systemName: "arrow.up.right").font(.system(size: 14, weight: .bold))
+                                }
+                            }
+                            .buttonStyle(PillButtonStyle(kind: .primary))
+                        }
+                        Text("Then come back and tap “Get code from Google” again.")
+                            .font(.system(size: 15)).foregroundStyle(Palette.ink2)
+                        VStack(alignment: .leading, spacing: 8) {
+                            Text("Still not available?").font(.system(size: 15, weight: .semibold)).foregroundStyle(Palette.ink)
+                            Text("Work and school accounts may have codes switched off by whoever runs your email. Accounts that only use security keys need another 2-Step method, like your phone, first.")
+                                .font(.system(size: 15)).foregroundStyle(Palette.ink2)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                    } else if let step = provider.appPasswordSteps.last {
+                        Text(step.detail)
+                            .font(.system(size: 17)).foregroundStyle(Palette.ink)
+                            .fixedSize(horizontal: false, vertical: true)
+                        if let url = step.url {
+                            Button { open(url) } label: {
+                                HStack(spacing: 10) {
+                                    Text(step.buttonTitle)
+                                    Image(systemName: "arrow.up.right").font(.system(size: 14, weight: .bold))
+                                }
+                            }
+                            .buttonStyle(PillButtonStyle(kind: .primary))
+                        }
+                    }
                 }
-                .foregroundStyle(Palette.ink)
-                .frame(minHeight: 44)
-                .contentShape(Rectangle())
+                .padding(24)
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .buttonStyle(.plain)
-            .accessibilityHint(expanded ? "Hides help" : "Shows why Google hides the page and how to fix it")
-
-            if expanded {
-                Text("Google hides the App passwords page until one of these is sorted.")
-                    .font(.system(size: 15)).foregroundStyle(Palette.ink2)
-                    .fixedSize(horizontal: false, vertical: true)
-                reason(1, "2-Step Verification is off",
-                       "The most common reason. Turn it on, then come back and tap “Get my code from Google” again.",
-                       button: "Turn it on", strong: true)
-                reason(2, isWorkAccount ? "This looks like a work or school account" : "It’s a work or school account",
-                       "Your organisation may have switched app passwords off. Ask whoever runs your email to allow them.")
-                reason(3, "You only use security keys or Advanced Protection",
-                       "Google doesn’t offer codes then. Add another 2-Step method, like your phone, and try again.")
-            }
+            .background(Palette.chrome)
+            .navigationTitle(provider == .gmail ? "Can’t get a code?" : "Getting your code")
+            #if os(iOS)
+            .navigationBarTitleDisplayMode(.inline)
+            #endif
+            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
         }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 6)
-        .padding(.bottom, expanded ? 12 : 0)
-        .background(Palette.paper, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(Palette.hairline))
-    }
-
-    private func reason(_ n: Int, _ title: String, _ detail: String, button: String? = nil, strong: Bool = false) -> some View {
-        HStack(alignment: .top, spacing: 12) {
-            Text("\(n)")
-                .font(.system(size: 13, weight: .bold))
-                .foregroundStyle(strong ? Palette.cream : Palette.ink)
-                .frame(width: 26, height: 26)
-                .background(strong ? Palette.ink : Palette.track, in: Circle())
-                .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 6) {
-                Text(title).font(.system(size: 15, weight: .semibold)).foregroundStyle(Palette.ink)
-                Text(detail).font(.system(size: 14)).foregroundStyle(Palette.ink2)
-                    .fixedSize(horizontal: false, vertical: true)
-                if let button {
-                    Button(button, action: openTwoStep)
-                        .font(.system(size: 14, weight: .semibold))
-                        .foregroundStyle(Palette.cream)
-                        .buttonStyle(.plain)
-                        .padding(.horizontal, 16)
-                        .frame(minHeight: 40)
-                        .background(Palette.ink, in: Capsule())
-                }
-            }
-        }
-        .padding(.top, 10)
-        .overlay(alignment: .top) { Rectangle().fill(Palette.hairline).frame(height: 1) }
+        #if os(macOS)
+        .frame(minWidth: 420, minHeight: 340)
+        #endif
     }
 }
 
