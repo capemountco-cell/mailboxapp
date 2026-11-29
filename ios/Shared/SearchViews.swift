@@ -273,27 +273,11 @@ struct FileCard: View {
     var busy: Bool
     let action: () -> Void
 
-    private var badge: (String, Color) {
-        let ext = attachment.fileExtension.uppercased()
-        switch attachment.fileExtension {
-        case "pdf": return ("PDF", Color(hex: 0xA8331F))
-        case "jpg", "jpeg", "png", "heic", "gif", "webp": return (ext, Palette.blue)
-        case "xls", "xlsx", "csv", "numbers": return (ext, Color(hex: 0x1F7A4D))
-        case "doc", "docx", "pages", "rtf", "txt": return (ext, Color(hex: 0x1F5E9E))
-        case "ppt", "pptx", "key": return (ext, Color(hex: 0xB45309))
-        default: return (ext.isEmpty ? "FILE" : String(ext.prefix(4)), Palette.ink2)
-        }
-    }
-
     var body: some View {
         Button(action: action) {
             VStack(alignment: .leading, spacing: 8) {
                 HStack {
-                    Text(badge.0)
-                        .font(.system(size: 10, weight: .heavy))
-                        .foregroundStyle(badge.1)
-                        .frame(width: 36, height: 44)
-                        .background(badge.1.opacity(0.12), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+                    FileTypeTile(kind: attachment.kind)
                     Spacer()
                     if busy { ProgressView().controlSize(.small) }
                 }
@@ -345,5 +329,54 @@ struct FlowLayout: Layout {
             x += s.width + spacing
             rowHeight = max(rowHeight, s.height)
         }
+    }
+}
+
+
+/// A small document tile with its type written on it (PDF, DOC, XLS…). Colour marks the type;
+/// the letters keep it readable without colour.
+struct FileTypeTile: View {
+    let kind: FileKind
+    var width: CGFloat = 34
+    var height: CGFloat = 40
+
+    static func colors(_ kind: FileKind) -> (ink: Color, tint: Color) {
+        switch kind {
+        case .pdf: return (Color(hex: 0xB3261E), Color(hex: 0xFDE8E4))
+        case .doc: return (Color(hex: 0x1F4FB8), Color(hex: 0xE3EBFD))
+        case .sheet: return (Color(hex: 0x1D6B3A), Color(hex: 0xE3F1E7))
+        case .slides: return (Color(hex: 0x9A4500), Color(hex: 0xFDEBDD))
+        case .image: return (Color(hex: 0x6B3FA0), Color(hex: 0xEFE7F8))
+        case .invite: return (Color(hex: 0x0F6660), Color(hex: 0xE0F2F1))
+        case .archive, .audio, .video, .other: return (Color(hex: 0x4A4950), Color(hex: 0xEFECE6))
+        }
+    }
+
+    var body: some View {
+        let c = Self.colors(kind)
+        Text(kind.label)
+            .font(.system(size: width * 0.29, weight: .heavy))
+            .tracking(0.3)
+            .foregroundStyle(c.ink)
+            .padding(.bottom, height * 0.15)
+            .frame(width: width, height: height, alignment: .bottom)
+            .background(c.tint, in: RoundedRectangle(cornerRadius: width * 0.18, style: .continuous))
+            .accessibilityLabel(kind.description)
+    }
+}
+
+/// Tiny inline type label for list rows (replaces the paperclip when the type is known).
+struct FileTypeBadge: View {
+    let kind: FileKind
+
+    var body: some View {
+        let c = FileTypeTile.colors(kind)
+        Text(kind.label)
+            .font(.system(size: 9.5, weight: .heavy))
+            .foregroundStyle(c.ink)
+            .padding(.horizontal, 5)
+            .frame(height: 18)
+            .background(c.tint, in: RoundedRectangle(cornerRadius: 4, style: .continuous))
+            .accessibilityLabel("Has \(kind.description.lowercased())")
     }
 }
