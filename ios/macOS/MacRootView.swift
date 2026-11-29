@@ -418,6 +418,9 @@ struct MacRootView: View {
             if let problem = model.syncProblem {
                 ProblemBanner(text: problem) { model.syncProblem = nil }
             }
+            UsageBanner(onUpgrade: { showPlans = true })
+                .padding(.horizontal, 16)
+                .padding(.bottom, 6)
             if place == .folder(.inbox) && search.isEmpty && filter == .all {
                 ScreenerStrip(onOpen: { selection = $0.id })
             }

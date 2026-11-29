@@ -131,3 +131,59 @@ struct PlansSheet: View {
         .accessibilityAddTraits(selected ? .isSelected : [])
     }
 }
+
+
+/// Shown only on the Free plan, once 80% of this month's smart summaries are used (and again at 100%).
+struct UsageBanner: View {
+    @Environment(MailboxModel.self) private var model
+    var onUpgrade: () -> Void
+
+    var body: some View {
+        let _ = model.bannerTick
+        if let level = model.usageBannerLevel {
+            let used = min(model.summariesThisMonth, model.freeSummaryLimit)
+            let reset = model.summariesResetDate.formatted(.dateTime.month(.abbreviated).day())
+            HStack(alignment: .top, spacing: 14) {
+                Image(systemName: "exclamationmark.triangle")
+                    .font(.system(size: 20, weight: .semibold))
+                    .foregroundStyle(level == 100 ? Palette.importantInk : Palette.snoozeInk)
+                    .padding(.top, 2)
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(level == 100 ? "All \(model.freeSummaryLimit) smart summaries used" : "\(used) of \(model.freeSummaryLimit) smart summaries used")
+                        .font(.system(size: 15, weight: .semibold))
+                        .foregroundStyle(Palette.ink)
+                    Text(level == 100 ? "New emails won’t get a one-line summary until \(reset)."
+                                      : "When you run out, new emails won’t get a summary until \(reset).")
+                        .font(.system(size: 13.5))
+                        .foregroundStyle(Palette.ink2)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Button(action: onUpgrade) {
+                        Text("Upgrade for unlimited")
+                            .font(.system(size: 13.5, weight: .semibold))
+                            .foregroundStyle(Palette.blue)
+                            .frame(minHeight: 32)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                }
+                Spacer(minLength: 0)
+                Button { withAnimation(.easeOut(duration: 0.2)) { model.dismissUsageBanner() } } label: {
+                    Image(systemName: "xmark")
+                        .font(.system(size: 14, weight: .semibold))
+                        .foregroundStyle(Palette.ink2)
+                        .frame(width: 36, height: 36)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Dismiss")
+            }
+            .padding(.leading, 16)
+            .padding(.trailing, 6)
+            .padding(.vertical, 12)
+            .background(Palette.raised, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .transition(.opacity.combined(with: .move(edge: .top)))
+            .accessibilityElement(children: .contain)
+        }
+    }
+}

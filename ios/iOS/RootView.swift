@@ -12,6 +12,7 @@ struct RootView: View {
     @State private var showSettings = false
     @State private var showDrafts = false
     @State private var showMore = false
+    @State private var showPlans = false
     @FocusState private var searchFocused: Bool
 
     /// Redesign: places live in a bottom bar, in thumb reach (Fitts's law). The top only informs.
@@ -27,6 +28,9 @@ struct RootView: View {
                         ProblemBanner(text: problem) { model.syncProblem = nil }
                             .padding(.top, 12)
                     }
+                    UsageBanner(onUpgrade: { showPlans = true })
+                        .padding(.horizontal, 12)
+                        .padding(.top, 12)
                     if folder == .inbox && search.isEmpty {
                         CategoryBar(category: $category).padding(.top, 10).padding(.bottom, 4)
                         ScreenerStrip(onOpen: { path.append($0.id) })
@@ -60,6 +64,7 @@ struct RootView: View {
         .sheet(item: $draft) { ComposeView(draft: $0) }
         .sheet(isPresented: $showSettings) { NavigationStack { SettingsView().toolbar { doneButton } } }
         .sheet(isPresented: $model.showNotificationPrimer) { NotificationPrimer() }
+        .sheet(isPresented: $showPlans) { PlansSheet() }
         .sheet(isPresented: $showMore) {
             MoreSheet(current: folder, onPick: { f in
                 showMore = false

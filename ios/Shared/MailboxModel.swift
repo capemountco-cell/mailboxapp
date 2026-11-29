@@ -95,6 +95,36 @@ final class MailboxModel {
     /// Free plan: smart summaries per calendar month.
     let freeSummaryLimit = 30
 
+    /// Free plan nudge: 80 when 80%+ of this month's summaries are used, 100 when all are used.
+    /// Hidden once dismissed, until the next level or next month.
+    var usageBannerLevel: Int? {
+        guard !isPremium else { return nil }
+        let used = summariesThisMonth
+        let level = used >= freeSummaryLimit ? 100 : (Double(used) >= Double(freeSummaryLimit) * 0.8 ? 80 : 0)
+        guard level > 0 else { return nil }
+        return UserDefaults.standard.string(forKey: "usageBannerDismissed") == usageBannerKey(level) ? nil : level
+    }
+
+    func dismissUsageBanner() {
+        if let level = usageBannerLevel { UserDefaults.standard.set(usageBannerKey(level), forKey: "usageBannerDismissed") }
+        bannerTick += 1
+    }
+
+    /// Bumped so views refresh after a dismissal (UserDefaults isn't observed).
+    var bannerTick = 0
+
+    private func usageBannerKey(_ level: Int) -> String {
+        let c = Calendar.current.dateComponents([.year, .month], from: Date())
+        return "\(c.year ?? 0)-\(c.month ?? 0)-\(level)"
+    }
+
+    /// First day of next month, when free summaries reset.
+    var summariesResetDate: Date {
+        let cal = Calendar.current
+        let start = cal.date(from: cal.dateComponents([.year, .month], from: Date())) ?? Date()
+        return cal.date(byAdding: .month, value: 1, to: start) ?? Date()
+    }
+
     /// Smart summaries made this month (emails that got a one-line summary).
     var summariesThisMonth: Int {
         let cal = Calendar.current
@@ -298,7 +328,10 @@ final class MailboxModel {
         let fresh = snapshot.messages.filter { $0.gist == nil }.sorted { $0.date > $1.date }
         let inbox = fresh.filter { $0.folder == .inbox }
         let noise = fresh.filter { $0.folder == .noise && !$0.isBulk }
-        let candidates = Array((inbox + noise).prefix(25))
+        // Free plan: summaries stop at the monthly limit (sorting on the device carries on).
+        let allowance = isPremium ? 25 : min(25, max(0, freeSummaryLimit - summariesThisMonth))
+        guard allowance > 0 else { return }
+        let candidates = Array((inbox + noise).prefix(allowance))
         guard !candidates.isEmpty, let results = await assist.triage(candidates) else { return }
         withAnimation(.easeInOut) {
             AssistClient.apply(results, to: &snapshot.messages, lists: snapshot.senderLists)
