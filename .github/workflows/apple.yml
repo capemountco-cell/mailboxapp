@@ -33,21 +33,26 @@ jobs:
       - name: Build iOS app (unsigned)
         working-directory: ios
         run: |
-          set -o pipefail
+          status=0
           xcodebuild -project Mailbox.xcodeproj -scheme Mailbox \
             -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' \
             -derivedDataPath build \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
-            build | tee build-ios.log | grep -E "error:|warning: unre|BUILD (SUCCEEDED|FAILED)" || true
-          test -d build/Build/Products/Release-iphoneos/Mailbox.app
+            build > build-ios.log 2>&1 || status=$?
+          grep -E "error:|\*\* BUILD" build-ios.log | sort -u || true
+          if [ "$status" -ne 0 ]; then echo "::error::iOS build failed"; exit "$status"; fi
+          test -f build/Build/Products/Release-iphoneos/Mailbox.app/Mailbox
 
       - name: Package IPA
         working-directory: ios
         run: |
           rm -rf Payload && mkdir Payload
-          cp -R build/Build/Products/Release-iphoneos/Mailbox.app Payload/
-          zip -qry Mailbox.ipa Payload
+          cp -RL build/Build/Products/Release-iphoneos/Mailbox.app Payload/
+          test -f Payload/Mailbox.app/Mailbox
+          zip -qr Mailbox.ipa Payload
           ls -lh Mailbox.ipa
+          size=$(stat -f%z Mailbox.ipa)
+          if [ "$size" -lt 200000 ]; then echo "::error::IPA is suspiciously small ($size bytes)"; exit 1; fi
 
       - name: Upload IPA
         uses: actions/upload-artifact@v4
@@ -59,13 +64,16 @@ jobs:
       - name: Build Mac app (ad-hoc signed)
         working-directory: ios
         run: |
-          set -o pipefail
+          status=0
           xcodebuild -project Mailbox.xcodeproj -scheme MailboxMac \
             -configuration Release -destination 'generic/platform=macOS' \
             -derivedDataPath build \
             CODE_SIGN_IDENTITY="-" CODE_SIGNING_REQUIRED=NO CODE_SIGN_STYLE=Manual \
-            build | tee build-mac.log | grep -E "error:|BUILD (SUCCEEDED|FAILED)" || true
-          test -d build/Build/Products/Release/Mailbox.app
+            build > build-mac.log 2>&1 || status=$?
+          grep -E "error:|\*\* BUILD" build-mac.log | sort -u || true
+          if [ "$status" -ne 0 ]; then echo "::error::Mac build failed"; exit "$status"; fi
+          test -f build/Build/Products/Release/Mailbox.app/Contents/MacOS/Mailbox
+          codesign --verify --verbose build/Build/Products/Release/Mailbox.app
           ditto -c -k --keepParent build/Build/Products/Release/Mailbox.app Mailbox-mac.zip
           ls -lh Mailbox-mac.zip
 

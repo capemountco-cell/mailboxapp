@@ -363,7 +363,7 @@ final class LinkOpener: NSObject, WKNavigationDelegate {
     func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction) async -> WKNavigationActionPolicy {
         guard action.navigationType == .linkActivated, let url = action.request.url else { return .allow }
         #if os(iOS)
-        UIApplication.shared.open(url)
+        await UIApplication.shared.open(url)
         #elseif os(macOS)
         NSWorkspace.shared.open(url)
         #endif

@@ -351,3 +351,27 @@ struct SearchField: View {
         .overlay(Capsule().strokeBorder(Palette.hairline))
     }
 }
+
+struct ProblemBanner: View {
+    let text: String
+    let dismiss: () -> Void
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 10) {
+            Image(systemName: "wifi.exclamationmark").foregroundStyle(Palette.snooze)
+            Text(text).font(.system(.footnote, weight: .medium)).foregroundStyle(Palette.ink)
+                .fixedSize(horizontal: false, vertical: true)
+            Spacer()
+            Button(action: dismiss) {
+                Image(systemName: "xmark").font(.system(size: 12, weight: .bold)).foregroundStyle(Palette.ink2)
+                    .frame(width: 44, height: 44)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Dismiss")
+        }
+        .padding(.leading, 14)
+        .background(Palette.snooze.opacity(0.14), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .padding(.horizontal, Metrics.gutter)
+        .padding(.bottom, 8)
+    }
+}
