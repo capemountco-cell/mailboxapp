@@ -20,6 +20,7 @@ struct MessageDetail: View {
     @State private var body_: MessageBody?
     @State private var showOriginal = false
     @State private var replies: [String] = []
+    @State private var forwardDraft: ComposeDraft?
 
     var body: some View {
         if let message = model.message(id: messageID) {
@@ -47,21 +48,25 @@ struct MessageDetail: View {
     @ViewBuilder private func content(_ message: MailMessage) -> some View {
         VStack(spacing: 0) {
             ScrollView {
-                VStack(alignment: .leading, spacing: 22) {
+                VStack(alignment: .leading, spacing: 0) {
                     header(message)
-                    if message.folder == .spam { spamCard(message) }
-                    if message.isNewSender { screenerCard(message) }
-                    if message.unsubscribe != nil && message.folder != .spam { unsubscribeCard(message) }
-                    if let gist = message.gist, message.folder != .spam {
-                        Card {
-                            VStack(alignment: .leading, spacing: 6) {
-                                Eyebrow(text: "In short")
-                                Text(gist).font(.system(.body, weight: .medium)).foregroundStyle(Palette.ink)
-                            }
-                        }
+                    VStack(alignment: .leading, spacing: 16) {
+                        if message.folder == .spam { spamCard(message) }
+                        if message.isNewSender { screenerCard(message) }
+                        if message.unsubscribe != nil && message.folder != .spam { unsubscribeCard(message) }
                     }
+                    .padding(.top, 20)
+                    if let gist = message.gist, message.folder != .spam {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Eyebrow(text: "In short")
+                            Text(gist).font(.system(size: 17, weight: .medium)).foregroundStyle(Palette.ink)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                        .padding(.top, 4)
+                    }
+                    Divider().overlay(Palette.hairline).padding(.vertical, 20)
                     bodyView(message)
-                    if !replies.isEmpty { quickReplies(message) }
+                    if !replies.isEmpty { quickReplies(message).padding(.top, 24) }
                 }
                 .padding(Metrics.gutter)
                 .frame(maxWidth: 720, alignment: .leading)
@@ -75,61 +80,104 @@ struct MessageDetail: View {
         .paperSheet()
         #endif
         .background(Palette.chrome)
+        .sheet(item: $forwardDraft) { ComposeView(draft: $0).environment(model) }
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
         #endif
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
-                Menu {
-                    Section("Everything from \(message.from.displayName)") {
-                        Button { model.setRule(.inbox, for: message.from.address) } label: { Label("Always put in Inbox", systemImage: "tray") }
-                        Button { model.setRule(.noise, for: message.from.address); dismiss() } label: { Label("Always send to Noise", systemImage: "tray.2") }
-                        Button(role: .destructive) { model.setRule(.block, for: message.from.address); dismiss() } label: { Label("Block sender", systemImage: "hand.raised") }
-                    }
-                } label: {
-                    Image(systemName: "person.crop.circle.badge.checkmark").foregroundStyle(Palette.ink)
-                }
-                .accessibilityLabel("Sender options")
-            }
-            ToolbarItem(placement: .primaryAction) {
                 Button { model.toggleFlag(message) } label: {
                     Image(systemName: message.isFlagged ? "star.fill" : "star")
-                        .foregroundStyle(message.isFlagged ? Palette.snooze : Palette.ink)
+                        .foregroundStyle(message.isFlagged ? Palette.snoozeInk : Palette.ink)
                 }
                 .accessibilityLabel(message.isFlagged ? "Unstar" : "Star")
+            }
+            ToolbarItem(placement: .primaryAction) {
+                Menu {
+                    Button {
+                        Task {
+                            let b = await model.body(for: message)
+                            forwardDraft = ComposeDraft.forward(message, body: b.plainText)
+                        }
+                    } label: { Label("Forward", systemImage: "arrowshape.turn.up.right") }
+                    Button { model.markRead(message, false); dismiss() } label: { Label("Mark as Unread", systemImage: "envelope.badge") }
+                    if message.folder != .noise {
+                        Button { model.perform(.toNoise, on: message); dismiss() } label: { Label("Move to Noise", systemImage: "tray.2") }
+                    }
+                    if message.unsubscribe != nil {
+                        Button {
+                            Task { if case .openPage(let url) = await model.unsubscribe(from: message.from.address) { openURL(url) } }
+                        } label: { Label("Unsubscribe", systemImage: "envelope.badge.shield.half.filled") }
+                    }
+                    Divider()
+                    Button(role: .destructive) { model.setRule(.block, for: message.from.address); dismiss() } label: {
+                        Label("Block \(message.from.displayName)", systemImage: "hand.raised")
+                    }
+                    Button(role: .destructive) { model.perform(.trash, on: message); dismiss() } label: {
+                        Label("Move to Trash", systemImage: "trash")
+                    }
+                    .keyboardShortcut(.delete, modifiers: .command)
+                } label: {
+                    Image(systemName: "ellipsis.circle").foregroundStyle(Palette.ink)
+                }
+                .accessibilityLabel("More: forward, move, unsubscribe, block, trash")
             }
         }
     }
 
+    /// Small meaning label beside the time (replaces the big pill above the title).
+    private func label(for m: MailMessage) -> (String, Color)? {
+        if m.folder == .later, let until = m.snoozedUntil { return ("Back \(Formatters.wake(until))", Palette.snoozeInk) }
+        switch m.category {
+        case .alert: return ("Money", Palette.color(for: .alert))
+        case .important: return ("Important", Color(hex: 0xA8331F))
+        default: return nil
+        }
+    }
+
     private func header(_ m: MailMessage) -> some View {
-        VStack(alignment: .leading, spacing: 16) {
-            HStack(spacing: 8) {
-                Tag(text: m.category.title, color: Palette.color(for: m.category), symbol: m.category.symbol)
-                if m.folder == .later, let until = m.snoozedUntil {
-                    Tag(text: "Back \(Formatters.wake(until))", color: Palette.snooze, symbol: "clock.fill")
-                }
-            }
+        VStack(alignment: .leading, spacing: 12) {
             Text(m.subject)
-                .font(.system(.title, weight: .bold))
-                .tracking(-0.6)
+                .font(.system(size: 26, weight: .bold))
+                .tracking(-0.4)
+                .lineSpacing(2)
                 .foregroundStyle(Palette.ink)
                 .textSelection(.enabled)
-            HStack(spacing: 12) {
-                Avatar(address: m.from, size: 48)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(m.from.displayName).font(.system(.body, weight: .semibold)).foregroundStyle(Palette.ink)
-                    Text(m.from.address).font(.system(.footnote)).foregroundStyle(Palette.ink2).textSelection(.enabled)
+            // Sender with their real address, so lookalikes stand out. Tap for sender rules.
+            Menu {
+                Section("Everything from \(m.from.displayName)") {
+                    Button { model.setRule(.inbox, for: m.from.address) } label: { Label("Always put in Inbox", systemImage: "tray") }
+                    Button { model.setRule(.noise, for: m.from.address); dismiss() } label: { Label("Always send to Noise", systemImage: "tray.2") }
+                    Button(role: .destructive) { model.setRule(.block, for: m.from.address); dismiss() } label: { Label("Block sender", systemImage: "hand.raised") }
                 }
-                Spacer()
-                Text(m.date.formatted(date: .abbreviated, time: .shortened))
-                    .font(.system(.footnote))
-                    .foregroundStyle(Palette.ink3)
-                    .multilineTextAlignment(.trailing)
+            } label: {
+                HStack(spacing: 12) {
+                    Avatar(address: m.from, size: 40)
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(m.from.displayName).font(.system(size: 16, weight: .semibold)).foregroundStyle(Palette.ink)
+                        Text(m.from.address).font(.system(size: 14)).foregroundStyle(Palette.ink2).lineLimit(1)
+                    }
+                    Spacer(minLength: 8)
+                    VStack(alignment: .trailing, spacing: 3) {
+                        Text(Formatters.shortDate(m.date)).font(.system(size: 13)).foregroundStyle(Palette.ink2)
+                        if let label = label(for: m) {
+                            Text(label.0).font(.system(size: 12, weight: .semibold)).foregroundStyle(label.1)
+                        }
+                    }
+                }
+                .frame(minHeight: 48)
+                .contentShape(Rectangle())
             }
+            .buttonStyle(.plain)
+            #if os(macOS)
+            .menuStyle(.borderlessButton)
+            .menuIndicator(.hidden)
+            #endif
+            .accessibilityHint("Shows options for this sender")
             if !m.to.isEmpty {
                 Text("To " + m.to.map(\.displayName).joined(separator: ", "))
-                    .font(.system(.footnote))
-                    .foregroundStyle(Palette.ink3)
+                    .font(.system(size: 13))
+                    .foregroundStyle(Palette.ink2)
                     .lineLimit(2)
             }
         }
@@ -249,49 +297,74 @@ struct MessageDetail: View {
 
     private func quickReplies(_ m: MailMessage) -> some View {
         VStack(alignment: .leading, spacing: 10) {
-            Eyebrow(text: "Quick reply")
+            Eyebrow(text: "Quick reply · tap to edit, then send")
             ForEach(replies, id: \.self) { r in
                 Button { onReply(m, r) } label: {
-                    HStack {
+                    HStack(spacing: 10) {
                         Text(r).multilineTextAlignment(.leading)
-                        Spacer()
-                        Image(systemName: "arrow.up.right")
+                        Spacer(minLength: 8)
+                        Image(systemName: "arrow.up.right").font(.system(size: 15, weight: .semibold))
                     }
-                    .font(.system(.body, weight: .medium))
+                    .font(.system(size: 16, weight: .medium))
                     .foregroundStyle(Palette.ink)
-                    .padding(.horizontal, 18)
-                    .frame(minHeight: Metrics.tap)
-                    .background(Palette.paper, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-                    .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(Palette.hairline))
-                    .contentShape(Rectangle())
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 10)
+                    .frame(minHeight: 44)
+                    .background(Palette.paper, in: Capsule())
+                    // 3.11:1 edge so it reads as a button (WCAG asks 3:1 for controls).
+                    .overlay(Capsule().strokeBorder(Color(hex: 0x968872), lineWidth: 1))
+                    .contentShape(Capsule())
                 }
                 .buttonStyle(.plain)
+                .accessibilityHint("Opens a reply with this text, ready to edit")
             }
         }
     }
 
     private func actionBar(_ m: MailMessage) -> some View {
-        HStack(spacing: 10) {
-            ActionButton(symbol: "checkmark", title: "Archive", tint: Palette.ink, filled: true) {
-                model.perform(.archive, on: m); dismiss()
+        // Archive is the main action (black, double width). Trash lives in the ••• menu, away from the thumb.
+        HStack(spacing: 8) {
+            Button { model.perform(.archive, on: m); dismiss() } label: {
+                Label("Archive", systemImage: "checkmark")
+                    .font(.system(size: 16, weight: .semibold))
+                    .foregroundStyle(Palette.cream)
+                    .frame(maxWidth: .infinity, minHeight: 52)
+                    .background(Palette.ink, in: Capsule())
+                    .contentShape(Capsule())
             }
+            .buttonStyle(.plain)
+            .layoutPriority(1)
+            .frame(maxWidth: .infinity)
             .keyboardShortcut("e", modifiers: .command)
-            ActionButton(symbol: "clock.fill", title: "Later", tint: Palette.snoozeInk) { onSnooze(m) }
-                .keyboardShortcut("l", modifiers: .command)
-            ActionButton(symbol: "arrowshape.turn.up.left.fill", title: "Reply", tint: Palette.ink) { onReply(m, nil) }
-                .keyboardShortcut("r", modifiers: .command)
-            ActionButton(symbol: "trash.fill", title: "Trash", tint: Palette.trash) {
-                model.perform(.trash, on: m); dismiss()
+            HStack(spacing: 8) {
+                neutralButton("Later", symbol: "clock") { onSnooze(m) }
+                    .keyboardShortcut("l", modifiers: .command)
+                neutralButton("Reply", symbol: "arrowshape.turn.up.left") { onReply(m, nil) }
+                    .keyboardShortcut("r", modifiers: .command)
             }
-            .keyboardShortcut(.delete, modifiers: .command)
+            .frame(maxWidth: .infinity)
         }
-        .padding(.horizontal, Metrics.gutter)
+        .padding(.horizontal, 12)
         .padding(.top, 10)
         .padding(.bottom, 12)
         .background(Palette.paper)
         .overlay(alignment: .top) { Rectangle().fill(Palette.hairline).frame(height: 1) }
     }
-}
+
+    private func neutralButton(_ title: String, symbol: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Label(title, systemImage: symbol)
+                .labelStyle(.titleAndIcon)
+                .font(.system(size: 15, weight: .semibold))
+                .foregroundStyle(Palette.ink)
+                .lineLimit(1)
+                .minimumScaleFactor(0.85)
+                .frame(maxWidth: .infinity, minHeight: 52)
+                .background(Palette.sunk, in: Capsule())
+                .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+    }
 
 struct ActionButton: View {
     let symbol: String

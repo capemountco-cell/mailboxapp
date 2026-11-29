@@ -15,21 +15,32 @@ struct MenuBarPanel: View {
                 HStack(alignment: .top) {
                     VStack(alignment: .leading, spacing: 6) {
                         Eyebrow(text: Date().formatted(.dateTime.weekday(.wide).month(.wide).day()), color: Color(hex: 0xCFC5B5))
-                        Text(model.hasAccounts ? summary.headline : "Welcome to Mailbox")
-                            .font(.system(size: 22, weight: .bold))
-                            .tracking(-0.5)
+                        if model.hasAccounts {
+                            HStack(alignment: .firstTextBaseline, spacing: 10) {
+                                Text("\(summary.important + summary.alerts)")
+                                    .font(.system(size: 44, weight: .bold))
+                                    .tracking(-1.2)
+                                    .monospacedDigit()
+                                    .contentTransition(.numericText())
+                                Text(summary.important + summary.alerts == 1 ? "email needs you" : "emails need you")
+                                    .font(.system(size: 17, weight: .semibold))
+                            }
                             .foregroundStyle(Palette.cream)
+                        } else {
+                            Text("Welcome to Mailbox")
+                                .font(.system(size: 22, weight: .bold))
+                                .tracking(-0.5)
+                                .foregroundStyle(Palette.cream)
+                        }
                     }
                     Spacer()
                     AppMark(size: 32)
                 }
                 if model.hasAccounts {
-                    HStack(spacing: 6) {
-                        DarkStat(value: summary.important + summary.alerts, title: "Need you")
-                        DarkStat(value: summary.alerts, title: "Money")
-                        DarkStat(value: summary.keptOutToday, title: "Kept out")
-                        DarkStat(value: summary.spamCaughtToday, title: "Spam", highlight: true)
-                    }
+                    // One quiet line for everything that doesn't need you.
+                    Text(quietLine(summary))
+                        .font(.system(size: 13))
+                        .foregroundStyle(Color(hex: 0xCFC5B5))
                 }
             }
             .padding(18)
@@ -64,6 +75,27 @@ struct MenuBarPanel: View {
             } else {
                 Text("Add your email to see what’s important at a glance, right here in your menu bar.")
                     .font(.system(.subheadline)).foregroundStyle(Palette.ink2)
+            }
+
+            if model.hasAccounts {
+                Button {
+                    open()
+                    NotificationCenter.default.post(name: .mailboxShowNoise, object: nil)
+                } label: {
+                    HStack(spacing: 10) {
+                        Image(systemName: "tray.2")
+                        Text("Kept out today · \(summary.keptOutToday)").fontWeight(.semibold)
+                        Spacer()
+                        Text("Review Noise").font(.system(size: 12)).foregroundStyle(Palette.ink2)
+                        Image(systemName: "chevron.right").font(.system(size: 11, weight: .semibold))
+                    }
+                    .foregroundStyle(Palette.ink)
+                    .padding(.horizontal, 12)
+                    .frame(minHeight: 44)
+                    .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(Color(hex: 0x968872)))
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
             }
 
             Button("Open Mailbox") { open() }
@@ -101,6 +133,14 @@ struct MenuBarPanel: View {
         .padding(8)
         .frame(width: 380)
         .background(Palette.chrome)
+    }
+
+    private func quietLine(_ s: InboxSummary) -> String {
+        var parts: [String] = []
+        if s.alerts > 0 { parts.append(s.alerts == 1 ? "1 money alert" : "\(s.alerts) money alerts") }
+        parts.append("\(s.keptOutToday) kept out today")
+        if s.snoozed > 0 { parts.append("\(s.snoozed) snoozed") }
+        return parts.joined(separator: " · ")
     }
 
     private func open() {

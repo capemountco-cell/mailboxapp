@@ -119,6 +119,7 @@ struct MacRootView: View {
         .sheet(item: $draft) { ComposeView(draft: $0).environment(model) }
         .sheet(isPresented: $model.showNotificationPrimer) { NotificationPrimer().environment(model) }
         .onReceive(NotificationCenter.default.publisher(for: .mailboxCompose)) { _ in draft = ComposeDraft() }
+        .onReceive(NotificationCenter.default.publisher(for: .mailboxShowNoise)) { _ in sidebar = .folder(.noise) }
         .onChange(of: sidebar) { _, _ in selection = nil }
         .onAppear { model.requestNotificationsIfNeeded() }
     }

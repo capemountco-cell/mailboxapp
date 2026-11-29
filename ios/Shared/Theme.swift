@@ -114,6 +114,14 @@ extension MailFolder {
 }
 
 extension MailCategory {
+    /// Short label for chips.
+    var shortTitle: String {
+        switch self {
+        case .alert: return "Money"
+        default: return title
+        }
+    }
+
     var symbol: String {
         switch self {
         case .important: return "star.fill"
@@ -231,10 +239,10 @@ struct Avatar: View {
 
     var body: some View {
         Text(address.initials)
-            .font(.system(size: size * 0.38, weight: .bold, design: .rounded))
-            .foregroundStyle(.white)
+            .font(.system(size: size * 0.36, weight: .bold))
+            .foregroundStyle(Palette.ink)
             .frame(width: size, height: size)
-            .background(Palette.avatar(for: address.address).gradient, in: Circle())
+            .background(Palette.track, in: Circle())
             .accessibilityHidden(true)
     }
 }
@@ -251,7 +259,7 @@ struct Chip: View {
             HStack(spacing: 8) {
                 Text(title)
                     .font(.system(.subheadline, weight: .semibold))
-                if let count, count > 0 {
+                if let count {
                     Text("\(count)")
                         .font(.system(.caption, design: .rounded, weight: .bold))
                         .padding(.horizontal, 7)
@@ -339,11 +347,8 @@ enum Formatters {
     }
 
     static func todayEyebrow(_ summary: InboxSummary) -> String {
-        let day = Date().formatted(.dateTime.weekday(.wide))
-        let needs = summary.important + summary.alerts
-        if needs > 0 { return "\(day) · \(needs) need you" }
-        if summary.unread > 0 { return "\(day) · \(summary.unread) new" }
-        return "\(day) · all caught up"
+        // Counts live in the chips; the eyebrow just gives the date (one place per number).
+        Date().formatted(.dateTime.weekday(.wide).month(.abbreviated).day())
     }
 }
 

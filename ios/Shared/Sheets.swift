@@ -123,6 +123,15 @@ struct ComposeDraft: Identifiable {
     var references: [String] = []
     var accountID: String?
 
+    static func forward(_ m: MailMessage, body: String) -> ComposeDraft {
+        var d = ComposeDraft()
+        d.subject = MessageComposer.forwardSubject(m.subject)
+        let header = "\n\n---------- Forwarded message ----------\nFrom: \(m.from.displayName) <\(m.from.address)>\nDate: \(m.date.formatted(date: .abbreviated, time: .shortened))\nSubject: \(m.subject)\n\n"
+        d.body = header + body
+        d.accountID = m.accountID
+        return d
+    }
+
     static func reply(to m: MailMessage, quick: String?, quoted: String) -> ComposeDraft {
         var d = ComposeDraft()
         d.to = (m.replyTo ?? m.from).address

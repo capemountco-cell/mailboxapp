@@ -50,6 +50,7 @@ struct MailboxMacApp: App {
 
 extension Notification.Name {
     static let mailboxCompose = Notification.Name("mailboxCompose")
+    static let mailboxShowNoise = Notification.Name("mailboxShowNoise")
 }
 
 struct MenuBarLabel: View {
