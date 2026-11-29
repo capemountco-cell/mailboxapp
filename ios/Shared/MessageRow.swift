@@ -44,7 +44,9 @@ struct MessageRow: View {
                         Image(systemName: "star.fill").font(.system(size: 10)).foregroundStyle(Palette.ink3)
                             .accessibilityLabel("Starred")
                     }
-                    if message.hasAttachments {
+                    if let first = message.attachments?.first {
+                        FileTypeBadge(kind: first.kind)
+                    } else if message.hasAttachments {
                         Image(systemName: "paperclip").font(.system(size: 11, weight: .semibold)).foregroundStyle(Palette.ink3)
                             .accessibilityLabel("Has attachment")
                     }
@@ -136,8 +138,8 @@ struct MacMessageRow: View {
                     if message.isFlagged {
                         Image(systemName: "star.fill").font(.system(size: 10)).foregroundStyle(Palette.snoozeInk)
                     }
-                    if !files.isEmpty {
-                        Image(systemName: "paperclip").font(.system(size: 10, weight: .semibold)).foregroundStyle(Palette.ink3)
+                    if let first = files.first {
+                        FileTypeBadge(kind: first.kind)
                     }
                     Spacer(minLength: 6)
                     if hovering {

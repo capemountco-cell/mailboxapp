@@ -2,6 +2,7 @@ import SwiftUI
 import MailboxCore
 #if canImport(WebKit)
 import WebKit
+import QuickLook
 #endif
 #if os(iOS)
 import UIKit
@@ -25,11 +26,15 @@ struct MessageDetail: View {
     @State private var showOriginal = false
     @State private var replies: [String] = []
     @State private var forwardDraft: ComposeDraft?
+    @State private var previewURL: URL?
+    @State private var downloading: String?
+    @State private var fileProblem: String?
 
     var body: some View {
         if let message = model.message(id: messageID) {
             content(message)
                 .task(id: messageID) { await load(message) }
+                .quickLookPreview($previewURL)
         } else {
             VStack { Spacer(); EmptyState(folder: .inbox); Spacer() }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -303,7 +308,12 @@ struct MessageDetail: View {
         .toolbarBackground(Palette.paper, for: .navigationBar)
         #endif
         .toolbar {
-            ToolbarItem(placement: .primaryAction) {
+            ToolbarItemGroup(placement: .primaryAction) {
+                Button { onSnooze(message) } label: {
+                    Image(systemName: "clock").foregroundStyle(Palette.ink)
+                }
+                .keyboardShortcut("l", modifiers: .command)
+                .accessibilityLabel("Later")
                 Button { model.toggleFlag(message) } label: {
                     Image(systemName: message.isFlagged ? "star.fill" : "star")
                         .foregroundStyle(message.isFlagged ? Palette.ink : Palette.ink2)
@@ -316,12 +326,8 @@ struct MessageDetail: View {
 
     /// Everything else you can do with an email, behind "More" in the bottom toolbar.
     @ViewBuilder private func phoneMoreMenu(_ message: MailMessage) -> some View {
-        Button {
-            Task {
-                let b = await model.body(for: message)
-                forwardDraft = ComposeDraft.forward(message, body: b.plainText)
-            }
-        } label: { Label("Forward", systemImage: "arrowshape.turn.up.right") }
+        Button { model.perform(.archive, on: message); dismiss() } label: { Label("Archive", systemImage: "archivebox") }
+            .keyboardShortcut("e", modifiers: .command)
         Button { model.markRead(message, false); dismiss() } label: { Label("Mark as Unread", systemImage: "envelope.badge") }
         if message.folder != .noise {
             Button { model.perform(.toNoise, on: message); dismiss() } label: { Label("Move to Noise", systemImage: "tray.2") }
@@ -486,18 +492,12 @@ struct MessageDetail: View {
                 }
                 if !b.attachments.isEmpty {
                     VStack(alignment: .leading, spacing: 8) {
-                        Eyebrow(text: "Attachments")
-                        ForEach(b.attachments, id: \.self) { a in
-                            HStack {
-                                Image(systemName: "paperclip")
-                                Text(a.filename).lineLimit(1)
-                                Spacer()
-                                Text(ByteCountFormatter.string(fromByteCount: Int64(a.size), countStyle: .file))
-                                    .foregroundStyle(Palette.ink3)
-                            }
-                            .font(.system(.subheadline))
-                            .padding(14)
-                            .background(Palette.paper, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                        Text(b.attachments.count == 1 ? "1 attachment" : "\(b.attachments.count) attachments")
+                            .font(.system(size: 12.5, weight: .semibold))
+                            .foregroundStyle(Palette.ink2)
+                        ForEach(b.attachments, id: \.self) { a in attachmentRow(a, of: m) }
+                        if let fileProblem {
+                            Text(fileProblem).font(.system(size: 13)).foregroundStyle(Palette.trash)
                         }
                     }
                 }
@@ -508,6 +508,49 @@ struct MessageDetail: View {
                 ProgressView().padding(.top, 8)
             }
         }
+    }
+
+    /// One attachment: a type tile (PDF, DOC…), the name, "PDF document · 240 KB". Tap to open it.
+    private func attachmentRow(_ a: AttachmentInfo, of m: MailMessage) -> some View {
+        Button {
+            Task {
+                fileProblem = nil
+                downloading = a.filename
+                defer { downloading = nil }
+                do { previewURL = try await model.download(a, of: m) } catch {
+                    fileProblem = (error as? LocalizedError)?.errorDescription ?? "Couldn’t open that file."
+                }
+            }
+        } label: {
+            HStack(spacing: 12) {
+                FileTypeTile(kind: a.kind)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(a.filename)
+                        .font(.system(size: 14.5, weight: .semibold))
+                        .foregroundStyle(Palette.ink)
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                    Text("\(a.kind.description) · \(ByteCountFormatter.string(fromByteCount: Int64(a.size), countStyle: .file))")
+                        .font(.system(size: 12.5))
+                        .foregroundStyle(Palette.ink2)
+                }
+                Spacer(minLength: 8)
+                if downloading == a.filename {
+                    ProgressView().controlSize(.small)
+                } else {
+                    Image(systemName: "arrow.down.circle")
+                        .font(.system(size: 18))
+                        .foregroundStyle(Palette.ink2)
+                }
+            }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 10)
+            .background(Palette.paper, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Palette.hairline))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("\(a.kind.description), \(a.filename). Opens it.")
     }
 
     private func quickReplies(_ m: MailMessage) -> some View {
@@ -536,24 +579,40 @@ struct MessageDetail: View {
         }
     }
 
-    /// iPhone: a flush toolbar at the very bottom, like built-in apps. Same four actions as the Mac.
+    /// iPhone: three actions at the very bottom — Forward, Reply (centre, the main one), More.
+    /// Later sits at the top right; Archive is the first item in More (rows still swipe to archive).
     private func actionBar(_ m: MailMessage) -> some View {
         HStack(spacing: 0) {
-            barButton("Archive", symbol: "archivebox") { model.perform(.archive, on: m); dismiss() }
-                .keyboardShortcut("e", modifiers: .command)
-            barButton("Later", symbol: "clock") { onSnooze(m) }
-                .keyboardShortcut("l", modifiers: .command)
-            barButton("Reply", symbol: "arrowshape.turn.up.left") { onReply(m, nil) }
-                .keyboardShortcut("r", modifiers: .command)
+            barButton("Forward", symbol: "arrowshape.turn.up.right") { forward(m) }
+            Button { onReply(m, nil) } label: {
+                Label("Reply", systemImage: "arrowshape.turn.up.left.fill")
+                    .labelStyle(.titleAndIcon)
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundStyle(Palette.cream)
+                    .padding(.horizontal, 26)
+                    .frame(height: 46)
+                    .background(Palette.ink, in: Capsule())
+                    .contentShape(Capsule())
+            }
+            .buttonStyle(.plain)
+            .frame(maxWidth: .infinity)
+            .keyboardShortcut("r", modifiers: .command)
             Menu { phoneMoreMenu(m) } label: { barLabel("More", symbol: "ellipsis") }
                 .frame(maxWidth: .infinity)
-                .accessibilityLabel("More: forward, move, unsubscribe, block, trash")
+                .accessibilityLabel("More: archive, move, unsubscribe, block, trash")
         }
-        .padding(.horizontal, 8)
+        .padding(.horizontal, 12)
         .padding(.top, 6)
         .padding(.bottom, 2)
         .background(Palette.paper.opacity(0.97).ignoresSafeArea(edges: .bottom))
         .overlay(alignment: .top) { Rectangle().fill(Palette.hairline).frame(height: 1) }
+    }
+
+    private func forward(_ m: MailMessage) {
+        Task {
+            let b = await model.body(for: m)
+            forwardDraft = ComposeDraft.forward(m, body: b.plainText)
+        }
     }
 
     private func barButton(_ title: String, symbol: String, action: @escaping () -> Void) -> some View {

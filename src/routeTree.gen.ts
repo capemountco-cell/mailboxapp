@@ -12,6 +12,9 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as ApiAssistRouteImport } from './routes/api/assist'
+import { Route as ApiBillingRouteImport } from './routes/api/billing'
+import { Route as CheckoutCancelRouteImport } from './routes/checkout/cancel'
+import { Route as CheckoutDoneRouteImport } from './routes/checkout/done'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -28,35 +31,81 @@ const ApiAssistRoute = ApiAssistRouteImport.update({
   path: '/api/assist',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiBillingRoute = ApiBillingRouteImport.update({
+  id: '/api/billing',
+  path: '/api/billing',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CheckoutCancelRoute = CheckoutCancelRouteImport.update({
+  id: '/checkout/cancel',
+  path: '/checkout/cancel',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CheckoutDoneRoute = CheckoutDoneRouteImport.update({
+  id: '/checkout/done',
+  path: '/checkout/done',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/privacy': typeof PrivacyRoute
   '/api/assist': typeof ApiAssistRoute
+  '/api/billing': typeof ApiBillingRoute
+  '/checkout/cancel': typeof CheckoutCancelRoute
+  '/checkout/done': typeof CheckoutDoneRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/privacy': typeof PrivacyRoute
   '/api/assist': typeof ApiAssistRoute
+  '/api/billing': typeof ApiBillingRoute
+  '/checkout/cancel': typeof CheckoutCancelRoute
+  '/checkout/done': typeof CheckoutDoneRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/privacy': typeof PrivacyRoute
   '/api/assist': typeof ApiAssistRoute
+  '/api/billing': typeof ApiBillingRoute
+  '/checkout/cancel': typeof CheckoutCancelRoute
+  '/checkout/done': typeof CheckoutDoneRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/privacy' | '/api/assist'
+  fullPaths:
+    | '/'
+    | '/privacy'
+    | '/api/assist'
+    | '/api/billing'
+    | '/checkout/cancel'
+    | '/checkout/done'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/privacy' | '/api/assist'
-  id: '__root__' | '/' | '/privacy' | '/api/assist'
+  to:
+    | '/'
+    | '/privacy'
+    | '/api/assist'
+    | '/api/billing'
+    | '/checkout/cancel'
+    | '/checkout/done'
+  id:
+    | '__root__'
+    | '/'
+    | '/privacy'
+    | '/api/assist'
+    | '/api/billing'
+    | '/checkout/cancel'
+    | '/checkout/done'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   PrivacyRoute: typeof PrivacyRoute
   ApiAssistRoute: typeof ApiAssistRoute
+  ApiBillingRoute: typeof ApiBillingRoute
+  CheckoutCancelRoute: typeof CheckoutCancelRoute
+  CheckoutDoneRoute: typeof CheckoutDoneRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -82,6 +131,27 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiAssistRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/billing': {
+      id: '/api/billing'
+      path: '/api/billing'
+      fullPath: '/api/billing'
+      preLoaderRoute: typeof ApiBillingRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/checkout/cancel': {
+      id: '/checkout/cancel'
+      path: '/checkout/cancel'
+      fullPath: '/checkout/cancel'
+      preLoaderRoute: typeof CheckoutCancelRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/checkout/done': {
+      id: '/checkout/done'
+      path: '/checkout/done'
+      fullPath: '/checkout/done'
+      preLoaderRoute: typeof CheckoutDoneRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -89,6 +159,9 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   PrivacyRoute: PrivacyRoute,
   ApiAssistRoute: ApiAssistRoute,
+  ApiBillingRoute: ApiBillingRoute,
+  CheckoutCancelRoute: CheckoutCancelRoute,
+  CheckoutDoneRoute: CheckoutDoneRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

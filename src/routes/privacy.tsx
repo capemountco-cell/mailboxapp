@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 
-import { Eyebrow, SiteFooter, SiteHeader } from "@/components/site";
+import { Eyebrow, PAGE_BG, SiteFooter, SiteHeader } from "@/components/site";
 
 export const Route = createFileRoute("/privacy")({
   head: () => ({
@@ -32,7 +32,7 @@ const items: [string, string][] = [
   ],
   [
     "Search",
-    "Searching happens on your device. If smart features are on, the words you type are sent to Mailbox's server to understand what you mean (like \"last month\" or \"from Jordan\"); your emails never are. Older mail is searched by asking your email provider directly from your device.",
+    'Searching happens on your device. If smart features are on, the words you type are sent to Mailbox\'s server to understand what you mean (like "last month" or "from Jordan"); your emails never are. Older mail is searched by asking your email provider directly from your device.',
   ],
   [
     "Unsubscribing",
@@ -52,7 +52,7 @@ const items: [string, string][] = [
 
 function Privacy() {
   return (
-    <div className="min-h-screen bg-background text-foreground">
+    <div className={`min-h-screen text-foreground ${PAGE_BG}`}>
       <SiteHeader />
       <main className="mx-auto max-w-3xl px-5 pt-8 sm:px-8">
         <Eyebrow>Privacy, in plain English</Eyebrow>

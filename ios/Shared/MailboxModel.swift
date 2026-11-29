@@ -206,6 +206,7 @@ final class MailboxModel {
     }
 
     func refresh() async {
+        await checkBilling()
         await sendDueScheduled()
         guard !isSyncing else { return }
         wakeSnoozed()
@@ -613,8 +614,80 @@ final class MailboxModel {
 
     // MARK: Send later (Premium, off by default)
 
-    /// Premium unlocks paid features. Set by checkout once payments are connected.
-    var isPremium: Bool { UserDefaults.standard.bool(forKey: "mailboxPremium") }
+    // MARK: Premium (paid on Mailbox's website through Stripe)
+
+    /// Premium unlocks paid features. Set after checkout and re-checked with the website.
+    var isPremium: Bool = UserDefaults.standard.bool(forKey: "mailboxPremium") {
+        didSet { UserDefaults.standard.set(isPremium, forKey: "mailboxPremium") }
+    }
+    var premiumPlan: PremiumPlan? = UserDefaults.standard.string(forKey: "mailboxPlan").flatMap(PremiumPlan.init(rawValue:)) {
+        didSet { UserDefaults.standard.set(premiumPlan?.rawValue, forKey: "mailboxPlan") }
+    }
+    /// The Stripe customer id (not a secret on its own; it lets this device re-check its plan).
+    private var billingCustomer: String? = UserDefaults.standard.string(forKey: "mailboxCustomer") {
+        didSet { UserDefaults.standard.set(billingCustomer, forKey: "mailboxCustomer") }
+    }
+    /// A checkout opened in the browser that hasn't finished yet.
+    private(set) var pendingCheckout: String? = UserDefaults.standard.string(forKey: "mailboxPendingCheckout") {
+        didSet { UserDefaults.standard.set(pendingCheckout, forKey: "mailboxPendingCheckout") }
+    }
+    private let billing = BillingClient()
+    private var lastPlanCheck = Date.distantPast
+
+    private func apply(_ e: Entitlement) {
+        if let c = e.customer { billingCustomer = c }
+        isPremium = e.premium
+        premiumPlan = e.premium ? e.plan : nil
+    }
+
+    /// Creates a payment page for the plan. Open the returned link in the browser.
+    func startCheckout(_ plan: PremiumPlan) async -> URL? {
+        guard let made = await billing.checkout(plan, email: accounts.first?.email) else { return nil }
+        pendingCheckout = made.session
+        return made.url
+    }
+
+    /// Called whenever the app comes back to the front (and from the Plans sheet while waiting).
+    /// Returns true once Premium is unlocked.
+    @discardableResult
+    func checkBilling(force: Bool = false) async -> Bool {
+        if let session = pendingCheckout, let e = await billing.status(session: session) {
+            switch e.state {
+            case .active:
+                apply(e)
+                pendingCheckout = nil
+                lastPlanCheck = Date()
+                return true
+            case .pending:
+                return false
+            case .none:
+                pendingCheckout = nil
+            }
+        }
+        // Re-check an existing plan now and then, so a cancelled subscription ends.
+        guard let customer = billingCustomer, force || Date().timeIntervalSince(lastPlanCheck) > 6 * 3600 else { return isPremium }
+        lastPlanCheck = Date()
+        if let e = await billing.status(customer: customer), e.state != .pending { apply(e) }
+        return isPremium
+    }
+
+    /// Finds an earlier purchase made with the email of any connected account.
+    func restorePurchase() async -> Bool {
+        for account in accounts {
+            if let e = await billing.restore(email: account.email), e.premium {
+                apply(e)
+                lastPlanCheck = Date()
+                return true
+            }
+        }
+        return false
+    }
+
+    /// Stripe's page to change or cancel the subscription.
+    func manageSubscriptionLink() async -> URL? {
+        guard let customer = billingCustomer else { return nil }
+        return await billing.portal(customer: customer)
+    }
 
     /// Saves the draft with a send time; it goes out from this device when that time comes.
     func scheduleSend(_ c: ComposeDraft, at date: Date) {

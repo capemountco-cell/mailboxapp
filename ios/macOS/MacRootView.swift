@@ -306,13 +306,13 @@ struct MacRootView: View {
         let used = min(model.summariesThisMonth, model.freeSummaryLimit)
         return VStack(alignment: .leading, spacing: 10) {
             HStack {
-                Text("Free").font(.system(size: 16, weight: .semibold)).foregroundStyle(Palette.ink)
+                Text(model.isPremium ? "Premium" : "Free").font(.system(size: 16, weight: .semibold)).foregroundStyle(Palette.ink)
                 Spacer()
-                Text("\(used) of \(model.freeSummaryLimit) summaries").font(.system(size: 13)).foregroundStyle(Palette.ink2)
+                Text(model.isPremium ? "Unlimited summaries" : "\(used) of \(model.freeSummaryLimit) summaries").font(.system(size: 13)).foregroundStyle(Palette.ink2)
             }
-            UsageBar(fraction: Double(used) / Double(model.freeSummaryLimit))
+            if !model.isPremium { UsageBar(fraction: Double(used) / Double(model.freeSummaryLimit)) }
             Button { showMore = false; showPlans = true } label: {
-                Text("Upgrade — from $0.99/month")
+                Text(model.isPremium ? "Your plan" : "Upgrade — from $0.99/month")
                     .font(.system(size: 14, weight: .semibold))
                     .foregroundStyle(Palette.cream)
                     .frame(maxWidth: .infinity)
@@ -523,12 +523,13 @@ struct MacRootView: View {
                 VStack(alignment: .leading, spacing: 6) {
                     HStack(spacing: 4) {
                         Text(name).font(.system(size: 14.5, weight: .medium)).foregroundStyle(Palette.ink)
-                        Text("· Free").font(.system(size: 14.5)).foregroundStyle(Palette.ink2)
-                        if left <= 5 {
+                        Text(model.isPremium ? "· Premium" : "· Free").font(.system(size: 14.5)).foregroundStyle(Palette.ink2)
+                        if left <= 5 && !model.isPremium {
                             Text("· \(left) left").font(.system(size: 13, weight: .medium)).foregroundStyle(Palette.snoozeInk)
                         }
                     }
                     .lineLimit(1)
+                    if !model.isPremium {
                     HStack(spacing: 8) {
                         GeometryReader { geo in
                             ZStack(alignment: .leading) {
@@ -541,6 +542,7 @@ struct MacRootView: View {
                         Text("\(used)/\(model.freeSummaryLimit)")
                             .font(.system(size: 11.5))
                             .foregroundStyle(Palette.ink2)
+                    }
                     }
                 }
                 if model.isSyncing {
@@ -557,7 +559,7 @@ struct MacRootView: View {
         .buttonStyle(.plain)
         .overlay(alignment: .top) { Rectangle().fill(Palette.hairline).frame(height: 1) }
         .help("Your plan — \(used) of \(model.freeSummaryLimit) smart summaries this month")
-        .accessibilityLabel("Your plan: Free, \(used) of \(model.freeSummaryLimit) smart summaries used. Opens plans.")
+        .accessibilityLabel(model.isPremium ? "Your plan: Premium. Opens plans." : "Your plan: Free, \(used) of \(model.freeSummaryLimit) smart summaries used. Opens plans.")
     }
 
     /// After Archive (or Trash), open the next email so the pointer never has to go back to the list.
