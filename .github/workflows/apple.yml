@@ -77,6 +77,28 @@ jobs:
           ditto -c -k --keepParent build/Build/Products/Release/Mailbox.app Mailbox-mac.zip
           ls -lh Mailbox-mac.zip
 
+      - name: Make Mac installer (DMG)
+        working-directory: ios
+        run: |
+          rm -rf dmg && mkdir dmg
+          cp -R build/Build/Products/Release/Mailbox.app dmg/
+          ln -s /Applications dmg/Applications
+          hdiutil create -volname "Mailbox" -srcfolder dmg -fs HFS+ -format UDZO -ov Mailbox.dmg
+          # Check the DMG opens and holds a working app.
+          hdiutil attach Mailbox.dmg -nobrowse -readonly -mountpoint /tmp/mailbox-dmg
+          test -f /tmp/mailbox-dmg/Mailbox.app/Contents/MacOS/Mailbox
+          test -L /tmp/mailbox-dmg/Applications
+          codesign --verify --verbose /tmp/mailbox-dmg/Mailbox.app
+          hdiutil detach /tmp/mailbox-dmg
+          ls -lh Mailbox.dmg
+
+      - name: Upload Mac installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: Mailbox-mac-dmg
+          path: ios/Mailbox.dmg
+          if-no-files-found: error
+
       - name: Upload Mac app
         uses: actions/upload-artifact@v4
         with:
