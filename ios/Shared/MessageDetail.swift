@@ -365,6 +365,7 @@ struct MessageDetail: View {
         }
         .buttonStyle(.plain)
     }
+}
 
 struct ActionButton: View {
     let symbol: String
