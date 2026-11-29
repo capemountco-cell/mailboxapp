@@ -8,6 +8,28 @@ struct MailList: View {
     let folder: MailFolder
     @Binding var selection: String?
     var onSnooze: (MailMessage) -> Void
+    /// Mac: called after Archive/Trash from a row so the next email opens.
+    var onArchived: () -> Void = {}
+
+    /// Rows grouped by day ("Today", "Yesterday", "Earlier this week", then month).
+    private var groups: [(title: String, items: [MailMessage])] {
+        var out: [(String, [MailMessage])] = []
+        for m in messages {
+            let t = MailList.dayTitle(m.date)
+            if out.last?.0 == t { out[out.count - 1].1.append(m) } else { out.append((t, [m])) }
+        }
+        return out.map { (title: $0.0, items: $0.1) }
+    }
+
+    static func dayTitle(_ d: Date) -> String {
+        let cal = Calendar.current
+        if cal.isDateInToday(d) { return "Today" }
+        if cal.isDateInYesterday(d) { return "Yesterday" }
+        if let days = cal.dateComponents([.day], from: cal.startOfDay(for: d), to: cal.startOfDay(for: Date())).day, days < 7 {
+            return "Earlier this week"
+        }
+        return d.formatted(.dateTime.month(.wide).year())
+    }
 
     var body: some View {
         list
@@ -25,7 +47,21 @@ struct MailList: View {
     }
 
     @ViewBuilder private var rows: some View {
-            ForEach(messages) { message in
+        ForEach(groups, id: \.title) { group in
+            Section {
+                rowsFor(group.items)
+            } header: {
+                Text(group.title)
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(Palette.ink2)
+                    .textCase(nil)
+                    .padding(.leading, 6)
+            }
+        }
+    }
+
+    @ViewBuilder private func rowsFor(_ items: [MailMessage]) -> some View {
+            ForEach(items) { message in
                 row(message)
                     .tag(message.id)
                     #if os(macOS)
@@ -47,7 +83,8 @@ struct MailList: View {
         #if os(iOS)
         NavigationLink(value: message.id) { MessageRow(message: message) }
         #else
-        MacMessageRow(message: message, selected: selection == message.id)
+        MacMessageRow(message: message, selected: selection == message.id,
+                      onArchive: { archiveFromRow(message) }, onLater: { onSnooze(message) })
             .onTapGesture { selection = message.id }
         #endif
     }
@@ -133,5 +170,11 @@ struct CategoryBar: View {
                 .frame(width: 24)
                 .allowsHitTesting(false)
         }
+    }
+
+    private func archiveFromRow(_ m: MailMessage) {
+        let wasOpen = selection == m.id
+        model.perform(folder == .spam ? .notSpam : (folder == .archive || folder == .noise ? .toInbox : .archive), on: m)
+        if wasOpen { onArchived() }
     }
 }

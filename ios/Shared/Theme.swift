@@ -35,24 +35,31 @@ enum Palette {
     // Captain-style structure, always light: a warm sand frame ("chrome") with content on
     // a lighter paper sheet, small shade steps instead of shadows, and black ink as the one
     // "do this" colour. The app always uses this light look (no dark theme).
-    static let chrome = Color(hex: 0xEFE7D8)     // window frame / sidebar
-    static let track = Color(hex: 0xE6DCCA)      // segmented-control track, selected sidebar row
-    static let cream = Color(hex: 0xFBF6EC)
-    static let paper = Color(hex: 0xFFFDF8)      // the content sheet
-    static let raised = Color(hex: 0xF8F2E7)     // buttons and cards sitting on paper
-    static let sunk = Color(hex: 0xF1E9DA)       // selected row on paper
-    static let ink = Color(hex: 0x1E1A16)
-    static let ink2 = Color(hex: 0x6B6258)
-    static let ink3 = Color(hex: 0x7A7064)
-    static let hairline = Color(hex: 0xE3D8C4)
-    static let hairlineStrong = Color(hex: 0xDDD1BC)
+    // Redesign: neutral, calm surfaces; colour only where it means something.
+    // Black ink = the action. Blue = unread. Soft tints = meaning (money, important, later).
+    static let chrome = Color(hex: 0xF4F2EE)     // window frame behind the sheet
+    static let track = Color(hex: 0xE8E5DF)      // selected tab / segmented track
+    static let cream = Color(hex: 0xFFFFFF)      // text on black
+    static let paper = Color(hex: 0xFFFFFF)      // the content sheet
+    static let raised = Color(hex: 0xF6F4F1)     // fields, chips, cards on the sheet
+    static let sunk = Color(hex: 0xF3F1ED)       // open/selected row
+    static let ink = Color(hex: 0x17171A)
+    static let ink2 = Color(hex: 0x6B6A70)
+    static let ink3 = Color(hex: 0x77767C)
+    static let hairline = Color(hex: 0xE6E2DB)
+    static let hairlineStrong = Color(hex: 0xDCD8D0)
 
-    static let blue = Color(hex: 0x2B7FD1)      // Mailbox blue
-    static let archive = Color(hex: 0x2E8A4E)   // swipe right
-    static let snooze = Color(hex: 0xE0A21C)    // swipe left
-    static let snoozeInk = Color(hex: 0x8A6200)  // snooze colour for text and icons on light
-    static let trash = Color(hex: 0xD9472F)     // long swipe right
-    static let list = Color(hex: 0xB07A4A)      // long swipe left
+    static let blue = Color(hex: 0x2F6FEB)       // unread, links
+    static let archive = Color(hex: 0x1F8A4C)    // money & security, archive, verified
+    static let snooze = Color(hex: 0xE0A21C)     // swipe left
+    static let snoozeInk = Color(hex: 0x8A6200)  // Later text and icons
+    static let snoozeTint = Color(hex: 0xFDF0DD)
+    static let trash = Color(hex: 0xD2483A)
+    static let importantInk = Color(hex: 0xA8331F)
+    static let importantTint = Color(hex: 0xF9E5E2)
+    static let moneyInk = Color(hex: 0x1F6B3B)
+    static let moneyTint = Color(hex: 0xE1F2E7)
+    static let list = Color(hex: 0x8A5A2B)       // Noise / files
     static let hotStart = Color(hex: 0xFF9A3C)
     static let hotMid = Color(hex: 0xFF4D6D)
     static let hotEnd = Color(hex: 0xD6246E)
@@ -106,6 +113,31 @@ extension MailFolder {
         case .later: return "clock.fill"
         case .noise: return "tray.2.fill"
         case .archive: return "checkmark.circle.fill"
+        case .spam: return "xmark.shield.fill"
+        case .trash: return "trash.fill"
+        case .sent: return "paperplane.fill"
+        }
+    }
+
+    /// One icon family: outline everywhere, filled only for the place you are.
+    var symbolOutline: String {
+        switch self {
+        case .inbox: return "tray"
+        case .later: return "clock"
+        case .noise: return "square.stack.3d.up"
+        case .archive: return "archivebox"
+        case .spam: return "xmark.shield"
+        case .trash: return "trash"
+        case .sent: return "paperplane"
+        }
+    }
+
+    var symbolFilled: String {
+        switch self {
+        case .inbox: return "tray.fill"
+        case .later: return "clock.fill"
+        case .noise: return "square.stack.3d.up.fill"
+        case .archive: return "archivebox.fill"
         case .spam: return "xmark.shield.fill"
         case .trash: return "trash.fill"
         case .sent: return "paperplane.fill"
@@ -240,17 +272,24 @@ struct Avatar: View {
     var colored = false
 
     var body: some View {
-        Text(address.initials)
-            .font(.system(size: size * 0.36, weight: .bold))
-            .foregroundStyle(colored ? Color.white : Palette.ink)
+        let pair = Avatar.pairs[Int(key % UInt32(Avatar.pairs.count))]
+        return Text(address.initials)
+            .font(.system(size: size * 0.34, weight: .bold))
+            .foregroundStyle(pair.1)
             .frame(width: size, height: size)
-            .background(colored ? tint : Palette.track, in: Circle())
+            .background(pair.0, in: Circle())
             .accessibilityHidden(true)
     }
 
-    private var tint: Color {
-        let key = address.address.lowercased().unicodeScalars.reduce(UInt32(5381)) { ($0 &* 33) &+ $1.value }
-        return Palette.avatarColors[Int(key % UInt32(Palette.avatarColors.count))]
+    /// Soft tint + matching dark initials, steady per sender.
+    static let pairs: [(Color, Color)] = [
+        (Color(hex: 0xE3EBFD), Color(hex: 0x1F4FB8)), (Color(hex: 0xE1F2E7), Color(hex: 0x1F6B3B)),
+        (Color(hex: 0xF1EAE2), Color(hex: 0x7A4E22)), (Color(hex: 0xEEE7FB), Color(hex: 0x5B3BB0)),
+        (Color(hex: 0xFBE9DE), Color(hex: 0x9A4314)), (Color(hex: 0xE0F2F1), Color(hex: 0x1D6B66)),
+    ]
+
+    private var key: UInt32 {
+        address.address.lowercased().unicodeScalars.reduce(UInt32(5381)) { ($0 &* 33) &+ $1.value }
     }
 }
 

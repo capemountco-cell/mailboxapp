@@ -68,57 +68,126 @@ struct MessageRow: View {
 }
 
 #if os(macOS)
-/// Mac row from the design: coloured initials, name with an unread dot, subject, then the short summary.
+/// Mac row: tinted initials, name, subject, one-line summary and tags. Hover it and
+/// Archive / Later appear at its right end — zero travel to triage (Fitts's law).
 struct MacMessageRow: View {
     let message: MailMessage
     let selected: Bool
+    var onArchive: () -> Void = {}
+    var onLater: () -> Void = {}
+    @State private var hovering = false
+
+    private var tag: (String, Color, Color)? {
+        if message.folder == .later, let until = message.snoozedUntil { return ("Back \(Formatters.wake(until))", Palette.snoozeInk, Palette.snoozeTint) }
+        if message.isNewSender { return ("New sender", Color(hex: 0x1F4FB8), Color(hex: 0xE3EBFD)) }
+        switch message.category {
+        case .important: return ("Important", Palette.importantInk, Palette.importantTint)
+        case .alert: return ("Money & security", Palette.moneyInk, Palette.moneyTint)
+        default: return nil
+        }
+    }
 
     var body: some View {
         HStack(alignment: .top, spacing: 12) {
-            Avatar(address: message.from, size: 38, colored: true)
+            Circle()
+                .fill(message.isRead ? Color.clear : Palette.blue)
+                .frame(width: 8, height: 8)
+                .padding(.top, 15)
+                .accessibilityHidden(true)
+            Avatar(address: message.from, size: 38)
             VStack(alignment: .leading, spacing: 2) {
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
-                    if !message.isRead {
-                        Circle().fill(Palette.ink).frame(width: 6, height: 6)
-                            .alignmentGuide(.firstTextBaseline) { d in d[.bottom] - 1 }
-                            .accessibilityHidden(true)
-                    }
                     Text(message.from.displayName)
-                        .font(.system(size: 14, weight: message.isRead ? .medium : .semibold))
+                        .font(.system(size: 14, weight: message.isRead ? .medium : .bold))
                         .foregroundStyle(Palette.ink)
                         .lineLimit(1)
                         .layoutPriority(1)
                     if message.isFlagged {
                         Image(systemName: "star.fill").font(.system(size: 10)).foregroundStyle(Palette.snoozeInk)
                     }
-                    if message.hasAttachments {
-                        Image(systemName: "paperclip").font(.system(size: 10)).foregroundStyle(Palette.ink2)
-                    }
                     Spacer(minLength: 6)
-                    Text(message.folder == .later ? (message.snoozedUntil.map(Formatters.wake) ?? "") : Formatters.shortDate(message.date))
-                        .font(.system(size: 12))
-                        .foregroundStyle(Palette.ink2)
-                        .lineLimit(1)
-                        .fixedSize()
+                    if !hovering {
+                        Text(message.folder == .later ? "" : Formatters.shortDate(message.date))
+                            .font(.system(size: 12))
+                            .foregroundStyle(Palette.ink2)
+                            .lineLimit(1)
+                            .fixedSize()
+                    }
                 }
                 Text(message.subject.isEmpty ? "(no subject)" : message.subject)
-                    .font(.system(size: 13.5, weight: message.isRead ? .regular : .semibold))
+                    .font(.system(size: 14, weight: message.isRead ? .regular : .semibold))
                     .foregroundStyle(Palette.ink)
                     .lineLimit(1)
                 Text(message.gist ?? message.snippet)
-                    .font(.system(size: 13))
+                    .font(.system(size: 13.5))
                     .foregroundStyle(Palette.ink2)
                     .lineLimit(1)
+                if tag != nil || !message.attachments.isEmpty {
+                    HStack(spacing: 6) {
+                        if let tag {
+                            Text(tag.0)
+                                .font(.system(size: 11.5, weight: .semibold))
+                                .foregroundStyle(tag.1)
+                                .padding(.horizontal, 8)
+                                .frame(height: 22)
+                                .background(tag.2, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+                        }
+                        if let file = message.attachments.first {
+                            HStack(spacing: 4) {
+                                Image(systemName: "paperclip").font(.system(size: 10, weight: .semibold))
+                                Text(message.attachments.count > 1 ? "\(file.filename) +\(message.attachments.count - 1)" : file.filename)
+                                    .lineLimit(1)
+                            }
+                            .font(.system(size: 11.5))
+                            .foregroundStyle(Color(hex: 0x3A393F))
+                            .padding(.horizontal, 8)
+                            .frame(height: 22)
+                            .overlay(RoundedRectangle(cornerRadius: 6, style: .continuous).strokeBorder(Palette.hairline))
+                        }
+                    }
+                    .padding(.top, 5)
+                }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.trailing, hovering ? 92 : 0)
         }
         .padding(.horizontal, 10)
-        .padding(.vertical, 10)
-        .background(selected ? Palette.sunk : .clear, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .padding(.vertical, 12)
+        .background(selected ? Palette.sunk : (hovering ? Color(hex: 0xFAF9F7) : .clear),
+                    in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .overlay(alignment: .trailing) {
+            if hovering {
+                HStack(spacing: 6) {
+                    Button(action: onArchive) {
+                        Image(systemName: message.folder == .inbox || message.folder == .later ? "checkmark" : "tray")
+                            .font(.system(size: 15, weight: .bold))
+                            .foregroundStyle(Palette.cream)
+                            .frame(width: 38, height: 38)
+                            .background(Palette.ink, in: RoundedRectangle(cornerRadius: 11, style: .continuous))
+                    }
+                    .buttonStyle(.plain)
+                    .help(message.folder == .inbox || message.folder == .later ? "Archive" : "Move to Inbox")
+                    Button(action: onLater) {
+                        Image(systemName: "clock")
+                            .font(.system(size: 15, weight: .semibold))
+                            .foregroundStyle(Palette.snoozeInk)
+                            .frame(width: 38, height: 38)
+                            .background(Palette.snoozeTint, in: RoundedRectangle(cornerRadius: 11, style: .continuous))
+                    }
+                    .buttonStyle(.plain)
+                    .help("Later")
+                }
+                .padding(.trailing, 10)
+                .transition(.opacity)
+            }
+        }
         .contentShape(Rectangle())
+        .onHover { h in withAnimation(.easeOut(duration: 0.12)) { hovering = h } }
         .accessibilityElement(children: .combine)
         .accessibilityLabel("\(message.isRead ? "" : "Unread. ")\(message.from.displayName). \(message.subject). \(message.gist ?? message.snippet)")
         .accessibilityAddTraits(selected ? [.isSelected, .isButton] : .isButton)
+        .accessibilityAction(named: "Archive", onArchive)
+        .accessibilityAction(named: "Later", onLater)
     }
 }
 #endif

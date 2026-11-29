@@ -1,4 +1,5 @@
 import SwiftUI
+import AppKit
 import MailboxCore
 
 enum SidebarItem: Hashable {
@@ -27,35 +28,66 @@ enum SidebarItem: Hashable {
     }
 }
 
-/// The Mac window, laid out like the design: a sand sidebar, then one paper sheet holding
-/// the email list and the open email side by side.
+/// Quick filters above the list.
+enum ListFilter: Hashable, CaseIterable {
+    case all, unread, important, money, files
+
+    var title: String {
+        switch self {
+        case .all: return "All"
+        case .unread: return "Unread"
+        case .important: return "Important"
+        case .money: return "Money"
+        case .files: return "Files"
+        }
+    }
+
+    func keeps(_ m: MailMessage) -> Bool {
+        switch self {
+        case .all: return true
+        case .unread: return !m.isRead
+        case .important: return m.category == .important
+        case .money: return m.category == .alert
+        case .files: return m.hasAttachments
+        }
+    }
+}
+
+/// The Mac window (redesign). Places sit in one centred band at the top — big targets,
+/// one short move away (Fitts's law). Below, one sheet: the list and the open email.
 struct MacRootView: View {
     @Environment(MailboxModel.self) private var model
-    @State private var sidebar: SidebarItem = .folder(.inbox)
+    @State private var place: SidebarItem = .folder(.inbox)
+    @State private var filter: ListFilter = .all
     @State private var selection: String?
+    @State private var selectedIndex = 0
     @State private var search = ""
     @State private var snoozing: MailMessage?
     @State private var draft: ComposeDraft?
+    @State private var showMore = false
+    @State private var showAddAccount = false
     @FocusState private var searchFocused: Bool
+
+    private let tabs: [MailFolder] = [.inbox, .later, .noise, .archive, .sent]
 
     var body: some View {
         @Bindable var model = model
-        HStack(spacing: 0) {
-            sidebarColumn
-                .frame(width: 236)
+        VStack(spacing: 0) {
+            topBar
             HStack(spacing: 0) {
                 listColumn
-                    .frame(minWidth: 360, idealWidth: 420, maxWidth: 480)
+                    .frame(minWidth: 380, idealWidth: 460, maxWidth: 520)
                 Rectangle().fill(Palette.hairline).frame(width: 1)
                 detailColumn
-                    .frame(minWidth: 420, maxWidth: .infinity)
+                    .frame(minWidth: 440, maxWidth: .infinity)
             }
             .background(Palette.paper)
-            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Palette.hairline))
-            .padding([.top, .bottom, .trailing], 8)
+            .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Palette.hairline))
+            .padding([.horizontal, .bottom], 8)
         }
         .background(Palette.chrome)
+        .background(WindowDragEnabler())
         .ignoresSafeArea()
         .overlay(alignment: .bottom) {
             if let toast = model.toast {
@@ -67,10 +99,14 @@ struct MacRootView: View {
         .animation(.spring(response: 0.35, dampingFraction: 0.85), value: model.toast)
         .sheet(item: $snoozing) { SnoozePicker(message: $0).environment(model) }
         .sheet(item: $draft) { ComposeView(draft: $0).environment(model) }
+        .sheet(isPresented: $showAddAccount) { AddAccountView().environment(model) }
         .sheet(isPresented: $model.showNotificationPrimer) { NotificationPrimer().environment(model) }
         .onReceive(NotificationCenter.default.publisher(for: .mailboxCompose)) { _ in draft = ComposeDraft() }
-        .onReceive(NotificationCenter.default.publisher(for: .mailboxShowNoise)) { _ in sidebar = .folder(.noise) }
-        .onChange(of: sidebar) { _, _ in selection = nil; search = "" }
+        .onReceive(NotificationCenter.default.publisher(for: .mailboxShowNoise)) { _ in place = .folder(.noise) }
+        .onChange(of: place) { _, _ in selection = nil; search = ""; filter = .all }
+        .onChange(of: selection) { _, id in
+            if let id, let i = visibleMessages.firstIndex(where: { $0.id == id }) { selectedIndex = i }
+        }
         .onAppear {
             model.requestNotificationsIfNeeded()
             model.loadDrafts()
@@ -78,240 +114,305 @@ struct MacRootView: View {
         }
     }
 
-    // MARK: Sidebar
+    // MARK: Top band
 
-    private var sidebarColumn: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            HStack(spacing: 10) {
-                AppMark(size: 28)
-                Text("Mailbox").font(.system(size: 15, weight: .semibold)).foregroundStyle(Palette.ink)
-                Spacer()
-                Button { draft = ComposeDraft() } label: {
-                    Image(systemName: "square.and.pencil")
-                        .font(.system(size: 14, weight: .semibold))
-                        .foregroundStyle(Palette.cream)
-                        .frame(width: 34, height: 34)
-                        .background(Palette.ink, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+    private var topBar: some View {
+        ZStack {
+            HStack(spacing: 0) {
+                HStack(spacing: 10) {
+                    Color.clear.frame(width: 70, height: 1) // window buttons
+                    AppMark(size: 28)
                 }
-                .buttonStyle(.plain)
-                .help("New email (⌘N)")
-                .accessibilityLabel("New email")
+                Spacer()
+                HStack(spacing: 8) {
+                    accountMenu
+                    Button { draft = ComposeDraft() } label: {
+                        Label("Compose", systemImage: "square.and.pencil")
+                            .font(.system(size: 14, weight: .semibold))
+                            .foregroundStyle(Palette.cream)
+                            .padding(.horizontal, 16)
+                            .frame(height: 40)
+                            .background(Palette.ink, in: RoundedRectangle(cornerRadius: 11, style: .continuous))
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .help("New email (⌘N)")
+                }
             }
-            .padding(.horizontal, 14)
-            .padding(.top, 44) // room for the window buttons
-            .padding(.bottom, 16)
+            tabBar
+        }
+        .padding(.horizontal, 16)
+        .frame(height: 68)
+    }
 
-            ScrollView {
-                VStack(alignment: .leading, spacing: 2) {
-                    folderRow(.folder(.inbox), symbol: "tray", count: model.count(.inbox))
-                    folderRow(.folder(.later), symbol: "clock", tint: Palette.snoozeInk, count: model.count(.later, unreadOnly: false))
-                    folderRow(.folder(.noise), symbol: "tray.2", tint: Palette.list, count: model.count(.noise))
-                    folderRow(.folder(.archive), symbol: "checkmark", tint: Palette.archive, count: 0)
-                    folderRow(.folder(.spam), symbol: "xmark.shield", tint: Palette.list, count: model.count(.spam))
-                    folderRow(.drafts, symbol: "doc.text", count: model.drafts.count)
-                    folderRow(.folder(.sent), symbol: "paperplane", count: 0)
+    private var tabBar: some View {
+        HStack(spacing: 2) {
+            ForEach(tabs, id: \.self) { f in
+                tab(.folder(f), count: tabCount(f), highlightCount: f == .inbox)
+            }
+            moreButton
+        }
+    }
 
-                    Text("SORTED FOR YOU")
-                        .font(.system(size: 11, weight: .semibold))
-                        .tracking(1.6)
-                        .foregroundStyle(Palette.ink2)
-                        .padding(.horizontal, 12)
-                        .padding(.top, 22)
-                        .padding(.bottom, 6)
-                    ForEach([MailCategory.important, .alert, .everyday], id: \.self) { c in
-                        categoryRow(c)
+    private func tabCount(_ f: MailFolder) -> Int {
+        switch f {
+        case .inbox, .noise: return model.count(f)
+        case .later: return model.count(.later, unreadOnly: false)
+        default: return 0
+        }
+    }
+
+    private func tab(_ item: SidebarItem, count: Int, highlightCount: Bool) -> some View {
+        let selected = place == item
+        return Button { place = item } label: {
+            HStack(spacing: 7) {
+                Text(item.title)
+                    .font(.system(size: 14.5, weight: selected ? .semibold : .medium))
+                    .foregroundStyle(selected ? Palette.ink : Color(hex: 0x4A4950))
+                if count > 0 {
+                    if highlightCount {
+                        Text("\(count)")
+                            .font(.system(size: 11.5, weight: .bold))
+                            .foregroundStyle(.white)
+                            .padding(.horizontal, 6)
+                            .frame(minHeight: 18)
+                            .background(Palette.blue, in: Capsule())
+                    } else {
+                        Text("\(count)").font(.system(size: 12)).foregroundStyle(Palette.ink2)
                     }
                 }
-                .padding(.horizontal, 8)
             }
+            .padding(.horizontal, 18)
+            .frame(height: 42)
+            .background {
+                if selected {
+                    RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Palette.paper)
+                        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Palette.hairlineStrong))
+                        .shadow(color: .black.opacity(0.05), radius: 1, y: 1)
+                }
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+    }
 
-            Spacer(minLength: 0)
-            statusCard
-                .padding(8)
+    private var moreSelected: Bool {
+        switch place {
+        case .folder(let f): return !tabs.contains(f)
+        default: return true
         }
     }
 
-    private func folderRow(_ item: SidebarItem, symbol: String, tint: Color = Palette.ink, count: Int) -> some View {
-        let selected = sidebar == item
-        return Button { sidebar = item } label: {
+    private var moreButton: some View {
+        Button { showMore.toggle() } label: {
+            HStack(spacing: 6) {
+                Text(moreSelected ? place.title : "More")
+                    .font(.system(size: 14.5, weight: moreSelected ? .semibold : .medium))
+                    .foregroundStyle(moreSelected ? Palette.ink : Color(hex: 0x4A4950))
+                Image(systemName: showMore ? "chevron.up" : "chevron.down").font(.system(size: 11, weight: .bold))
+                    .foregroundStyle(Palette.ink2)
+            }
+            .padding(.horizontal, 16)
+            .frame(height: 42)
+            .background {
+                if moreSelected || showMore {
+                    RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Palette.paper)
+                        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Palette.hairlineStrong))
+                }
+            }
+            .overlay(alignment: .topTrailing) {
+                if !model.drafts.isEmpty && !moreSelected {
+                    Circle().fill(Color(hex: 0xE8742A)).frame(width: 7, height: 7).offset(x: -6, y: 8)
+                }
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .popover(isPresented: $showMore, arrowEdge: .bottom) { morePanel }
+    }
+
+    private var morePanel: some View {
+        HStack(alignment: .top, spacing: 28) {
+            VStack(alignment: .leading, spacing: 2) {
+                panelHeader("Folders")
+                panelRow(.drafts, symbol: "pencil.line", tint: Palette.ink, count: model.drafts.count)
+                panelRow(.folder(.spam), symbol: "xmark.shield", tint: Palette.ink, count: model.count(.spam))
+                panelRow(.folder(.trash), symbol: "trash", tint: Palette.ink, count: 0)
+            }
+            .frame(width: 210)
+            VStack(alignment: .leading, spacing: 2) {
+                panelHeader("Sorted for you")
+                panelRow(.category(.important), symbol: "star", tint: Palette.trash, count: model.count(.inbox, category: .important))
+                panelRow(.category(.alert), symbol: "creditcard", tint: Palette.archive, count: model.count(.inbox, category: .alert))
+                panelRow(.category(.everyday), symbol: "person.2", tint: Palette.blue, count: model.count(.inbox, category: .everyday))
+            }
+            .frame(width: 230)
+            VStack(alignment: .leading, spacing: 8) {
+                panelHeader("Mailbox")
+                SettingsLink {
+                    Label("Settings", systemImage: "gearshape")
+                        .font(.system(size: 15, weight: .medium))
+                        .foregroundStyle(Palette.ink)
+                        .frame(maxWidth: .infinity, minHeight: 40, alignment: .leading)
+                        .padding(.horizontal, 12)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                Button { showMore = false; showAddAccount = true } label: {
+                    Label("Add an account", systemImage: "plus")
+                        .font(.system(size: 15, weight: .medium))
+                        .foregroundStyle(Palette.ink)
+                        .frame(maxWidth: .infinity, minHeight: 40, alignment: .leading)
+                        .padding(.horizontal, 12)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+            }
+            .frame(width: 200)
+        }
+        .padding(22)
+        .background(Palette.paper)
+    }
+
+    private func panelHeader(_ text: String) -> some View {
+        Text(text)
+            .font(.system(size: 12, weight: .semibold))
+            .foregroundStyle(Palette.ink2)
+            .padding(.horizontal, 12)
+            .padding(.bottom, 6)
+    }
+
+    private func panelRow(_ item: SidebarItem, symbol: String, tint: Color, count: Int) -> some View {
+        let selected = place == item
+        return Button { place = item; showMore = false } label: {
             HStack(spacing: 12) {
                 Image(systemName: symbol)
-                    .font(.system(size: 14, weight: .medium))
-                    .foregroundStyle(selected ? Palette.cream : tint)
+                    .font(.system(size: 15, weight: .medium))
+                    .foregroundStyle(tint)
                     .frame(width: 20)
                 Text(item.title)
-                    .font(.system(size: 14, weight: selected ? .semibold : .regular))
-                    .foregroundStyle(selected ? Palette.cream : Palette.ink)
-                    .lineLimit(1)
-                Spacer(minLength: 4)
-                if count > 0 {
-                    Text("\(count)")
-                        .font(.system(size: 12, weight: .semibold))
-                        .foregroundStyle(selected ? Palette.cream : Palette.ink2)
-                        .padding(.horizontal, 7)
-                        .frame(minWidth: 26, minHeight: 22)
-                        .background(selected ? Color.white.opacity(0.16) : Palette.paper,
-                                    in: RoundedRectangle(cornerRadius: 6, style: .continuous))
-                        .overlay(RoundedRectangle(cornerRadius: 6, style: .continuous)
-                            .strokeBorder(selected ? .clear : Palette.hairline))
-                }
-            }
-            .padding(.horizontal, 12)
-            .frame(maxWidth: .infinity, minHeight: 36, alignment: .leading)
-            .background(selected ? Palette.ink : .clear, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityAddTraits(selected ? .isSelected : [])
-    }
-
-    private func categoryRow(_ c: MailCategory) -> some View {
-        let item = SidebarItem.category(c)
-        let selected = sidebar == item
-        let count = model.count(.inbox, category: c)
-        return Button { sidebar = item } label: {
-            HStack(spacing: 12) {
-                Circle().fill(Palette.color(for: c)).frame(width: 8, height: 8)
-                    .frame(width: 20)
-                Text(c.title)
-                    .font(.system(size: 14, weight: selected ? .semibold : .regular))
+                    .font(.system(size: 15, weight: selected ? .semibold : .medium))
                     .foregroundStyle(Palette.ink)
-                    .lineLimit(1)
                 Spacer(minLength: 4)
-                if count > 0 {
-                    Text("\(count)").font(.system(size: 12, weight: .semibold)).foregroundStyle(Palette.ink2)
-                }
+                if count > 0 { Text("\(count)").font(.system(size: 13)).foregroundStyle(Palette.ink2) }
             }
             .padding(.horizontal, 12)
-            .frame(maxWidth: .infinity, minHeight: 36, alignment: .leading)
-            .background(selected ? Palette.track : .clear, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+            .frame(minHeight: 42)
+            .background(selected ? Palette.sunk : .clear, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityAddTraits(selected ? .isSelected : [])
     }
 
-    private var statusCard: some View {
-        let spamToday = model.messages(in: .spam).filter { Calendar.current.isDateInToday($0.date) }.count
-        return TimelineView(.periodic(from: .now, by: 30)) { context in
-            HStack(spacing: 10) {
-                Image(systemName: "checkmark.shield")
-                    .font(.system(size: 15, weight: .semibold))
-                    .foregroundStyle(Palette.archive)
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(spamToday == 1 ? "1 spam blocked today" : "\(spamToday) spam blocked today")
-                        .font(.system(size: 13, weight: .semibold))
-                        .foregroundStyle(Palette.ink)
-                    Text(checkedText(now: context.date))
-                        .font(.system(size: 12))
-                        .foregroundStyle(Palette.ink2)
-                }
-                Spacer(minLength: 0)
+    private var accountMenu: some View {
+        Menu {
+            ForEach(model.accounts) { a in
+                Text(a.email)
             }
-            .padding(12)
-            .background(Palette.raised, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Palette.hairline))
+            Divider()
+            Button("Add an account…") { showAddAccount = true }
+            SettingsLink { Text("Settings…") }
+        } label: {
+            Text(String(model.accounts.first?.email.prefix(1).uppercased() ?? "M"))
+                .font(.system(size: 13, weight: .bold))
+                .foregroundStyle(Color(hex: 0x1F4FB8))
+                .frame(width: 28, height: 28)
+                .background(Color(hex: 0xE3EBFD), in: Circle())
+                .frame(width: 40, height: 40)
+                .background(Palette.paper, in: RoundedRectangle(cornerRadius: 11, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 11, style: .continuous).strokeBorder(Palette.hairlineStrong))
         }
-    }
-
-    private func checkedText(now: Date) -> String {
-        if model.isSyncing { return "Checking now…" }
-        guard let last = model.lastSync else { return "Not checked yet" }
-        let minutes = Int(now.timeIntervalSince(last) / 60)
-        if minutes < 1 { return "Checked just now" }
-        if minutes < 60 { return "Checked \(minutes) min ago" }
-        return "Checked " + last.formatted(date: .omitted, time: .shortened)
+        .menuStyle(.borderlessButton)
+        .menuIndicator(.hidden)
+        .fixedSize()
+        .help(model.accounts.first?.email ?? "Account")
     }
 
     // MARK: List
 
+    private var baseMessages: [MailMessage] {
+        model.messages(in: place.folder, category: place.category, search: search)
+    }
+
+    private var visibleMessages: [MailMessage] {
+        baseMessages.filter(filter.keeps)
+    }
+
+    private var showsFilters: Bool {
+        switch place {
+        case .drafts, .folder(.noise): return false
+        default: return search.trimmingCharacters(in: .whitespaces).isEmpty
+        }
+    }
+
     private var listColumn: some View {
         VStack(spacing: 0) {
-            HStack(alignment: .top) {
-                VStack(alignment: .leading, spacing: 6) {
-                    Text(eyebrow)
-                        .font(.system(size: 11, weight: .semibold))
-                        .tracking(1.8)
-                        .foregroundStyle(Palette.ink2)
-                    Text(sidebar.title)
-                        .font(.system(size: 28, weight: .bold))
-                        .tracking(-0.6)
-                        .foregroundStyle(Palette.ink)
-                }
-                Spacer()
-                Button { Task { await model.refresh() } } label: {
-                    Group {
-                        if model.isSyncing { ProgressView().controlSize(.small) }
-                        else { Image(systemName: "arrow.clockwise").font(.system(size: 14, weight: .medium)) }
+            VStack(alignment: .leading, spacing: 12) {
+                searchBox
+                if showsFilters {
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 6) {
+                            ForEach(ListFilter.allCases, id: \.self) { f in
+                                filterChip(f)
+                            }
+                        }
                     }
-                    .foregroundStyle(Palette.ink)
-                    .frame(width: 34, height: 34)
-                    .background(Palette.raised, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
-                    .overlay(RoundedRectangle(cornerRadius: 9, style: .continuous).strokeBorder(Palette.hairlineStrong))
                 }
-                .buttonStyle(.plain)
-                .help("Check for new mail")
-                .accessibilityLabel("Check for new mail")
             }
             .padding(.horizontal, 16)
-            .padding(.top, 22)
-
-            searchBox
-                .padding(.horizontal, 16)
-                .padding(.top, 14)
-                .padding(.bottom, 8)
+            .padding(.top, 16)
+            .padding(.bottom, 8)
 
             if let problem = model.syncProblem {
                 ProblemBanner(text: problem) { model.syncProblem = nil }
             }
-            if sidebar.folder == .inbox && sidebar.category == nil && search.isEmpty {
+            if place == .folder(.inbox) && search.isEmpty && filter == .all {
                 ScreenerStrip(onOpen: { selection = $0.id })
             }
 
             Group {
                 if !search.trimmingCharacters(in: .whitespaces).isEmpty {
                     SearchResultsView(text: search, onOpen: { selection = $0.id }, onSuggestion: { search = $0 })
-                } else if sidebar == .drafts {
+                } else if place == .drafts {
                     DraftsListView(onOpen: { draft = $0 })
-                } else if sidebar == .folder(.noise) {
-                    NoiseView(search: search, onOpen: { selection = $0.id }, onShowSpam: { sidebar = .folder(.spam) })
+                } else if place == .folder(.noise) {
+                    NoiseView(search: search, onOpen: { selection = $0.id }, onShowSpam: { place = .folder(.spam) })
                 } else {
-                    MailList(messages: model.messages(in: sidebar.folder, category: sidebar.category, search: search),
-                             folder: sidebar.folder, selection: $selection, onSnooze: { snoozing = $0 })
+                    MailList(messages: visibleMessages, folder: place.folder, selection: $selection,
+                             onSnooze: { snoozing = $0 }, onArchived: advance)
                 }
             }
             .frame(maxHeight: .infinity)
 
-            shortcutHints
+            statusLine
         }
     }
 
-    private var eyebrow: String {
-        let day = Date().formatted(.dateTime.weekday(.wide)).uppercased()
-        let n: Int
-        switch sidebar {
-        case .folder(let f): n = model.count(f, unreadOnly: f == .inbox || f == .noise || f == .spam)
-        case .category(let c): n = model.count(.inbox, category: c)
-        case .drafts: n = model.drafts.count
+    private func filterChip(_ f: ListFilter) -> some View {
+        let selected = filter == f
+        let n = f == .unread ? baseMessages.filter { !$0.isRead }.count : 0
+        return Button { filter = f } label: {
+            Text(n > 0 ? "\(f.title) · \(n)" : f.title)
+                .font(.system(size: 13, weight: selected ? .semibold : .medium))
+                .foregroundStyle(selected ? Palette.cream : Palette.ink)
+                .padding(.horizontal, 14)
+                .frame(height: 32)
+                .background(selected ? Palette.ink : Palette.raised, in: Capsule())
+                .contentShape(Capsule())
         }
-        guard n > 0 else { return day }
-        let noun: String
-        switch sidebar {
-        case .folder(.inbox), .folder(.noise), .folder(.spam): noun = "unread"
-        case .category(let c): noun = c.shortTitle.lowercased()
-        default: noun = n == 1 ? "email" : "emails"
-        }
-        return "\(day) · \(n) \(noun)".uppercased()
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(selected ? .isSelected : [])
     }
 
     private var searchBox: some View {
         HStack(spacing: 10) {
             Image(systemName: "magnifyingglass")
-                .font(.system(size: 13, weight: .medium))
+                .font(.system(size: 14, weight: .medium))
                 .foregroundStyle(Palette.ink2)
             TextField("Describe an email or file…", text: $search)
                 .textFieldStyle(.plain)
-                .font(.system(size: 14))
+                .font(.system(size: 14.5))
                 .foregroundStyle(Palette.ink)
                 .focused($searchFocused)
                 .onExitCommand { search = ""; searchFocused = false }
@@ -319,8 +420,8 @@ struct MacRootView: View {
                 Text("⌘K")
                     .font(.system(size: 11, weight: .semibold))
                     .foregroundStyle(Palette.ink2)
-                    .padding(.horizontal, 6)
-                    .padding(.vertical, 2)
+                    .padding(.horizontal, 5)
+                    .padding(.vertical, 1)
                     .overlay(RoundedRectangle(cornerRadius: 5).strokeBorder(Palette.hairlineStrong))
             } else {
                 Button { search = "" } label: {
@@ -330,11 +431,11 @@ struct MacRootView: View {
                 .accessibilityLabel("Clear search")
             }
         }
-        .padding(.horizontal, 12)
-        .frame(height: 38)
-        .background(Palette.raised, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous)
-            .strokeBorder(searchFocused ? Palette.ink : Palette.hairlineStrong, lineWidth: searchFocused ? 1.5 : 1))
+        .padding(.horizontal, 14)
+        .frame(height: 44)
+        .background(Palette.raised, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous)
+            .strokeBorder(searchFocused ? Palette.ink : .clear, lineWidth: 1.5))
         .background {
             Button("") { searchFocused = true }
                 .keyboardShortcut("k", modifiers: .command)
@@ -343,24 +444,38 @@ struct MacRootView: View {
         }
     }
 
-    private var shortcutHints: some View {
-        HStack(spacing: 16) {
-            hint("E", "Archive")
-            hint("L", "Later")
-            hint("R", "Reply")
-            hint("⌫", "Trash")
-            Spacer()
+    private var statusLine: some View {
+        TimelineView(.periodic(from: .now, by: 30)) { context in
+            HStack(spacing: 8) {
+                Circle().fill(model.syncProblem == nil ? Palette.archive : Palette.trash).frame(width: 6, height: 6)
+                Text(statusText(now: context.date))
+                    .font(.system(size: 12))
+                    .foregroundStyle(Palette.ink2)
+                    .lineLimit(1)
+                Spacer()
+            }
+            .padding(.horizontal, 20)
+            .frame(height: 40)
+            .overlay(alignment: .top) { Rectangle().fill(Palette.hairline).frame(height: 1) }
         }
-        .padding(.horizontal, 16)
-        .frame(height: 40)
-        .overlay(alignment: .top) { Rectangle().fill(Palette.hairline).frame(height: 1) }
     }
 
-    private func hint(_ key: String, _ action: String) -> some View {
-        HStack(spacing: 4) {
-            Text(key).font(.system(size: 12, weight: .bold)).foregroundStyle(Palette.ink)
-            Text(action).font(.system(size: 12)).foregroundStyle(Palette.ink2)
-        }
+    private func statusText(now: Date) -> String {
+        let kept = model.summary.keptOutToday
+        let keptText = kept > 0 ? " · \(kept) kept out today" : ""
+        if model.isSyncing { return "Checking for mail…" + keptText }
+        guard let last = model.lastSync else { return "Not checked yet" }
+        let minutes = Int(now.timeIntervalSince(last) / 60)
+        let when = minutes < 1 ? "Up to date" : minutes < 60 ? "Checked \(minutes) min ago" : "Checked " + last.formatted(date: .omitted, time: .shortened)
+        return when + keptText
+    }
+
+    /// After Archive (or Trash), open the next email so the pointer never has to go back to the list.
+    private func advance() {
+        let list = visibleMessages
+        guard !list.isEmpty else { selection = nil; return }
+        let i = min(selectedIndex, list.count - 1)
+        selection = list[i].id
     }
 
     // MARK: Detail
@@ -368,16 +483,17 @@ struct MacRootView: View {
     @ViewBuilder private var detailColumn: some View {
         if let selection {
             MessageDetail(messageID: selection, onSnooze: { snoozing = $0 }, onReply: reply,
-                          onClose: { self.selection = nil }, shortcutsEnabled: !searchFocused)
+                          onClose: advance, shortcutsEnabled: !searchFocused)
                 .id(selection)
         } else {
             VStack(spacing: 14) {
-                AppMark(size: 64)
-                Text("Pick an email to read")
+                AppMark(size: 60)
+                Text(visibleMessages.isEmpty ? "All clear" : "Pick an email to read")
                     .font(.system(size: 22, weight: .bold))
                     .tracking(-0.4)
                     .foregroundStyle(Palette.ink)
-                Text("Swipe on your trackpad to archive or snooze.").foregroundStyle(Palette.ink2)
+                Text("Hover an email to archive or snooze it right there.")
+                    .foregroundStyle(Palette.ink2)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
@@ -389,4 +505,14 @@ struct MacRootView: View {
             draft = ComposeDraft.reply(to: message, quick: quick, quoted: body.plainText)
         }
     }
+}
+
+/// Lets the empty parts of the top band move the window (the title bar is hidden).
+struct WindowDragEnabler: NSViewRepresentable {
+    func makeNSView(context: Context) -> NSView {
+        let view = NSView()
+        DispatchQueue.main.async { view.window?.isMovableByWindowBackground = true }
+        return view
+    }
+    func updateNSView(_ nsView: NSView, context: Context) {}
 }
