@@ -145,6 +145,11 @@ struct MailList: View {
         }
         Button(role: .destructive) { model.perform(.trash, on: m) } label: { Label("Move to Trash", systemImage: "trash") }
     }
+    private func archiveFromRow(_ m: MailMessage) {
+        let wasOpen = selection == m.id
+        model.perform(folder == .spam ? .notSpam : (folder == .archive || folder == .noise ? .toInbox : .archive), on: m)
+        if wasOpen { onArchived() }
+    }
 }
 
 /// Category chips above the inbox.
@@ -172,9 +177,4 @@ struct CategoryBar: View {
         }
     }
 
-    private func archiveFromRow(_ m: MailMessage) {
-        let wasOpen = selection == m.id
-        model.perform(folder == .spam ? .notSpam : (folder == .archive || folder == .noise ? .toInbox : .archive), on: m)
-        if wasOpen { onArchived() }
-    }
 }
