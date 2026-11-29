@@ -15,7 +15,7 @@ public enum MailError: Error, LocalizedError, Equatable, Sendable {
         case .connectionClosed: return "The mail server closed the connection."
         case .timeout: return "The mail server took too long to answer."
         case .authenticationFailed:
-            return "Your email or app password wasn’t accepted. Double-check the app password — it’s different from your normal password."
+            return "That app password wasn’t accepted. Codes are easy to mistype (l and i look alike) — copy it on the provider’s page and paste it here, or make a new one."
         case .commandFailed(let why): return "The mail server said no: \(why)"
         case .protocolError(let why): return "Unexpected reply from the mail server. \(why)"
         case .tlsUnavailable: return "A secure connection couldn’t be set up."
