@@ -15,10 +15,11 @@ struct SnoozePicker: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
-                VStack(alignment: .leading, spacing: 6) {
-                    Eyebrow(text: "Snooze", color: Palette.snoozeInk)
-                    DisplayTitle(text: "Bring it back…", size: 28)
-                    Text(message.subject).font(.system(.subheadline)).foregroundStyle(Palette.ink2).lineLimit(1)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Bring it back…")
+                        .font(.system(size: 22, weight: .bold))
+                        .foregroundStyle(Palette.ink)
+                    Text(message.subject).font(.system(size: 14)).foregroundStyle(Palette.ink2).lineLimit(1)
                 }
                 LazyVGrid(columns: columns, spacing: 12) {
                     ForEach(SnoozeOption.allCases) { option in
@@ -29,29 +30,27 @@ struct SnoozePicker: View {
                         } label: {
                             VStack(alignment: .leading, spacing: 10) {
                                 Image(systemName: option.symbol)
-                                    .font(.system(size: 22, weight: .semibold))
-                                    .foregroundStyle(Palette.snooze)
+                                    .font(.system(size: 20, weight: .medium))
+                                    .foregroundStyle(Palette.ink)
                                 Text(option.title).font(.system(.body, weight: .semibold)).foregroundStyle(Palette.ink)
                                 Text(Formatters.wake(date)).font(.system(.caption)).foregroundStyle(Palette.ink2).lineLimit(1)
                             }
                             .padding(16)
                             .frame(maxWidth: .infinity, minHeight: 112, alignment: .topLeading)
-                            .background(Palette.paper, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-                            .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(Palette.hairline))
+                            .background(Palette.raised, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
                             .contentShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
                         }
                         .buttonStyle(.plain)
                     }
                     Button { withAnimation { showCustom.toggle() } } label: {
                         VStack(alignment: .leading, spacing: 10) {
-                            Image(systemName: "calendar.badge.clock").font(.system(size: 22, weight: .semibold)).foregroundStyle(Palette.blue)
+                            Image(systemName: "calendar").font(.system(size: 20, weight: .medium)).foregroundStyle(Palette.ink)
                             Text("Pick a date").font(.system(.body, weight: .semibold)).foregroundStyle(Palette.ink)
                             Text("Choose exactly when").font(.system(.caption)).foregroundStyle(Palette.ink2)
                         }
                         .padding(16)
                         .frame(maxWidth: .infinity, minHeight: 112, alignment: .topLeading)
-                        .background(Palette.paper, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-                        .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(Palette.hairline))
+                        .background(Palette.raised, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
                         .contentShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
                     }
                     .buttonStyle(.plain)
@@ -61,7 +60,7 @@ struct SnoozePicker: View {
                         VStack(spacing: 14) {
                             DatePicker("Bring back on", selection: $customDate, in: Date()..., displayedComponents: [.date, .hourAndMinute])
                                 .datePickerStyle(.graphical)
-                                .tint(Palette.snooze)
+                                .tint(Palette.ink)
                             Button("Snooze until \(Formatters.wake(customDate))") {
                                 model.perform(.snooze(customDate), on: message)
                                 dismiss()
@@ -75,7 +74,7 @@ struct SnoozePicker: View {
             }
             .padding(Metrics.gutter)
         }
-        .background(Palette.chrome)
+        .background(Palette.paper)
         .presentationDetents([.medium, .large])
         .presentationDragIndicator(.visible)
         #if os(macOS)
@@ -91,19 +90,21 @@ struct NotificationPrimer: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
-            Image(systemName: "bell.badge.fill")
-                .font(.system(size: 40, weight: .semibold))
-                .foregroundStyle(Palette.snooze)
-            DisplayTitle(text: "Want a nudge?", size: 28)
+            Image(systemName: "bell")
+                .font(.system(size: 30, weight: .medium))
+                .foregroundStyle(Palette.ink)
+            Text("Want a nudge?")
+                .font(.system(size: 24, weight: .bold))
+                .foregroundStyle(Palette.ink)
             Text("Mailbox can tell you when an important email or a bank, security or account alert arrives, and when a snoozed email comes back. Newsletters and promotions never notify you.")
                 .font(.system(.body)).foregroundStyle(Palette.ink2)
             Button("Yes, notify me") { model.answerNotificationPrimer(allow: true) }
-                .buttonStyle(PillButtonStyle(kind: .hot))
+                .buttonStyle(PillButtonStyle(kind: .primary))
             Button("Not now") { model.answerNotificationPrimer(allow: false) }
                 .buttonStyle(PillButtonStyle(kind: .secondary))
         }
         .padding(28)
-        .background(Palette.chrome)
+        .background(Palette.paper)
         .presentationDetents([.medium])
         #if os(macOS)
         .frame(width: 420)

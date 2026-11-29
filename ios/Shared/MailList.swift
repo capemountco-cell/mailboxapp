@@ -71,7 +71,7 @@ struct MailList: View {
                     .listRowBackground(Palette.paper)
                     .listRowSeparator(.hidden)
                     #else
-                    .listRowInsets(EdgeInsets(top: 0, leading: 8, bottom: 0, trailing: 16))
+                    .listRowInsets(EdgeInsets(top: 0, leading: 12, bottom: 0, trailing: 20))
                     .listRowBackground(selection == message.id ? Palette.sunk : Palette.paper)
                     .listRowSeparatorTint(Palette.hairline)
                     #endif
@@ -83,7 +83,11 @@ struct MailList: View {
 
     @ViewBuilder private func row(_ message: MailMessage) -> some View {
         #if os(iOS)
-        NavigationLink(value: message.id) { MessageRow(message: message) }
+        // Hidden link: the row opens the email without the grey arrow on the right.
+        ZStack {
+            NavigationLink(value: message.id) { EmptyView() }.opacity(0)
+            MessageRow(message: message)
+        }
         #else
         MacMessageRow(message: message, selected: selection == message.id,
                       onArchive: { archiveFromRow(message) }, onLater: { onSnooze(message) })
@@ -159,24 +163,35 @@ struct CategoryBar: View {
     @Environment(MailboxModel.self) private var model
     @Binding var category: MailCategory?
 
+    /// Quiet text tabs with an underline (same as the Mac), instead of heavy chips.
     var body: some View {
         ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 8) {
-                Chip(title: "All", count: model.count(.inbox), selected: category == nil) { category = nil }
+            HStack(spacing: 22) {
+                tab("All", selected: category == nil) { category = nil }
                 ForEach([MailCategory.important, .alert, .everyday], id: \.self) { c in
-                    Chip(title: c.shortTitle, count: model.count(.inbox, category: c), color: Palette.color(for: c),
-                         selected: category == c) { category = (category == c ? nil : c) }
+                    tab(c.shortTitle, selected: category == c) { category = (category == c ? nil : c) }
                 }
             }
-            .padding(.horizontal, 12)
-            .padding(.vertical, 4)
+            .padding(.horizontal, Metrics.gutter)
         }
-        // Fade at the edge so it's clear the row scrolls.
-        .overlay(alignment: .trailing) {
-            LinearGradient(colors: [Palette.paper.opacity(0), Palette.paper], startPoint: .leading, endPoint: .trailing)
-                .frame(width: 24)
-                .allowsHitTesting(false)
-        }
+        .overlay(alignment: .bottom) { Rectangle().fill(Palette.hairline).frame(height: 1) }
+        .sensoryFeedback(.selection, trigger: category)
     }
 
+    private func tab(_ title: String, selected: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(title)
+                .font(.system(size: 15, weight: selected ? .semibold : .regular))
+                .foregroundStyle(selected ? Palette.ink : Palette.ink2)
+                .padding(.top, 8)
+                .padding(.bottom, 10)
+                .overlay(alignment: .bottom) {
+                    Rectangle().fill(selected ? Palette.ink : .clear).frame(height: 2)
+                }
+                .frame(minHeight: 44)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+    }
 }

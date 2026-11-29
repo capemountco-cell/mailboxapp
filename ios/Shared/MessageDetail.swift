@@ -259,78 +259,84 @@ struct MessageDetail: View {
     #endif
 
     @ViewBuilder private func phoneContent(_ message: MailMessage) -> some View {
-        VStack(spacing: 0) {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 0) {
-                    header(message)
-                    VStack(alignment: .leading, spacing: 16) {
-                        if message.folder == .spam { spamCard(message) }
-                        if message.isNewSender { screenerCard(message) }
-                        if message.unsubscribe != nil && message.folder != .spam { unsubscribeCard(message) }
-                    }
-                    .padding(.top, 20)
-                    if let gist = message.gist, message.folder != .spam {
-                        VStack(alignment: .leading, spacing: 4) {
-                            Eyebrow(text: "In short")
-                            Text(gist).font(.system(size: 17, weight: .medium)).foregroundStyle(Palette.ink)
-                                .fixedSize(horizontal: false, vertical: true)
-                        }
-                        .padding(.top, 4)
-                    }
-                    Divider().overlay(Palette.hairline).padding(.vertical, 20)
-                    bodyView(message)
-                    if !replies.isEmpty { quickReplies(message).padding(.top, 24) }
+        // A full-width page (no rounded card) with a real toolbar at the very bottom.
+        ScrollView {
+            VStack(alignment: .leading, spacing: 0) {
+                header(message)
+                VStack(alignment: .leading, spacing: 16) {
+                    if message.folder == .spam { spamCard(message) }
+                    if message.isNewSender { screenerCard(message) }
+                    if message.unsubscribe != nil && message.folder != .spam { unsubscribeCard(message) }
                 }
-                .padding(Metrics.gutter)
-                .frame(maxWidth: 720, alignment: .leading)
-                .frame(maxWidth: .infinity)
+                .padding(.top, 16)
+                if let gist = message.gist, message.folder != .spam {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("In short")
+                            .font(.system(size: 12.5, weight: .semibold))
+                            .foregroundStyle(Palette.ink2)
+                        Text(gist)
+                            .font(.system(size: 16))
+                            .lineSpacing(3)
+                            .foregroundStyle(Palette.ink)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 14)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(Palette.raised, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    .padding(.top, 4)
+                }
+                bodyView(message).padding(.top, 20)
+                if !replies.isEmpty { quickReplies(message).padding(.top, 24) }
             }
-            actionBar(message)
+            .padding(.horizontal, Metrics.gutter)
+            .padding(.top, 4)
+            .padding(.bottom, 24)
+            .frame(maxWidth: 720, alignment: .leading)
+            .frame(maxWidth: .infinity)
         }
-        .paperSheet(phone: true)
-        .background(Palette.chrome)
+        .background(Palette.paper.ignoresSafeArea())
+        .safeAreaInset(edge: .bottom, spacing: 0) { actionBar(message) }
         .sheet(item: $forwardDraft) { ComposeView(draft: $0).environment(model) }
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
+        .toolbarBackground(Palette.paper, for: .navigationBar)
         #endif
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
                 Button { model.toggleFlag(message) } label: {
                     Image(systemName: message.isFlagged ? "star.fill" : "star")
-                        .foregroundStyle(message.isFlagged ? Palette.snoozeInk : Palette.ink)
+                        .foregroundStyle(message.isFlagged ? Palette.ink : Palette.ink2)
                 }
                 .accessibilityLabel(message.isFlagged ? "Unstar" : "Star")
             }
-            ToolbarItem(placement: .primaryAction) {
-                Menu {
-                    Button {
-                        Task {
-                            let b = await model.body(for: message)
-                            forwardDraft = ComposeDraft.forward(message, body: b.plainText)
-                        }
-                    } label: { Label("Forward", systemImage: "arrowshape.turn.up.right") }
-                    Button { model.markRead(message, false); dismiss() } label: { Label("Mark as Unread", systemImage: "envelope.badge") }
-                    if message.folder != .noise {
-                        Button { model.perform(.toNoise, on: message); dismiss() } label: { Label("Move to Noise", systemImage: "tray.2") }
-                    }
-                    if message.unsubscribe != nil {
-                        Button {
-                            Task { if case .openPage(let url) = await model.unsubscribe(from: message.from.address) { openURL(url) } }
-                        } label: { Label("Unsubscribe", systemImage: "envelope.badge.shield.half.filled") }
-                    }
-                    Divider()
-                    Button(role: .destructive) { model.setRule(.block, for: message.from.address); dismiss() } label: {
-                        Label("Block \(message.from.displayName)", systemImage: "hand.raised")
-                    }
-                    Button(role: .destructive) { model.perform(.trash, on: message); dismiss() } label: {
-                        Label("Move to Trash", systemImage: "trash")
-                    }
-                    .keyboardShortcut(.delete, modifiers: .command)
-                } label: {
-                    Image(systemName: "ellipsis.circle").foregroundStyle(Palette.ink)
-                }
-                .accessibilityLabel("More: forward, move, unsubscribe, block, trash")
+        }
+        .tint(Palette.ink)
+    }
+
+    /// Everything else you can do with an email, behind "More" in the bottom toolbar.
+    @ViewBuilder private func phoneMoreMenu(_ message: MailMessage) -> some View {
+        Button {
+            Task {
+                let b = await model.body(for: message)
+                forwardDraft = ComposeDraft.forward(message, body: b.plainText)
             }
+        } label: { Label("Forward", systemImage: "arrowshape.turn.up.right") }
+        Button { model.markRead(message, false); dismiss() } label: { Label("Mark as Unread", systemImage: "envelope.badge") }
+        if message.folder != .noise {
+            Button { model.perform(.toNoise, on: message); dismiss() } label: { Label("Move to Noise", systemImage: "tray.2") }
+        }
+        if message.unsubscribe != nil {
+            Button {
+                Task { if case .openPage(let url) = await model.unsubscribe(from: message.from.address) { openURL(url) } }
+            } label: { Label("Unsubscribe", systemImage: "envelope.badge.shield.half.filled") }
+        }
+        Divider()
+        Button(role: .destructive) { model.setRule(.block, for: message.from.address); dismiss() } label: {
+            Label("Block \(message.from.displayName)", systemImage: "hand.raised")
+        }
+        Button(role: .destructive) { model.perform(.trash, on: message); dismiss() } label: {
+            Label("Move to Trash", systemImage: "trash")
         }
     }
 
@@ -530,50 +536,42 @@ struct MessageDetail: View {
         }
     }
 
+    /// iPhone: a flush toolbar at the very bottom, like built-in apps. Same four actions as the Mac.
     private func actionBar(_ m: MailMessage) -> some View {
-        // Archive is the main action (black, double width). Trash lives in the ••• menu, away from the thumb.
-        HStack(spacing: 8) {
-            Button { model.perform(.archive, on: m); dismiss() } label: {
-                Label("Archive", systemImage: "checkmark")
-                    .font(.system(size: 16, weight: .semibold))
-                    .foregroundStyle(Palette.cream)
-                    .frame(maxWidth: .infinity, minHeight: 52)
-                    .background(Palette.ink, in: Capsule())
-                    .contentShape(Capsule())
-            }
-            .buttonStyle(.plain)
-            .layoutPriority(1)
-            .frame(maxWidth: .infinity)
-            .keyboardShortcut("e", modifiers: .command)
-            HStack(spacing: 8) {
-                neutralButton("Later", symbol: "clock") { onSnooze(m) }
-                    .keyboardShortcut("l", modifiers: .command)
-                neutralButton("Reply", symbol: "arrowshape.turn.up.left") { onReply(m, nil) }
-                    .keyboardShortcut("r", modifiers: .command)
-            }
-            .frame(maxWidth: .infinity)
+        HStack(spacing: 0) {
+            barButton("Archive", symbol: "archivebox") { model.perform(.archive, on: m); dismiss() }
+                .keyboardShortcut("e", modifiers: .command)
+            barButton("Later", symbol: "clock") { onSnooze(m) }
+                .keyboardShortcut("l", modifiers: .command)
+            barButton("Reply", symbol: "arrowshape.turn.up.left") { onReply(m, nil) }
+                .keyboardShortcut("r", modifiers: .command)
+            Menu { phoneMoreMenu(m) } label: { barLabel("More", symbol: "ellipsis") }
+                .frame(maxWidth: .infinity)
+                .accessibilityLabel("More: forward, move, unsubscribe, block, trash")
         }
-        .padding(.horizontal, 12)
-        .padding(.top, 10)
-        .padding(.bottom, 12)
-        .background(Palette.paper)
+        .padding(.horizontal, 8)
+        .padding(.top, 6)
+        .padding(.bottom, 2)
+        .background(Palette.paper.opacity(0.97).ignoresSafeArea(edges: .bottom))
         .overlay(alignment: .top) { Rectangle().fill(Palette.hairline).frame(height: 1) }
     }
 
-    private func neutralButton(_ title: String, symbol: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Label(title, systemImage: symbol)
-                .labelStyle(.titleAndIcon)
-                .font(.system(size: 15, weight: .semibold))
-                .foregroundStyle(Palette.ink)
-                .lineLimit(1)
-                .minimumScaleFactor(0.85)
-                .frame(maxWidth: .infinity, minHeight: 52)
-                .background(Palette.sunk, in: Capsule())
-                .contentShape(Capsule())
-        }
-        .buttonStyle(.plain)
+    private func barButton(_ title: String, symbol: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) { barLabel(title, symbol: symbol) }
+            .buttonStyle(.plain)
+            .frame(maxWidth: .infinity)
     }
+
+    private func barLabel(_ title: String, symbol: String) -> some View {
+        VStack(spacing: 3) {
+            Image(systemName: symbol).font(.system(size: 20, weight: .regular)).frame(height: 24)
+            Text(title).font(.system(size: 10.5, weight: .medium))
+        }
+        .foregroundStyle(Palette.ink)
+        .frame(maxWidth: .infinity, minHeight: 50)
+        .contentShape(Rectangle())
+    }
+
 }
 
 /// A one-key shortcut (like E for Archive) that is switched off while typing elsewhere.

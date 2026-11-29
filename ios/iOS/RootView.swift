@@ -13,6 +13,7 @@ struct RootView: View {
     @State private var showDrafts = false
     @State private var showMore = false
     @State private var showPlans = false
+    @State private var searching = false
     @FocusState private var searchFocused: Bool
 
     /// Redesign: places live in a bottom bar, in thumb reach (Fitts's law). The top only informs.
@@ -23,6 +24,9 @@ struct RootView: View {
         NavigationStack(path: $path) {
             VStack(spacing: 0) {
                 header
+                if folder == .inbox && !searching {
+                    CategoryBar(category: $category)
+                }
                 VStack(spacing: 0) {
                     if let problem = model.syncProblem {
                         ProblemBanner(text: problem) { model.syncProblem = nil }
@@ -31,9 +35,8 @@ struct RootView: View {
                     UsageBanner(onUpgrade: { showPlans = true })
                         .padding(.horizontal, 12)
                         .padding(.top, 12)
-                    if folder == .inbox && search.isEmpty {
-                        CategoryBar(category: $category).padding(.top, 10).padding(.bottom, 4)
-                        ScreenerStrip(onOpen: { path.append($0.id) })
+                    if folder == .inbox && search.isEmpty && !searching {
+                        ScreenerStrip(onOpen: { path.append($0.id) }).padding(.top, 12)
                     }
                     if !search.trimmingCharacters(in: .whitespaces).isEmpty {
                         SearchResultsView(text: search, onOpen: { path.append($0.id) }, onSuggestion: { search = $0 })
@@ -45,17 +48,16 @@ struct RootView: View {
                                  folder: folder, selection: .constant(nil), onSnooze: { snoozing = $0 })
                     }
                 }
-                .paperSheet(phone: true)
             }
-            .background(Palette.chrome.ignoresSafeArea())
-            .safeAreaInset(edge: .bottom, spacing: 0) { bottomControls }
+            .background(Palette.paper.ignoresSafeArea())
+            .safeAreaInset(edge: .bottom, spacing: 0) { tabBar }
             .toolbar(.hidden, for: .navigationBar)
             .navigationDestination(for: String.self) { id in
                 MessageDetail(messageID: id, onSnooze: { snoozing = $0 }, onReply: reply)
             }
             .overlay(alignment: .bottom) {
                 if let toast = model.toast {
-                    UndoToast(action: toast) { model.undo() }.padding(.bottom, 150)
+                    UndoToast(action: toast) { model.undo() }.padding(.bottom, 76)
                 }
             }
             .sensoryFeedback(.success, trigger: model.toast?.id)
@@ -100,36 +102,10 @@ struct RootView: View {
         ToolbarItem(placement: .confirmationAction) { Button("Done") { showSettings = false } }
     }
 
-    private var header: some View {
-        HStack(alignment: .bottom) {
-            VStack(alignment: .leading, spacing: 2) {
-                HStack(spacing: 8) {
-                    Text(subtitle)
-                        .font(.system(size: 13))
-                        .foregroundStyle(Palette.ink2)
-                    if model.isSyncing { ProgressView().controlSize(.mini) }
-                }
-                Text(folder.title)
-                    .font(.system(size: 32, weight: .bold))
-                    .tracking(-0.8)
-                    .foregroundStyle(Palette.ink)
-            }
-            Spacer()
-        }
-        .padding(.horizontal, Metrics.gutter)
-        .padding(.top, 8)
-        .padding(.bottom, 12)
-    }
-
-    private var subtitle: String {
-        let day = Date().formatted(.dateTime.weekday(.wide).month(.abbreviated).day())
-        let unread = model.count(folder)
-        return unread > 0 && folder != .later ? "\(day) · \(unread) unread" : day
-    }
-
-    /// Everything you tap sits here, in the thumb's easy reach.
-    private var bottomControls: some View {
-        VStack(spacing: 10) {
+    /// Full-width page header: compose top right, then the date and a large title.
+    /// While searching, the search field takes the title's place.
+    @ViewBuilder private var header: some View {
+        if searching {
             HStack(spacing: 10) {
                 HStack(spacing: 8) {
                     Image(systemName: "magnifyingglass")
@@ -142,97 +118,131 @@ struct RootView: View {
                         .submitLabel(.search)
                         .autocorrectionDisabled()
                     if !search.isEmpty {
-                        Button { search = ""; searchFocused = false } label: {
+                        Button { search = "" } label: {
                             Image(systemName: "xmark.circle.fill").foregroundStyle(Palette.ink3)
-                                .frame(width: 32, height: 44)
+                                .frame(width: 32, height: 40)
                         }
                         .accessibilityLabel("Clear search")
                     }
                 }
-                .padding(.horizontal, 16)
-                .frame(height: 52)
-                .background(Palette.paper, in: Capsule())
-                .overlay(Capsule().strokeBorder(Palette.hairline))
-
-                Button { draft = ComposeDraft() } label: {
-                    Image(systemName: "square.and.pencil")
-                        .font(.system(size: 19, weight: .semibold))
-                        .foregroundStyle(Palette.cream)
-                        .frame(width: 52, height: 52)
-                        .background(Palette.ink, in: Circle())
-                        .shadow(color: .black.opacity(0.2), radius: 10, y: 5)
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("New email")
+                .padding(.horizontal, 12)
+                .frame(height: 40)
+                .background(Palette.sunk, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                Button("Cancel") { endSearch() }
+                    .font(.system(size: 16))
+                    .foregroundStyle(Palette.ink)
+                    .frame(minHeight: 44)
             }
-            if !searchFocused {
-                HStack(spacing: 4) {
-                    ForEach(tabs, id: \.self) { f in tabButton(f) }
-                    Button { showMore = true } label: {
-                        VStack(spacing: 3) {
-                            Image(systemName: "ellipsis").font(.system(size: 19, weight: .semibold))
-                                .frame(height: 22)
-                            Text(moreTitle).font(.system(size: 11, weight: tabs.contains(folder) ? .medium : .bold))
-                        }
-                        .foregroundStyle(tabs.contains(folder) ? Color(hex: 0x4A4950) : Palette.ink)
-                        .frame(maxWidth: .infinity, minHeight: 52)
-                        .background(tabs.contains(folder) ? .clear : Palette.sunk, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-                        .overlay(alignment: .topTrailing) {
-                            if !model.drafts.isEmpty {
-                                Circle().fill(Color(hex: 0xE8742A)).frame(width: 7, height: 7).padding(10)
-                            }
-                        }
-                        .contentShape(Rectangle())
+            .padding(.horizontal, Metrics.gutter)
+            .padding(.top, 8)
+            .padding(.bottom, 10)
+        } else {
+            VStack(alignment: .leading, spacing: 2) {
+                HStack {
+                    if model.isSyncing { ProgressView().controlSize(.small) }
+                    Spacer()
+                    Button { draft = ComposeDraft() } label: {
+                        Image(systemName: "square.and.pencil")
+                            .font(.system(size: 20, weight: .regular))
+                            .foregroundStyle(Palette.ink)
+                            .frame(width: 44, height: 44, alignment: .trailing)
+                            .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
-                    .accessibilityLabel(model.drafts.isEmpty ? "More places" : "More places, \(model.drafts.count) drafts")
+                    .accessibilityLabel("New email")
                 }
-                .padding(6)
-                .background(Palette.paper, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
-                .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(Palette.hairline))
-                .transition(.move(edge: .bottom).combined(with: .opacity))
+                .frame(height: 44)
+                Text(subtitle)
+                    .font(.system(size: 13, weight: .medium))
+                    .foregroundStyle(Palette.ink2)
+                Text(folder.title)
+                    .font(.system(size: 34, weight: .bold))
+                    .tracking(-0.8)
+                    .foregroundStyle(Palette.ink)
             }
+            .padding(.horizontal, Metrics.gutter)
+            .padding(.bottom, 6)
         }
-        .padding(.horizontal, 12)
-        .padding(.top, 10)
-        .padding(.bottom, 6)
-        .background(Palette.chrome.opacity(0.96).ignoresSafeArea())
-        .animation(.easeOut(duration: 0.2), value: searchFocused)
+    }
+
+    private var subtitle: String {
+        let day = Date().formatted(.dateTime.weekday(.wide).month(.wide).day())
+        let unread = model.count(folder)
+        return unread > 0 && folder != .later ? "\(day) · \(unread) unread" : day
+    }
+
+    private func startSearch() {
+        withAnimation(.easeOut(duration: 0.2)) { searching = true }
+        searchFocused = true
+    }
+
+    private func endSearch() {
+        search = ""
+        searchFocused = false
+        withAnimation(.easeOut(duration: 0.2)) { searching = false }
+    }
+
+    /// A real tab bar, flush with the bottom edge (where thumbs rest), with a hairline on top.
+    private var tabBar: some View {
+        HStack(spacing: 0) {
+            ForEach(tabs, id: \.self) { f in tabButton(f) }
+            barItem("Search", symbol: "magnifyingglass", selected: searching) {
+                searching ? endSearch() : startSearch()
+            }
+            barItem(moreTitle, symbol: "ellipsis", selected: !tabs.contains(folder) && !searching,
+                    dot: !model.drafts.isEmpty) { showMore = true }
+                .accessibilityLabel(model.drafts.isEmpty ? "More places" : "More places, \(model.drafts.count) drafts")
+        }
+        .padding(.horizontal, 6)
+        .padding(.top, 6)
+        .padding(.bottom, 2)
+        .background(Palette.paper.opacity(0.97).ignoresSafeArea(edges: .bottom))
+        .overlay(alignment: .top) { Rectangle().fill(Palette.hairline).frame(height: 1) }
         .sensoryFeedback(.selection, trigger: folder)
     }
 
     private var moreTitle: String { tabs.contains(folder) ? "More" : folder.title }
 
-    private func tabButton(_ f: MailFolder) -> some View {
-        let selected = folder == f
-        let n = f == .later ? model.count(.later, unreadOnly: false) : model.count(f)
-        return Button { withAnimation(.spring(response: 0.3, dampingFraction: 0.85)) { folder = f; category = nil } } label: {
+    private func barItem(_ title: String, symbol: String, selected: Bool, dot: Bool = false,
+                         badge: Int = 0, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
             VStack(spacing: 3) {
-                Image(systemName: selected ? f.symbolFilled : f.symbolOutline)
-                    .font(.system(size: 19, weight: .medium))
-                    .frame(height: 22)
-                Text(n > 0 && f != .inbox ? "\(f.title) \(n)" : f.title)
-                    .font(.system(size: 11, weight: selected ? .bold : .medium))
+                Image(systemName: symbol)
+                    .font(.system(size: 20, weight: selected ? .semibold : .regular))
+                    .frame(height: 24)
+                    .overlay(alignment: .topTrailing) {
+                        if badge > 0 {
+                            Text(badge > 99 ? "99+" : "\(badge)")
+                                .font(.system(size: 10.5, weight: .bold))
+                                .foregroundStyle(.white)
+                                .padding(.horizontal, 4)
+                                .frame(minWidth: 17, minHeight: 17)
+                                .background(Palette.blue, in: Capsule())
+                                .offset(x: 12, y: -4)
+                        } else if dot {
+                            Circle().fill(Palette.blue).frame(width: 7, height: 7).offset(x: 5, y: -1)
+                        }
+                    }
+                Text(title)
+                    .font(.system(size: 10.5, weight: selected ? .semibold : .medium))
                     .lineLimit(1)
             }
-            .foregroundStyle(selected ? Palette.ink : Color(hex: 0x4A4950))
-            .frame(maxWidth: .infinity, minHeight: 52)
-            .background(selected ? Palette.sunk : .clear, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-            .overlay(alignment: .topTrailing) {
-                if f == .inbox && n > 0 {
-                    Text("\(n)")
-                        .font(.system(size: 11, weight: .bold))
-                        .foregroundStyle(.white)
-                        .padding(.horizontal, 5)
-                        .frame(minWidth: 18, minHeight: 18)
-                        .background(Palette.blue, in: Capsule())
-                        .padding(6)
-                }
-            }
+            .foregroundStyle(selected ? Palette.ink : Palette.ink3)
+            .frame(maxWidth: .infinity, minHeight: 50)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+
+    private func tabButton(_ f: MailFolder) -> some View {
+        let selected = folder == f && !searching
+        let n = f == .later ? model.count(.later, unreadOnly: false) : model.count(f)
+        return barItem(f.title, symbol: selected ? f.symbolFilled : f.symbolOutline, selected: selected,
+                       badge: f == .inbox ? n : 0) {
+            if searching { endSearch() }
+            withAnimation(.spring(response: 0.3, dampingFraction: 0.85)) { folder = f; category = nil }
+        }
         .accessibilityLabel(n > 0 ? "\(f.title), \(n)" : f.title)
     }
 
@@ -288,8 +298,9 @@ struct MoreSheet: View {
             Spacer(minLength: 0)
         }
         .padding(.horizontal, 12)
-        .padding(.top, 24)
+        .padding(.top, 36)
         .background(Palette.paper)
+        .presentationDragIndicator(.visible)
         .sheet(isPresented: $showPlans) { PlansSheet() }
     }
 
