@@ -40,12 +40,13 @@ struct MacRootView: View {
                 Section {
                     sidebarRow(.folder(.inbox), symbol: MailFolder.inbox.symbol, color: Palette.blue, count: model.count(.inbox))
                     sidebarRow(.folder(.later), symbol: MailFolder.later.symbol, color: Palette.snooze, count: model.count(.later, unreadOnly: false))
+                    sidebarRow(.folder(.noise), symbol: MailFolder.noise.symbol, color: Palette.list, count: model.count(.noise))
                     sidebarRow(.folder(.archive), symbol: MailFolder.archive.symbol, color: Palette.archive, count: 0)
-                    sidebarRow(.folder(.spam), symbol: MailFolder.spam.symbol, color: Palette.list, count: model.count(.spam))
+                    sidebarRow(.folder(.spam), symbol: MailFolder.spam.symbol, color: Palette.ink2, count: model.count(.spam))
                     sidebarRow(.folder(.sent), symbol: MailFolder.sent.symbol, color: Palette.ink2, count: 0)
                 }
                 Section("Sorted for you") {
-                    ForEach([MailCategory.important, .everyday, .newsletter, .receipt], id: \.self) { c in
+                    ForEach([MailCategory.important, .alert, .everyday], id: \.self) { c in
                         sidebarRow(.category(c), symbol: c.symbol, color: Palette.color(for: c), count: model.count(.inbox, category: c))
                     }
                 }
@@ -65,8 +66,15 @@ struct MacRootView: View {
                 if let problem = model.syncProblem {
                     ProblemBanner(text: problem) { model.syncProblem = nil }
                 }
-                MailList(messages: model.messages(in: sidebar?.folder ?? .inbox, category: sidebar?.category, search: search),
-                         folder: sidebar?.folder ?? .inbox, selection: $selection, onSnooze: { snoozing = $0 })
+                if sidebar?.folder == .inbox && search.isEmpty {
+                    ScreenerStrip(onOpen: { selection = $0.id })
+                }
+                if sidebar == .folder(.noise) {
+                    NoiseView(search: search, onOpen: { selection = $0.id }, onShowSpam: { sidebar = .folder(.spam) })
+                } else {
+                    MailList(messages: model.messages(in: sidebar?.folder ?? .inbox, category: sidebar?.category, search: search),
+                             folder: sidebar?.folder ?? .inbox, selection: $selection, onSnooze: { snoozing = $0 })
+                }
             }
             .background(Palette.cream)
             .navigationSplitViewColumnWidth(min: 340, ideal: 400)

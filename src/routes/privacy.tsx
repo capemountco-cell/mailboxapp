@@ -27,8 +27,12 @@ const items: [string, string][] = [
     "The apps connect straight from your device to your email provider. Messages are kept on your device so the app is fast — never on our servers.",
   ],
   [
-    "Spam filtering",
-    "The spam filter runs on your device and learns on your device when you mark something as spam or not spam.",
+    "Filtering",
+    "The filter that decides between Inbox, Noise and Spam runs on your device and learns from your choices on your device. With “Tidy my inbox everywhere” on, Mailbox moves Noise and Spam into folders in your own email account so other apps stay clean. Nothing is deleted.",
+  ],
+  [
+    "Unsubscribing",
+    "When you tap Unsubscribe, Mailbox uses the sender's own unsubscribe link or address, sent from your device. Some senders ask you to confirm on their website.",
   ],
   [
     "Smart sorting (optional)",

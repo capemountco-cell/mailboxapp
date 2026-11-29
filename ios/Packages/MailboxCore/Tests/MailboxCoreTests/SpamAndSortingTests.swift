@@ -67,7 +67,7 @@ final class SpamAndSortingTests: XCTestCase {
         XCTAssertEqual(news, .newsletter)
         let personal = Categorizer.categorize(from: EmailAddress(address: "sam@work.com"), subject: "Quick question", snippet: "Can you send the deck?", headers: MailHeaders(), spam: clean, isKnownContact: false, isFlagged: false, toMe: true)
         XCTAssertEqual(personal, .important)
-        let everyday = Categorizer.categorize(from: EmailAddress(address: "sam@work.com"), subject: "FYI", snippet: "Notes attached.", headers: MailHeaders(), spam: clean, isKnownContact: false, isFlagged: false, toMe: false)
+        let everyday = Categorizer.categorize(from: EmailAddress(address: "sam@work.com"), subject: "FYI", snippet: "Notes attached.", headers: MailHeaders(), spam: clean, isKnownContact: false, isFlagged: false, toMe: true)
         XCTAssertEqual(everyday, .everyday)
     }
 

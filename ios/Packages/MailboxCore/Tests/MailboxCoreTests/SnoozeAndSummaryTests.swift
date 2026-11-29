@@ -48,7 +48,7 @@ final class SnoozeAndSummaryTests: XCTestCase {
         XCTAssertEqual(s.important, 1)
         XCTAssertEqual(s.spamCaughtToday, 1)
         XCTAssertEqual(s.snoozed, 2)
-        XCTAssertEqual(s.headline, "1 important email")
+        XCTAssertEqual(s.headline, "1 email needs you")
         let woken = SnoozeEngine.wake(&messages, now: now)
         XCTAssertEqual(woken.map(\.id), ["e"])
         XCTAssertEqual(messages.first { $0.id == "e" }?.folder, .inbox)

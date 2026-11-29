@@ -78,23 +78,40 @@ public struct AssistClient: Sendable {
         return replies
     }
 
-    /// Applies server results: only lets the server move clean→spam when the device was already unsure.
-    public static func apply(_ results: [Result], to messages: inout [MailMessage]) {
+    /// Applies server results. Your own sender rules always win; the server can't demote an alert,
+    /// can only move clean mail to Spam when the device was already unsure, and can rescue a missed alert from Noise.
+    public static func apply(_ results: [Result], to messages: inout [MailMessage], lists: SenderLists = SenderLists()) {
         let byID = Dictionary(results.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
         for i in messages.indices {
             guard let r = byID[messages[i].id] else { continue }
             let gist = r.gist.trimmingCharacters(in: .whitespacesAndNewlines)
             if !gist.isEmpty { messages[i].gist = gist }
-            if messages[i].folder == .inbox {
-                if r.spam && messages[i].spamScore >= SpamFilter.uncertainLow {
+            let from = messages[i].from
+            if lists.rule(for: from.address) != nil || lists.isNoiseSender(from) { continue }
+            let trusted = lists.isInboxSender(from)
+            switch messages[i].folder {
+            case .inbox:
+                if messages[i].category == .alert { continue }
+                if r.spam && messages[i].spamScore >= SpamFilter.uncertainLow && !trusted {
                     messages[i].folder = .spam
                     messages[i].category = .spam
                     if messages[i].spamReasons.isEmpty {
                         messages[i].spamReasons = ["It looks like unsolicited or deceptive mail."]
                     }
-                } else if r.category != .spam {
+                } else if !r.category.belongsInInbox && r.category != .spam && !trusted {
+                    messages[i].category = r.category
+                    messages[i].folder = .noise
+                    messages[i].newSender = nil
+                } else if r.category.belongsInInbox {
                     messages[i].category = r.category
                 }
+            case .noise:
+                if r.category == .alert {
+                    messages[i].category = .alert
+                    messages[i].folder = .inbox
+                }
+            default:
+                break
             }
         }
     }

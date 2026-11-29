@@ -53,9 +53,9 @@ struct MenuBarLabel: View {
     let summary: InboxSummary
 
     var body: some View {
-        if summary.important > 0 {
+        if summary.important + summary.alerts > 0 {
             Image(systemName: "envelope.badge.fill")
-            Text("\(summary.important)")
+            Text("\(summary.important + summary.alerts)")
         } else if summary.unread > 0 {
             Image(systemName: "envelope.fill")
             Text("\(summary.unread)")

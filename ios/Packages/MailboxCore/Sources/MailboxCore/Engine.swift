@@ -1,4 +1,7 @@
 import Foundation
+#if canImport(FoundationNetworking)
+import FoundationNetworking
+#endif
 
 public typealias TransportFactory = @Sendable (ServerSettings) -> MailTransport
 
@@ -95,6 +98,90 @@ public struct MailEngine: Sendable {
             let map = try await client.move(uids: [message.uid], to: dest)
             return (dest, map[message.uid])
         }
+    }
+
+    /// Moves several messages in one connection. Returns each message id's new location.
+    @discardableResult
+    public func moveMany(_ messages: [MailMessage], to folder: MailFolder, account: MailAccount, password: String,
+                         roles: MailboxRoles) async throws -> [String: (mailbox: String, uid: UInt32?)] {
+        guard let dest = roles.serverName(for: folder) else { return [:] }
+        let groups = Dictionary(grouping: messages.filter { $0.serverMailbox != dest }, by: \.serverMailbox)
+        guard !groups.isEmpty else { return [:] }
+        return try await session(account, password: password) { client in
+            var out: [String: (mailbox: String, uid: UInt32?)] = [:]
+            for (box, items) in groups {
+                try await client.select(box)
+                let uids = items.map(\.uid)
+                let map: [UInt32: UInt32]
+                if account.provider == .gmail, box == roles.archive {
+                    map = try await client.copy(uids: uids, to: dest)
+                } else {
+                    map = try await client.move(uids: uids, to: dest)
+                }
+                for m in items { out[m.id] = (dest, map[m.uid]) }
+            }
+            return out
+        }
+    }
+
+    /// Makes sure the server has a "Noise" folder (a label on Gmail) and returns updated roles.
+    public func ensureNoiseFolder(_ account: MailAccount, password: String, roles: MailboxRoles) async throws -> MailboxRoles {
+        if roles.noise != nil { return roles }
+        return try await session(account, password: password) { client in
+            var updated = roles
+            let existing = try await client.listMailboxes()
+            if let found = MailboxRoles.resolve(existing, provider: account.provider).noise {
+                updated.noise = found
+                return updated
+            }
+            try? await client.createMailbox(MailboxRoles.noiseFolderName)
+            let after = try await client.listMailboxes()
+            updated.noise = MailboxRoles.resolve(after, provider: account.provider).noise ?? MailboxRoles.noiseFolderName
+            return updated
+        }
+    }
+
+    public enum UnsubscribeOutcome: Equatable, Sendable {
+        /// Done in the background (one-click or email).
+        case done
+        /// The sender needs you to confirm on their web page.
+        case openPage(URL)
+        case unavailable
+    }
+
+    /// Unsubscribes the safest way the sender allows: one-click POST, then an email, then their web page.
+    public func unsubscribe(_ info: UnsubscribeInfo, account: MailAccount, password: String, roles: MailboxRoles,
+                            post: (@Sendable (URLRequest) async throws -> (Data, URLResponse))? = nil) async -> UnsubscribeOutcome {
+        if info.oneClick, let url = info.web, url.scheme?.lowercased() == "https" {
+            var request = URLRequest(url: url, timeoutInterval: 15)
+            request.httpMethod = "POST"
+            request.setValue("application/x-www-form-urlencoded", forHTTPHeaderField: "Content-Type")
+            request.httpBody = Data("List-Unsubscribe=One-Click".utf8)
+            let send = post ?? { try await URLSession.shared.data(for: $0) }
+            if let (_, response) = try? await send(request), let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode) {
+                return .done
+            }
+        }
+        if let mailto = info.mailto, !mailto.isEmpty {
+            let parts = mailto.split(separator: "?", maxSplits: 1)
+            let address = String(parts[0]).removingPercentEncoding ?? String(parts[0])
+            var subject = "unsubscribe"
+            if parts.count > 1 {
+                for pair in parts[1].split(separator: "&") {
+                    let kv = pair.split(separator: "=", maxSplits: 1)
+                    if kv.count == 2, kv[0].lowercased() == "subject" {
+                        subject = String(kv[1]).removingPercentEncoding ?? subject
+                    }
+                }
+            }
+            let message = OutgoingMessage(from: EmailAddress(address: account.email), to: [EmailAddress(address: address)],
+                                          subject: subject, body: "Please unsubscribe me from this list.")
+            if (try? await send(message, account: account, password: password, roles: MailboxRoles())) != nil {
+                return .done
+            }
+        }
+        if let web = info.web { return .openPage(web) }
+        return .unavailable
     }
 
     public func setFlag(_ flag: String, on: Bool, message: MailMessage, account: MailAccount, password: String) async throws {

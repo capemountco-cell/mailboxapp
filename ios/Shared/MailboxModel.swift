@@ -6,7 +6,7 @@ import MailboxCore
 
 /// A swipe action waiting a few seconds so it can be undone.
 struct PendingAction: Identifiable, Equatable {
-    enum Kind: Equatable { case archive, trash, spam, notSpam, toInbox, snooze(Date), unsnooze }
+    enum Kind: Equatable { case archive, trash, spam, notSpam, toInbox, toNoise, snooze(Date), unsnooze }
     let id = UUID()
     let kind: Kind
     let messageID: String
@@ -51,6 +51,45 @@ final class MailboxModel {
         set { snapshot.smartSorting = newValue; persist() }
     }
     var blockedSenders: [String] { snapshot.senderLists.blockedSenders.sorted() }
+    var inboxSenders: [String] { snapshot.senderLists.allowedSenders.sorted() }
+    var noiseSenders: [String] { snapshot.senderLists.noiseSenders.sorted() }
+    var tidyServer: Bool {
+        get { snapshot.tidyServer ?? true }
+        set { snapshot.tidyServer = newValue; persist() }
+    }
+
+    /// First-time people waiting for a yes/no.
+    var screener: [MailMessage] {
+        var seen = Set<String>()
+        return snapshot.messages
+            .filter { $0.folder == .inbox && $0.isNewSender }
+            .sorted { $0.date > $1.date }
+            .filter { seen.insert($0.from.address.lowercased()).inserted }
+    }
+
+    struct SenderGroup: Identifiable {
+        var id: String { address }
+        let address: String
+        let name: String
+        let count: Int
+        let unread: Int
+        let latest: MailMessage
+        let unsubscribe: UnsubscribeInfo?
+        let category: MailCategory
+    }
+
+    /// Noise grouped by sender, busiest first, so cleanup is one tap per sender.
+    func noiseGroups(category: MailCategory? = nil, search: String = "") -> [SenderGroup] {
+        let items = messages(in: .noise, category: category, search: search)
+        let grouped = Dictionary(grouping: items) { $0.from.address.lowercased() }
+        return grouped.compactMap { address, list -> SenderGroup? in
+            guard let latest = list.max(by: { $0.date < $1.date }) else { return nil }
+            return SenderGroup(address: address, name: latest.from.displayName, count: list.count,
+                               unread: list.filter { !$0.isRead }.count, latest: latest,
+                               unsubscribe: list.compactMap(\.unsubscribe).first, category: latest.category)
+        }
+        .sorted { ($0.count, $0.latest.date) > ($1.count, $1.latest.date) }
+    }
     var lastSync: Date? { snapshot.lastSync }
 
     func messages(in folder: MailFolder, category: MailCategory? = nil, search: String = "") -> [MailMessage] {
@@ -139,7 +178,7 @@ final class MailboxModel {
                 continue
             }
             let roles = snapshot.roles[account.id] ?? MailboxRoles()
-            for folder in [MailFolder.inbox, .spam, .sent] {
+            for folder in [MailFolder.inbox, .noise, .spam, .sent] {
                 guard let box = roles.serverName(for: folder) else { continue }
                 let filter = SpamFilter(model: snapshot.spamModel, lists: snapshot.senderLists)
                 var known: [UInt32: MailMessage] = [:]
@@ -153,7 +192,7 @@ final class MailboxModel {
                     break
                 }
             }
-            await fileFilteredSpam(account: account, password: password, roles: roles)
+            await fileFiltered(account: account, password: password, roles: roles)
         }
         snapshot.lastSync = Date()
         syncProblem = problems.first
@@ -186,23 +225,38 @@ final class MailboxModel {
         }
     }
 
-    /// Messages our filter caught while still in the server inbox get moved to the server's spam folder,
-    /// so your other devices stay clean too.
-    private func fileFilteredSpam(account: MailAccount, password: String, roles: MailboxRoles) async {
-        guard roles.spam != nil else { return }
-        let caught = snapshot.messages.filter { $0.accountID == account.id && $0.folder == .spam && $0.serverMailbox == roles.inbox }
-        for m in caught {
-            if let moved = try? await engine.move(m, to: .spam, account: account, password: password, roles: roles) {
-                relocate(m.id, mailbox: moved.mailbox, uid: moved.uid)
-            }
+    /// Noise and spam our filter caught while still in the server inbox get filed into folders on the server,
+    /// so the inbox stays clean on your other devices too (when "Tidy my server inbox" is on).
+    private func fileFiltered(account: MailAccount, password: String, roles: MailboxRoles) async {
+        guard tidyServer else { return }
+        let mine = snapshot.messages.filter { $0.accountID == account.id && $0.serverMailbox == roles.inbox }
+        let spam = mine.filter { $0.folder == .spam }
+        let noise = mine.filter { $0.folder == .noise }
+        if !spam.isEmpty, roles.spam != nil,
+           let moved = try? await engine.moveMany(spam, to: .spam, account: account, password: password, roles: roles) {
+            for (id, loc) in moved { relocate(id, mailbox: loc.mailbox, uid: loc.uid) }
         }
+        if !noise.isEmpty, let r = try? await noiseRoles(account, password: password),
+           let moved = try? await engine.moveMany(noise, to: .noise, account: account, password: password, roles: r) {
+            for (id, loc) in moved { relocate(id, mailbox: loc.mailbox, uid: loc.uid) }
+        }
+    }
+
+    /// Roles with a server Noise folder, creating it the first time it's needed.
+    private func noiseRoles(_ account: MailAccount, password: String) async throws -> MailboxRoles {
+        let roles = snapshot.roles[account.id] ?? MailboxRoles()
+        if roles.noise != nil { return roles }
+        let updated = try await engine.ensureNoiseFolder(account, password: password, roles: roles)
+        snapshot.roles[account.id] = updated
+        persist()
+        return updated
     }
 
     /// After a server move, point our cached copy at its new home (or drop it if the new UID is unknown).
     private func relocate(_ id: String, mailbox: String, uid: UInt32?) {
         guard let i = snapshot.messages.firstIndex(where: { $0.id == id }) else { return }
         guard let uid else {
-            if snapshot.messages[i].folder != .archive && snapshot.messages[i].folder != .trash {
+            if ![MailFolder.archive, .trash, .noise, .spam].contains(snapshot.messages[i].folder) {
                 snapshot.messages.remove(at: i)
             } else {
                 snapshot.messages[i].serverMailbox = mailbox
@@ -222,13 +276,13 @@ final class MailboxModel {
 
     private func smartSort() async {
         guard snapshot.smartSorting else { return }
-        let candidates = snapshot.messages
-            .filter { $0.folder == .inbox && $0.gist == nil }
-            .sorted { $0.date > $1.date }
-            .prefix(25)
-        guard !candidates.isEmpty, let results = await assist.triage(Array(candidates)) else { return }
+        let fresh = snapshot.messages.filter { $0.gist == nil }.sorted { $0.date > $1.date }
+        let inbox = fresh.filter { $0.folder == .inbox }
+        let noise = fresh.filter { $0.folder == .noise && !$0.isBulk }
+        let candidates = Array((inbox + noise).prefix(25))
+        guard !candidates.isEmpty, let results = await assist.triage(candidates) else { return }
         withAnimation(.easeInOut) {
-            AssistClient.apply(results, to: &snapshot.messages)
+            AssistClient.apply(results, to: &snapshot.messages, lists: snapshot.senderLists)
         }
         persist()
     }
@@ -249,6 +303,7 @@ final class MailboxModel {
         case .trash: label = "Moved to Trash"
         case .spam: label = "Marked as spam"
         case .notSpam, .toInbox: label = "Moved to Inbox"
+        case .toNoise: label = "Moved to Noise"
         case .snooze(let date): label = "Back " + Formatters.wake(date)
         case .unsnooze: label = "Back in Inbox"
         }
@@ -260,6 +315,7 @@ final class MailboxModel {
                 case .spam: m.folder = .spam; m.category = .spam
                 case .notSpam: m.folder = .inbox; m.category = m.category == .spam ? .everyday : m.category; m.spamReasons = []
                 case .toInbox: m.folder = .inbox
+                case .toNoise: m.folder = .noise; m.newSender = nil
                 case .snooze(let date): m.folder = .later; m.snoozedUntil = date
                 case .unsnooze: m.folder = .inbox; m.snoozedUntil = nil
                 }
@@ -337,6 +393,11 @@ final class MailboxModel {
                    let moved = try await engine.move(original, to: .inbox, account: account, password: password, roles: roles) {
                     relocate(original.id, mailbox: moved.mailbox, uid: moved.uid)
                 }
+            case .toNoise:
+                if let moved = try await engine.move(original, to: .noise, account: account, password: password,
+                                                     roles: try await noiseRoles(account, password: password)) {
+                    relocate(original.id, mailbox: moved.mailbox, uid: moved.uid)
+                }
             case .snooze, .unsnooze:
                 break // Snoozing is kept on this device; the message stays in your server inbox.
             }
@@ -374,6 +435,94 @@ final class MailboxModel {
     func unblock(_ sender: String) {
         snapshot.senderLists.blockedSenders.remove(sender)
         persist()
+    }
+
+    // MARK: Sender rules (always win over automatic sorting)
+
+    /// "Always put in Inbox", "Send to Noise" or "Block" for everything from this sender — past and future.
+    func setRule(_ rule: SenderLists.Rule, for address: String) {
+        commitPending()
+        let key = address.lowercased()
+        snapshot.senderLists.set(rule, for: key)
+        let target: MailFolder = rule == .inbox ? .inbox : rule == .noise ? .noise : .spam
+        var toMove: [MailMessage] = []
+        withAnimation(.spring(response: 0.35, dampingFraction: 0.85)) {
+            for i in snapshot.messages.indices where snapshot.messages[i].from.address.lowercased() == key {
+                snapshot.messages[i].newSender = nil
+                let f = snapshot.messages[i].folder
+                guard [MailFolder.inbox, .noise, .spam].contains(f), f != target else { continue }
+                toMove.append(snapshot.messages[i])
+                snapshot.messages[i].folder = target
+                if target == .spam { snapshot.messages[i].category = .spam }
+                else if snapshot.messages[i].category == .spam { snapshot.messages[i].category = target == .inbox ? .everyday : .newsletter }
+                if target == .inbox && !snapshot.messages[i].category.belongsInInbox { snapshot.messages[i].category = .everyday }
+            }
+        }
+        persist()
+        guard !toMove.isEmpty else { return }
+        Task { await serverMove(toMove, to: target) }
+    }
+
+    private func serverMove(_ messages: [MailMessage], to folder: MailFolder) async {
+        for (accountID, items) in Dictionary(grouping: messages, by: \.accountID) {
+            guard let account = snapshot.accounts.first(where: { $0.id == accountID }),
+                  let password = Keychain.read(account.id) else { continue }
+            var roles = snapshot.roles[account.id] ?? MailboxRoles()
+            if folder == .noise {
+                guard tidyServer, let r = try? await noiseRoles(account, password: password) else { continue }
+                roles = r
+            }
+            if let moved = try? await engine.moveMany(items, to: folder, account: account, password: password, roles: roles) {
+                for (id, loc) in moved { relocate(id, mailbox: loc.mailbox, uid: loc.uid) }
+                persist()
+            }
+        }
+    }
+
+    func clearRule(for address: String) {
+        let a = address.lowercased()
+        snapshot.senderLists.allowedSenders.remove(a)
+        snapshot.senderLists.noiseSenders.remove(a)
+        snapshot.senderLists.blockedSenders.remove(a)
+        persist()
+    }
+
+    enum UnsubscribeResult { case done, openPage(URL), unavailable }
+
+    /// Unsubscribes, then keeps anything else they send in Noise.
+    func unsubscribe(from address: String) async -> UnsubscribeResult {
+        let key = address.lowercased()
+        guard let sample = snapshot.messages.first(where: { $0.from.address.lowercased() == key && $0.unsubscribe != nil }),
+              let info = sample.unsubscribe,
+              let account = account(for: sample), let password = Keychain.read(account.id) else { return .unavailable }
+        let roles = snapshot.roles[account.id] ?? MailboxRoles()
+        let outcome = await engine.unsubscribe(info, account: account, password: password, roles: roles)
+        setRule(.noise, for: key)
+        switch outcome {
+        case .done:
+            unsubscribed.insert(key)
+            return .done
+        case .openPage(let url): return .openPage(url)
+        case .unavailable: return .unavailable
+        }
+    }
+
+    /// Senders unsubscribed during this session (for the "Unsubscribed" label).
+    var unsubscribed: Set<String> = []
+
+    /// Archives everything in Noise in one go.
+    func clearNoise() {
+        commitPending()
+        let items = snapshot.messages.filter { $0.folder == .noise }
+        guard !items.isEmpty else { return }
+        withAnimation {
+            for i in snapshot.messages.indices where snapshot.messages[i].folder == .noise {
+                snapshot.messages[i].folder = .archive
+                snapshot.messages[i].isRead = true
+            }
+        }
+        persist()
+        Task { await serverMove(items, to: .archive) }
     }
 
     // MARK: Reading

@@ -49,9 +49,11 @@ struct MessageRow: View {
                     .foregroundStyle(Palette.ink2)
                     .lineLimit(2)
                     .fixedSize(horizontal: false, vertical: true)
-                if message.category == .important || message.hasAttachments {
+                if message.category == .important || message.category == .alert || message.hasAttachments || message.isNewSender {
                     HStack(spacing: 6) {
+                        if message.category == .alert { Tag(text: "Account & money", color: Palette.color(for: .alert), symbol: "creditcard.fill") }
                         if message.category == .important { Tag(text: "Important", color: Palette.trash) }
+                        if message.isNewSender { Tag(text: "New sender", color: Palette.blue, symbol: "person.crop.circle.badge.questionmark") }
                         if message.hasAttachments { Tag(text: "Attachment", color: Palette.ink2, symbol: "paperclip") }
                     }
                     .padding(.top, 2)
@@ -119,6 +121,7 @@ struct UndoToast: View {
         case .trash: return "trash.fill"
         case .spam: return "xmark.shield.fill"
         case .notSpam, .toInbox, .unsnooze: return "tray.fill"
+        case .toNoise: return "tray.2.fill"
         case .snooze: return "clock.fill"
         }
     }
@@ -129,6 +132,7 @@ struct UndoToast: View {
         case .trash: return Palette.trash
         case .spam: return Palette.list
         case .notSpam, .toInbox, .unsnooze: return Palette.blue
+        case .toNoise: return Palette.list
         case .snooze: return Palette.snooze
         }
     }
@@ -160,6 +164,7 @@ struct EmptyState: View {
         switch folder {
         case .inbox: return "sun.max.fill"
         case .later: return "clock.fill"
+        case .noise: return "tray.2"
         case .archive: return "checkmark"
         case .spam: return "shield.lefthalf.filled"
         default: return folder.symbol
@@ -170,6 +175,7 @@ struct EmptyState: View {
         switch folder {
         case .inbox: return "All caught up."
         case .later: return "Nothing snoozed."
+        case .noise: return "No noise. Lovely."
         case .archive: return "Nothing archived yet."
         case .spam: return "No spam. Nice."
         default: return "Nothing here."
@@ -178,8 +184,9 @@ struct EmptyState: View {
 
     private var subtitle: String {
         switch folder {
-        case .inbox: return "Enjoy the quiet. New mail will appear here as it arrives."
+        case .inbox: return "Only people and money-or-security alerts make it here. Everything else waits in Noise."
         case .later: return "Swipe left on any email to bring it back when you’re ready."
+        case .noise: return "Newsletters, promotions and automated mail land here — never in your Inbox."
         case .archive: return "Swipe right on an email to archive it from your inbox."
         case .spam: return "Junk we catch lands here, with a plain-English reason why."
         default: return ""

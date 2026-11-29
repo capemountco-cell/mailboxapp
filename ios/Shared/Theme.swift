@@ -62,6 +62,7 @@ enum Palette {
     static func color(for category: MailCategory) -> Color {
         switch category {
         case .important: return trash
+        case .alert: return Color(hex: 0x1F7A4D)
         case .everyday: return blue
         case .newsletter: return list
         case .receipt: return archive
@@ -73,8 +74,9 @@ enum Palette {
         switch folder {
         case .inbox: return blue
         case .later: return snooze
+        case .noise: return list
         case .archive: return archive
-        case .spam: return list
+        case .spam: return ink2
         case .trash: return trash
         case .sent: return ink2
         }
@@ -94,6 +96,7 @@ extension MailFolder {
         switch self {
         case .inbox: return "tray.fill"
         case .later: return "clock.fill"
+        case .noise: return "tray.2.fill"
         case .archive: return "checkmark.circle.fill"
         case .spam: return "xmark.shield.fill"
         case .trash: return "trash.fill"
@@ -106,6 +109,7 @@ extension MailCategory {
     var symbol: String {
         switch self {
         case .important: return "star.fill"
+        case .alert: return "creditcard.fill"
         case .everyday: return "bubble.left.and.bubble.right.fill"
         case .newsletter: return "newspaper.fill"
         case .receipt: return "bag.fill"
@@ -311,7 +315,8 @@ enum Formatters {
 
     static func todayEyebrow(_ summary: InboxSummary) -> String {
         let day = Date().formatted(.dateTime.weekday(.wide))
-        if summary.important > 0 { return "\(day) · \(summary.important) important" }
+        let needs = summary.important + summary.alerts
+        if needs > 0 { return "\(day) · \(needs) need you" }
         if summary.unread > 0 { return "\(day) · \(summary.unread) new" }
         return "\(day) · all caught up"
     }

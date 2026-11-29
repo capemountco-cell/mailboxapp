@@ -11,7 +11,7 @@ struct RootView: View {
     @State private var draft: ComposeDraft?
     @State private var showSettings = false
 
-    private let folders: [MailFolder] = [.later, .inbox, .archive, .spam]
+    private let folders: [MailFolder] = [.later, .inbox, .noise, .archive]
 
     var body: some View {
         @Bindable var model = model
@@ -26,12 +26,29 @@ struct RootView: View {
                     .padding(.bottom, 10)
                 if folder == .inbox && search.isEmpty {
                     CategoryBar(category: $category).padding(.bottom, 6)
+                    ScreenerStrip(onOpen: { path.append($0.id) })
+                }
+                if folder == .spam {
+                    Button { withAnimation { folder = .noise } } label: {
+                        Label("Back to Noise", systemImage: "chevron.left")
+                            .font(.system(.subheadline, weight: .semibold))
+                            .frame(minHeight: 44)
+                    }
+                    .buttonStyle(.plain)
+                    .foregroundStyle(Palette.ink)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, Metrics.gutter)
                 }
                 if let problem = model.syncProblem {
                     ProblemBanner(text: problem) { model.syncProblem = nil }
                 }
-                MailList(messages: model.messages(in: folder, category: folder == .inbox ? category : nil, search: search),
-                         folder: folder, selection: .constant(nil), onSnooze: { snoozing = $0 })
+                if folder == .noise {
+                    NoiseView(search: search, onOpen: { path.append($0.id) },
+                              onShowSpam: { withAnimation { folder = .spam } })
+                } else {
+                    MailList(messages: model.messages(in: folder, category: folder == .inbox ? category : nil, search: search),
+                             folder: folder, selection: .constant(nil), onSnooze: { snoozing = $0 })
+                }
             }
             .background(Palette.cream.ignoresSafeArea())
             .toolbar(.hidden, for: .navigationBar)
@@ -128,7 +145,7 @@ struct FolderSwitcher: View {
     private func badge(_ f: MailFolder) -> Int {
         switch f {
         case .later: return model.count(.later, unreadOnly: false)
-        case .spam: return model.count(.spam)
+        case .noise: return model.count(.noise)
         default: return 0
         }
     }

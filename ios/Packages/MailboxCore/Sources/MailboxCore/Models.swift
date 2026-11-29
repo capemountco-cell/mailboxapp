@@ -2,12 +2,13 @@ import Foundation
 
 /// Where a message lives, from the user's point of view.
 public enum MailFolder: String, Codable, CaseIterable, Sendable, Hashable {
-    case inbox, later, archive, spam, trash, sent
+    case inbox, later, noise, archive, spam, trash, sent
 
     public var title: String {
         switch self {
         case .inbox: return "Inbox"
         case .later: return "Later"
+        case .noise: return "Noise"
         case .archive: return "Archive"
         case .spam: return "Spam"
         case .trash: return "Trash"
@@ -18,16 +19,51 @@ public enum MailFolder: String, Codable, CaseIterable, Sendable, Hashable {
 
 /// The sorting bucket shown as chips in the inbox.
 public enum MailCategory: String, Codable, CaseIterable, Sendable, Hashable {
-    case important, everyday, newsletter, receipt, spam
+    case important, alert, everyday, newsletter, receipt, spam
 
     public var title: String {
         switch self {
         case .important: return "Important"
-        case .everyday: return "Everyday"
+        case .alert: return "Account & money"
+        case .everyday: return "People"
         case .newsletter: return "Newsletters"
         case .receipt: return "Receipts"
         case .spam: return "Spam"
         }
+    }
+
+    /// Categories that belong in the Inbox. Everything else is Noise or Spam.
+    public var belongsInInbox: Bool { self == .important || self == .alert || self == .everyday }
+}
+
+/// Parsed List-Unsubscribe / List-Unsubscribe-Post headers.
+public struct UnsubscribeInfo: Codable, Hashable, Sendable {
+    public var web: URL?
+    public var mailto: String?
+    /// RFC 8058: a single POST unsubscribes, no web page needed.
+    public var oneClick: Bool
+
+    public init(web: URL? = nil, mailto: String? = nil, oneClick: Bool = false) {
+        self.web = web
+        self.mailto = mailto
+        self.oneClick = oneClick
+    }
+
+    public static func parse(_ header: String?, post: String?) -> UnsubscribeInfo? {
+        guard let header, !header.isEmpty else { return nil }
+        var info = UnsubscribeInfo()
+        var rest = Substring(header)
+        while let lt = rest.firstIndex(of: "<"), let gt = rest[lt...].firstIndex(of: ">") {
+            let item = rest[rest.index(after: lt)..<gt].trimmingCharacters(in: .whitespaces)
+            if item.lowercased().hasPrefix("mailto:"), info.mailto == nil {
+                info.mailto = String(item.dropFirst("mailto:".count))
+            } else if item.lowercased().hasPrefix("https://") || item.lowercased().hasPrefix("http://"), info.web == nil {
+                info.web = URL(string: item)
+            }
+            rest = rest[rest.index(after: gt)...]
+        }
+        info.oneClick = info.web != nil && (post ?? "").lowercased().contains("list-unsubscribe=one-click")
+        return (info.web == nil && info.mailto == nil) ? nil : info
     }
 }
 
@@ -85,6 +121,11 @@ public struct MailMessage: Codable, Hashable, Identifiable, Sendable {
     public var references: [String]
     public var hasAttachments: Bool
     public var isBulk: Bool
+    /// How to unsubscribe, when the sender offers it.
+    public var unsubscribe: UnsubscribeInfo?
+    /// First time we've seen this person (shown in the screener). Optional for older saved data.
+    public var newSender: Bool?
+    public var isNewSender: Bool { newSender ?? false }
     /// Plain-language reasons the filter flagged this message.
     public var spamReasons: [String]
 
@@ -94,7 +135,8 @@ public struct MailMessage: Codable, Hashable, Identifiable, Sendable {
         subject: String, date: Date, snippet: String, isRead: Bool = false, isFlagged: Bool = false,
         folder: MailFolder = .inbox, category: MailCategory = .everyday, spamScore: Double = 0,
         gist: String? = nil, snoozedUntil: Date? = nil, references: [String] = [],
-        hasAttachments: Bool = false, isBulk: Bool = false, spamReasons: [String] = []
+        hasAttachments: Bool = false, isBulk: Bool = false, spamReasons: [String] = [],
+        unsubscribe: UnsubscribeInfo? = nil, newSender: Bool? = nil
     ) {
         self.id = id
         self.accountID = accountID
@@ -119,6 +161,8 @@ public struct MailMessage: Codable, Hashable, Identifiable, Sendable {
         self.hasAttachments = hasAttachments
         self.isBulk = isBulk
         self.spamReasons = spamReasons
+        self.unsubscribe = unsubscribe
+        self.newSender = newSender
     }
 }
 

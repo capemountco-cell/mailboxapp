@@ -60,8 +60,58 @@ public struct SenderLists: Codable, Sendable, Equatable {
     public var blockedDomains: Set<String> = []
     /// Addresses the user has sent mail to — trusted automatically.
     public var contacts: Set<String> = []
+    /// Senders the user wants kept out of the Inbox (but not treated as spam).
+    public var noiseSenders: Set<String> = []
+    public var noiseDomains: Set<String> = []
 
     public init() {}
+
+    enum CodingKeys: String, CodingKey {
+        case allowedSenders, blockedSenders, allowedDomains, blockedDomains, contacts, noiseSenders, noiseDomains
+    }
+
+    /// Tolerates fields missing from older saved data.
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        allowedSenders = try c.decodeIfPresent(Set<String>.self, forKey: .allowedSenders) ?? []
+        blockedSenders = try c.decodeIfPresent(Set<String>.self, forKey: .blockedSenders) ?? []
+        allowedDomains = try c.decodeIfPresent(Set<String>.self, forKey: .allowedDomains) ?? []
+        blockedDomains = try c.decodeIfPresent(Set<String>.self, forKey: .blockedDomains) ?? []
+        contacts = try c.decodeIfPresent(Set<String>.self, forKey: .contacts) ?? []
+        noiseSenders = try c.decodeIfPresent(Set<String>.self, forKey: .noiseSenders) ?? []
+        noiseDomains = try c.decodeIfPresent(Set<String>.self, forKey: .noiseDomains) ?? []
+    }
+
+    /// The user explicitly wants this sender in the Inbox (or writes to them).
+    public func isInboxSender(_ a: EmailAddress) -> Bool {
+        let addr = a.address.lowercased()
+        return allowedSenders.contains(addr) || allowedDomains.contains(a.domain) || contacts.contains(addr)
+    }
+
+    public func isNoiseSender(_ a: EmailAddress) -> Bool {
+        noiseSenders.contains(a.address.lowercased()) || noiseDomains.contains(a.domain)
+    }
+
+    public enum Rule: String, Sendable { case inbox, noise, block }
+
+    /// Sets the one rule for a sender, clearing any other. Rules always win over automatic sorting.
+    public mutating func set(_ rule: Rule, for address: String) {
+        let a = address.lowercased()
+        allowedSenders.remove(a); noiseSenders.remove(a); blockedSenders.remove(a)
+        switch rule {
+        case .inbox: allowedSenders.insert(a)
+        case .noise: noiseSenders.insert(a)
+        case .block: blockedSenders.insert(a)
+        }
+    }
+
+    public func rule(for address: String) -> Rule? {
+        let a = address.lowercased()
+        if blockedSenders.contains(a) { return .block }
+        if allowedSenders.contains(a) { return .inbox }
+        if noiseSenders.contains(a) { return .noise }
+        return nil
+    }
 
     public func isAllowed(_ a: EmailAddress) -> Bool {
         let addr = a.address.lowercased()
@@ -242,14 +292,7 @@ public struct SpamFilter: Sendable {
     public mutating func learn(_ message: MailMessage, isSpam: Bool) {
         let t = Self.tokens(subject: message.subject, body: message.snippet, from: message.from)
         model.learn(tokens: t, isSpam: isSpam)
-        let addr = message.from.address.lowercased()
-        if isSpam {
-            lists.allowedSenders.remove(addr)
-            lists.blockedSenders.insert(addr)
-        } else {
-            lists.blockedSenders.remove(addr)
-            lists.allowedSenders.insert(addr)
-        }
+        lists.set(isSpam ? .block : .inbox, for: message.from.address)
     }
 }
 

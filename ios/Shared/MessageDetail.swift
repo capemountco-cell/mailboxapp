@@ -12,6 +12,7 @@ import AppKit
 struct MessageDetail: View {
     @Environment(MailboxModel.self) private var model
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.openURL) private var openURL
     let messageID: String
     var onSnooze: (MailMessage) -> Void
     var onReply: (MailMessage, String?) -> Void
@@ -49,6 +50,8 @@ struct MessageDetail: View {
                 VStack(alignment: .leading, spacing: 22) {
                     header(message)
                     if message.folder == .spam { spamCard(message) }
+                    if message.isNewSender { screenerCard(message) }
+                    if message.unsubscribe != nil && message.folder != .spam { unsubscribeCard(message) }
                     if let gist = message.gist, message.folder != .spam {
                         Card {
                             VStack(alignment: .leading, spacing: 6) {
@@ -71,6 +74,18 @@ struct MessageDetail: View {
         .navigationBarTitleDisplayMode(.inline)
         #endif
         .toolbar {
+            ToolbarItem(placement: .primaryAction) {
+                Menu {
+                    Section("Everything from \(message.from.displayName)") {
+                        Button { model.setRule(.inbox, for: message.from.address) } label: { Label("Always put in Inbox", systemImage: "tray") }
+                        Button { model.setRule(.noise, for: message.from.address); dismiss() } label: { Label("Always send to Noise", systemImage: "tray.2") }
+                        Button(role: .destructive) { model.setRule(.block, for: message.from.address); dismiss() } label: { Label("Block sender", systemImage: "hand.raised") }
+                    }
+                } label: {
+                    Image(systemName: "person.crop.circle.badge.checkmark").foregroundStyle(Palette.ink)
+                }
+                .accessibilityLabel("Sender options")
+            }
             ToolbarItem(placement: .primaryAction) {
                 Button { model.toggleFlag(message) } label: {
                     Image(systemName: message.isFlagged ? "star.fill" : "star")
@@ -113,6 +128,41 @@ struct MessageDetail: View {
                     .lineLimit(2)
             }
         }
+    }
+
+    private func screenerCard(_ m: MailMessage) -> some View {
+        Card {
+            VStack(alignment: .leading, spacing: 12) {
+                Eyebrow(text: "First email from \(m.from.displayName)", color: Palette.blue)
+                Text("Want their emails in your Inbox?").font(.system(.body, weight: .semibold)).foregroundStyle(Palette.ink)
+                HStack(spacing: 8) {
+                    Button("Yes") { model.setRule(.inbox, for: m.from.address) }.buttonStyle(SmallActionStyle(kind: .dark))
+                    Button("Noise") { model.setRule(.noise, for: m.from.address); dismiss() }.buttonStyle(SmallActionStyle(kind: .light))
+                    Button("Block") { model.setRule(.block, for: m.from.address); dismiss() }.buttonStyle(SmallActionStyle(kind: .light))
+                }
+            }
+        }
+    }
+
+    private func unsubscribeCard(_ m: MailMessage) -> some View {
+        HStack(spacing: 12) {
+            Image(systemName: "envelope.badge.shield.half.filled").foregroundStyle(Palette.list)
+            Text(model.unsubscribed.contains(m.from.address.lowercased()) ? "Unsubscribed. Anything else they send stays in Noise." : "Don’t want these?")
+                .font(.system(.subheadline, weight: .medium)).foregroundStyle(Palette.ink)
+            Spacer()
+            if !model.unsubscribed.contains(m.from.address.lowercased()) {
+                Button("Unsubscribe") {
+                    Task {
+                        if case .openPage(let url) = await model.unsubscribe(from: m.from.address) { openURL(url) }
+                    }
+                }
+                .buttonStyle(SmallActionStyle(kind: .dark))
+                .frame(width: 140)
+            }
+        }
+        .padding(14)
+        .background(Palette.paper, in: RoundedRectangle(cornerRadius: Metrics.radius, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: Metrics.radius, style: .continuous).strokeBorder(Palette.hairline))
     }
 
     private func spamCard(_ m: MailMessage) -> some View {

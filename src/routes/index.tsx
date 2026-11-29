@@ -26,14 +26,14 @@ const features = [
   {
     icon: ShieldCheck,
     color: "#C48A58",
-    title: "Spam that actually stays out",
-    body: "A filter that runs on your device, checks sender signatures, spots look-alike brands and learns from every tap — and tells you why in plain English.",
+    title: "Only what matters gets in",
+    body: "Newsletters, promotions and daily blasts wait in Noise — with one-tap unsubscribe. Bank, security and account alerts always get through. Scams go to Spam, with the reason in plain English.",
   },
   {
     icon: Star,
     color: "#E5533D",
-    title: "Important first",
-    body: "Mail from people you write to floats up. Newsletters and receipts get their own calm shelves.",
+    title: "A screener for strangers",
+    body: "The first email from someone new waits for a yes or no. Your rules for a sender always win — past and future mail.",
   },
   {
     icon: Clock,

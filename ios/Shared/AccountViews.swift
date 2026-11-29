@@ -34,8 +34,8 @@ struct OnboardingView: View {
                     .padding(.top, 16)
                     .frame(maxWidth: 420, alignment: .leading)
                 VStack(alignment: .leading, spacing: 14) {
-                    feature("xmark.shield.fill", Palette.list, "Spam filtered on your device, with reasons you can read")
-                    feature("star.fill", Palette.trash, "Important mail sorted to the top")
+                    feature("tray.2.fill", Palette.list, "Newsletters and promotions kept out of your Inbox")
+                    feature("creditcard.fill", Palette.color(for: .alert), "Bank, security and account alerts always get through")
                     feature("clock.fill", Palette.snooze, "Snooze anything until the right time")
                 }
                 .padding(.vertical, 28)
@@ -283,7 +283,7 @@ struct SettingsView: View {
                         .buttonStyle(PillButtonStyle(kind: .secondary))
                 }
 
-                section("Sorting") {
+                section("Smart sorting") {
                     Toggle(isOn: $model.smartSorting) {
                         VStack(alignment: .leading, spacing: 4) {
                             Text("Smart sorting & summaries").font(.system(.body, weight: .semibold)).foregroundStyle(Palette.ink)
@@ -295,24 +295,21 @@ struct SettingsView: View {
                     .tint(Palette.blue)
                 }
 
-                section("Blocked senders") {
-                    if model.blockedSenders.isEmpty {
-                        Text("No one yet. Swipe left and tap Spam on an email to block its sender.")
-                            .font(.system(.subheadline)).foregroundStyle(Palette.ink2)
-                    } else {
-                        ForEach(model.blockedSenders, id: \.self) { sender in
-                            HStack {
-                                Text(sender).font(.system(.subheadline)).foregroundStyle(Palette.ink).lineLimit(1)
-                                Spacer()
-                                Button("Unblock") { model.unblock(sender) }
-                                    .font(.system(.subheadline, weight: .semibold))
-                                    .foregroundStyle(Palette.blue)
-                                    .frame(minWidth: 44, minHeight: 44)
-                                    .buttonStyle(.plain)
-                            }
+                section("Filtering") {
+                    Toggle(isOn: $model.tidyServer) {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text("Tidy my inbox everywhere").font(.system(.body, weight: .semibold)).foregroundStyle(Palette.ink)
+                            Text("Files Noise into a “Noise” folder (a label on Gmail) and spam into Spam on your mail server, so the web and your other apps stay clean too. Nothing is deleted.")
+                                .font(.system(.footnote)).foregroundStyle(Palette.ink2)
+                                .fixedSize(horizontal: false, vertical: true)
                         }
                     }
+                    .tint(Palette.blue)
                 }
+
+                ruleSection("Always in Inbox", senders: model.inboxSenders, empty: "Senders you say yes to appear here.")
+                ruleSection("Always in Noise", senders: model.noiseSenders, empty: "Senders you send to Noise or unsubscribe from appear here.")
+                ruleSection("Blocked", senders: model.blockedSenders, empty: "No one yet. Blocked senders go straight to Spam.")
 
                 #if os(macOS)
                 section("Mac") { LaunchAtLoginToggle() }
@@ -354,6 +351,26 @@ struct SettingsView: View {
         }
     }
 
+    private func ruleSection(_ title: String, senders: [String], empty: String) -> some View {
+        section(title) {
+            if senders.isEmpty {
+                Text(empty).font(.system(.subheadline)).foregroundStyle(Palette.ink2)
+            } else {
+                ForEach(senders, id: \.self) { sender in
+                    HStack {
+                        Text(sender).font(.system(.subheadline)).foregroundStyle(Palette.ink).lineLimit(1)
+                        Spacer()
+                        Button("Remove") { model.clearRule(for: sender) }
+                            .font(.system(.subheadline, weight: .semibold))
+                            .foregroundStyle(Palette.blue)
+                            .frame(minWidth: 44, minHeight: 44)
+                            .buttonStyle(.plain)
+                    }
+                }
+            }
+        }
+    }
+
     private func section<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             Eyebrow(text: title)
@@ -370,7 +387,8 @@ struct PrivacyView: View {
                 DisplayTitle(text: "Your email stays yours.", size: 30)
                 item("Your password", "Mailbox uses an app password that you create. It’s stored in your device’s secure Keychain and only ever sent to your email provider (like Google or Apple) to sign in.")
                 item("Your email", "Mailbox connects straight from your device to your email provider. Your messages are stored on your device so the app is fast — never on our servers.")
-                item("Spam filtering", "The spam filter runs on your device. When you mark something as spam or not spam, it learns on your device.")
+                item("Filtering", "The filter that decides between Inbox, Noise and Spam runs on your device, and learns on your device from your choices. If “Tidy my inbox everywhere” is on, Mailbox moves Noise and Spam into folders in your own email account so other apps stay clean — nothing is deleted.")
+                item("Unsubscribing", "When you tap Unsubscribe, Mailbox uses the sender’s own unsubscribe link or address, sent from your device. Some senders ask you to confirm on their website.")
                 item("Smart sorting (optional)", "If Smart sorting is on, the sender, subject and a short preview (up to about 600 characters) of new emails — plus the text of an email you open, for quick replies — are sent securely to Mailbox’s server to double-check spam, write one-line summaries and suggest replies. This text is processed to give you an answer and isn’t stored by Mailbox or used for advertising. Turn it off any time in Settings and nothing leaves your device except the connection to your email provider.")
                 item("Tracking", "Emails are shown as plain text by default so senders can’t see when you open them. Images and the original design load only if you ask.")
                 item("Notifications", "Only used to tell you when a snoozed email comes back, and only if you allow it.")

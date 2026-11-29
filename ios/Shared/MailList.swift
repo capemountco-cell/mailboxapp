@@ -57,7 +57,7 @@ struct MailList: View {
         case .later:
             Button { model.perform(.unsnooze, on: m) } label: { Label("Inbox", systemImage: "tray.fill") }
                 .tint(Palette.blue)
-        case .archive:
+        case .archive, .noise:
             Button { model.perform(.toInbox, on: m) } label: { Label("Inbox", systemImage: "tray.fill") }
                 .tint(Palette.blue)
         default:
@@ -69,7 +69,12 @@ struct MailList: View {
     }
 
     @ViewBuilder private func trailingActions(_ m: MailMessage) -> some View {
-        if folder != .spam {
+        if folder == .inbox || folder == .later {
+            Button { onSnooze(m) } label: { Label("Later", systemImage: "clock.fill") }
+                .tint(Palette.snooze)
+            Button { model.perform(.toNoise, on: m) } label: { Label("Noise", systemImage: "tray.2.fill") }
+                .tint(Palette.list)
+        } else if folder != .spam {
             Button { onSnooze(m) } label: { Label("Later", systemImage: "clock.fill") }
                 .tint(Palette.snooze)
             Button { model.perform(.spam, on: m) } label: { Label("Spam", systemImage: "xmark.shield.fill") }
@@ -88,6 +93,11 @@ struct MailList: View {
         }
         Button { model.toggleFlag(m) } label: { Label(m.isFlagged ? "Unstar" : "Star", systemImage: "star") }
         Divider()
+        Menu {
+            Button { model.setRule(.inbox, for: m.from.address) } label: { Label("Always put in Inbox", systemImage: "tray") }
+            Button { model.setRule(.noise, for: m.from.address) } label: { Label("Always send to Noise", systemImage: "tray.2") }
+            Button(role: .destructive) { model.setRule(.block, for: m.from.address) } label: { Label("Block sender", systemImage: "hand.raised") }
+        } label: { Label("Everything from \(m.from.displayName)…", systemImage: "person.crop.circle") }
         if m.folder == .spam {
             Button { model.perform(.notSpam, on: m) } label: { Label("Not Spam", systemImage: "tray") }
         } else {
@@ -106,7 +116,7 @@ struct CategoryBar: View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
                 Chip(title: "All", count: model.count(.inbox), selected: category == nil) { category = nil }
-                ForEach([MailCategory.important, .everyday, .newsletter, .receipt], id: \.self) { c in
+                ForEach([MailCategory.important, .alert, .everyday], id: \.self) { c in
                     Chip(title: c.title, count: model.count(.inbox, category: c), color: Palette.color(for: c),
                          selected: category == c) { category = (category == c ? nil : c) }
                 }

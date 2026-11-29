@@ -24,9 +24,9 @@ struct MenuBarPanel: View {
 
             if model.hasAccounts {
                 LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
-                    StatTile(title: "Important", value: summary.important, symbol: "star.fill", color: Palette.trash)
-                    StatTile(title: "Everyday", value: summary.everyday, symbol: "bubble.left.and.bubble.right.fill", color: Palette.blue)
-                    StatTile(title: "Newsletters", value: summary.newsletters, symbol: "newspaper.fill", color: Palette.list)
+                    StatTile(title: "Need you", value: summary.important + summary.alerts, symbol: "star.fill", color: Palette.trash)
+                    StatTile(title: "Account & money", value: summary.alerts, symbol: "creditcard.fill", color: Palette.color(for: .alert))
+                    StatTile(title: "Kept out today", value: summary.keptOutToday, symbol: "tray.2.fill", color: Palette.list)
                     StatTile(title: "Spam blocked today", value: summary.spamCaughtToday, symbol: "xmark.shield.fill", color: Palette.archive)
                 }
 

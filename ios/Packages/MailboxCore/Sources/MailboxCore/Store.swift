@@ -9,6 +9,8 @@ public struct MailboxSnapshot: Codable, Sendable, Equatable {
     public var senderLists = SenderLists()
     public var smartSorting = true
     public var lastSync: Date?
+    /// Also file Noise and Spam into folders on the mail server, so other apps stay clean. nil = on.
+    public var tidyServer: Bool?
 
     public init() {}
 }
