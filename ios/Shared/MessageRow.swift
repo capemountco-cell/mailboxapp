@@ -76,6 +76,7 @@ struct MacMessageRow: View {
     var onArchive: () -> Void = {}
     var onLater: () -> Void = {}
     @State private var hovering = false
+    private var files: [AttachmentInfo] { message.attachments ?? [] }
 
     private var tag: (String, Color, Color)? {
         if message.folder == .later, let until = message.snoozedUntil { return ("Back \(Formatters.wake(until))", Palette.snoozeInk, Palette.snoozeTint) }
@@ -122,7 +123,7 @@ struct MacMessageRow: View {
                     .font(.system(size: 13.5))
                     .foregroundStyle(Palette.ink2)
                     .lineLimit(1)
-                if tag != nil || !message.attachments.isEmpty {
+                if tag != nil || !files.isEmpty {
                     HStack(spacing: 6) {
                         if let tag {
                             Text(tag.0)
@@ -132,10 +133,10 @@ struct MacMessageRow: View {
                                 .frame(height: 22)
                                 .background(tag.2, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
                         }
-                        if let file = message.attachments.first {
+                        if let file = files.first {
                             HStack(spacing: 4) {
                                 Image(systemName: "paperclip").font(.system(size: 10, weight: .semibold))
-                                Text(message.attachments.count > 1 ? "\(file.filename) +\(message.attachments.count - 1)" : file.filename)
+                                Text(files.count > 1 ? "\(file.filename) +\(files.count - 1)" : file.filename)
                                     .lineLimit(1)
                             }
                             .font(.system(size: 11.5))
