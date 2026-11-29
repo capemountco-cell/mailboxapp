@@ -106,7 +106,7 @@ public final class DraftStore: @unchecked Sendable {
         var d = draft
         let previous = loadUnlocked(d.id)
         d.versions = previous?.versions ?? d.versions
-        let changed = previous.map { $0.body != d.body || $0.subject != d.subject } ?? true
+        let changed = previous.map { $0.body != d.body || $0.subject != d.subject || $0.to != d.to || $0.cc != d.cc } ?? true
         if changed { d.updatedAt = now }
         if changed, !d.body.isEmpty || !d.subject.isEmpty {
             let last = d.versions.last

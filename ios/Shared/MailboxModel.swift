@@ -581,32 +581,39 @@ final class MailboxModel {
         }
     }
 
-    /// Copies the draft to the account's Drafts folder at most every 15 seconds (or right away when leaving the app).
+    /// Copies the draft to the account's Drafts folder within 5 seconds of a change (or right away when leaving the app).
     func syncDraftSoon(_ id: UUID, immediately: Bool = false) {
         if !immediately, draftSyncTasks[id] != nil { return }
         draftSyncTasks[id]?.cancel()
         draftSyncTasks[id] = Task { [weak self] in
-            if !immediately { try? await Task.sleep(nanoseconds: 15_000_000_000) }
+            if !immediately { try? await Task.sleep(nanoseconds: 5_000_000_000) }
             guard !Task.isCancelled else { return }
-            await self?.pushDraft(id)
+            let uploaded = await self?.pushDraft(id) ?? false
             self?.draftSyncTasks[id] = nil
+            // Typed more while it was uploading? Send that too, so the account copy is never behind.
+            // (If offline, the copy on the device is still saved; we try again on the next change.)
+            if uploaded, let self, let d = self.draftStore.load(id), d.needsServerSync {
+                self.syncDraftSoon(id)
+            }
         }
     }
 
-    private func pushDraft(_ id: UUID) async {
+    @discardableResult
+    private func pushDraft(_ id: UUID) async -> Bool {
         guard var d = draftStore.load(id), d.needsServerSync,
               let account = snapshot.accounts.first(where: { $0.id == d.accountID }) ?? snapshot.accounts.first,
-              let password = Keychain.read(account.id) else { return }
+              let password = Keychain.read(account.id) else { return false }
         let roles = snapshot.roles[account.id] ?? MailboxRoles()
-        guard roles.drafts != nil else { return }
+        guard roles.drafts != nil else { return false }
         let started = Date()
-        guard let result = try? await engine.saveDraftToServer(d, account: account, password: password, roles: roles) else { return }
+        guard let result = try? await engine.saveDraftToServer(d, account: account, password: password, roles: roles) else { return false }
         // Re-read: the person may have kept typing while we uploaded.
         d = draftStore.load(id) ?? d
         d.serverMailbox = result.mailbox
         d.serverUID = result.uid
         d.serverSyncedAt = started
         draftStore.save(d)
+        return true
     }
 
     // MARK: Search (matching runs on the device)

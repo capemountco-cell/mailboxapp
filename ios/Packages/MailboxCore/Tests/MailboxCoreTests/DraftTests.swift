@@ -20,6 +20,19 @@ final class DraftTests: XCTestCase {
         XCTAssertEqual(reopened.all().map(\.id), [d.id])
     }
 
+    func testChangingOnlyTheRecipientStillNeedsUploading() {
+        let store = tempStore()
+        var d = Draft(to: "a@b.com", subject: "Hello")
+        d.body = "Hi"
+        d = store.save(d, now: Date(timeIntervalSince1970: 1_000))
+        d.serverSyncedAt = Date(timeIntervalSince1970: 1_001)
+        d = store.save(d, now: Date(timeIntervalSince1970: 1_001))
+        XCTAssertFalse(d.needsServerSync)
+        d.to = "c@d.com"
+        d = store.save(d, now: Date(timeIntervalSince1970: 1_005))
+        XCTAssertTrue(d.needsServerSync)
+    }
+
     func testCrashRecoveryReopensTheOpenDraft() {
         let store = tempStore()
         var d = Draft(to: "a@b.com", subject: "Hello")
