@@ -78,6 +78,17 @@ public struct AssistClient: Sendable {
         return replies
     }
 
+    /// Turns a plain-English search into structured filters. Only the typed words are sent, never email.
+    public func understand(search text: String, now: Date = Date(), timeZone: TimeZone = .current) async -> SearchQuery? {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.timeZone = timeZone
+        f.dateFormat = "yyyy-MM-dd EEEE"
+        guard let json = await post(["task": "search", "query": String(text.prefix(300)), "today": f.string(from: now)]),
+              let s = json["search"] as? [String: Any] else { return nil }
+        return SearchQuery.fromServer(s, text: text, timeZone: timeZone)
+    }
+
     /// Applies server results. Your own sender rules always win; the server can't demote an alert,
     /// can only move clean mail to Spam when the device was already unsure, and can rescue a missed alert from Noise.
     public static func apply(_ results: [Result], to messages: inout [MailMessage], lists: SenderLists = SenderLists()) {

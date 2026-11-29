@@ -16,7 +16,7 @@ struct SnoozePicker: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
                 VStack(alignment: .leading, spacing: 6) {
-                    Eyebrow(text: "Snooze", color: Palette.snooze)
+                    Eyebrow(text: "Snooze", color: Palette.snoozeInk)
                     DisplayTitle(text: "Bring it back…", size: 28)
                     Text(message.subject).font(.system(.subheadline)).foregroundStyle(Palette.ink2).lineLimit(1)
                 }
@@ -75,7 +75,7 @@ struct SnoozePicker: View {
             }
             .padding(Metrics.gutter)
         }
-        .background(Palette.cream)
+        .background(Palette.chrome)
         .presentationDetents([.medium, .large])
         .presentationDragIndicator(.visible)
         #if os(macOS)
@@ -103,7 +103,7 @@ struct NotificationPrimer: View {
                 .buttonStyle(PillButtonStyle(kind: .secondary))
         }
         .padding(28)
-        .background(Palette.cream)
+        .background(Palette.chrome)
         .presentationDetents([.medium])
         #if os(macOS)
         .frame(width: 420)
@@ -114,7 +114,9 @@ struct NotificationPrimer: View {
 // MARK: - Compose
 
 struct ComposeDraft: Identifiable {
-    let id = UUID()
+    var id = UUID()
+    /// True when this draft was reopened after the app closed unexpectedly.
+    var recovered = false
     var to = ""
     var cc = ""
     var subject = ""
@@ -122,6 +124,30 @@ struct ComposeDraft: Identifiable {
     var inReplyTo: String?
     var references: [String] = []
     var accountID: String?
+
+    init() {}
+
+    /// Reopens a saved draft.
+    init(_ d: Draft, recovered: Bool = false) {
+        id = d.id
+        to = d.to
+        cc = d.cc
+        subject = d.subject
+        body = d.body
+        inReplyTo = d.inReplyTo
+        references = d.references
+        accountID = d.accountID
+        self.recovered = recovered
+    }
+
+    static func forward(_ m: MailMessage, body: String) -> ComposeDraft {
+        var d = ComposeDraft()
+        d.subject = MessageComposer.forwardSubject(m.subject)
+        let header = "\n\n---------- Forwarded message ----------\nFrom: \(m.from.displayName) <\(m.from.address)>\nDate: \(m.date.formatted(date: .abbreviated, time: .shortened))\nSubject: \(m.subject)\n\n"
+        d.body = header + body
+        d.accountID = m.accountID
+        return d
+    }
 
     static func reply(to m: MailMessage, quick: String?, quoted: String) -> ComposeDraft {
         var d = ComposeDraft()
@@ -142,9 +168,25 @@ struct ComposeView: View {
     @State private var showCc = false
     @State private var sending = false
     @State private var problem: String?
+    @State private var savedAt: Date?
+    @State private var versions: [DraftVersion] = []
+    @State private var showVersions = false
+    @State private var showRecoveredBanner = false
+    @State private var confirmDiscard = false
+    @State private var sent = false
     @FocusState private var focus: Field?
+    @Environment(\.scenePhase) private var scenePhase
 
     enum Field { case to, cc, subject, body }
+
+    /// Saves to the device on every change (a few kilobytes, instant), so nothing is ever lost.
+    private func saveNow() {
+        guard !sent else { return }
+        if let saved = model.saveDraft(draft) {
+            savedAt = saved.updatedAt
+            versions = saved.versions
+        }
+    }
 
     private var account: MailAccount? {
         model.accounts.first { $0.id == draft.accountID } ?? model.accounts.first
@@ -199,7 +241,19 @@ struct ComposeView: View {
             #endif
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") { dismiss() }
+                    // Closing keeps the draft. Only sending (or Delete draft) removes it.
+                    Button("Close") { saveNow(); dismiss() }
+                }
+                ToolbarItem(placement: .principal) {
+                    SaveStatus(savedAt: savedAt, blank: draft.to.isEmpty && draft.subject.isEmpty && draft.body.isEmpty)
+                }
+                ToolbarItem(placement: .primaryAction) {
+                    Menu {
+                        Button { showVersions = true } label: { Label("Earlier versions", systemImage: "clock.arrow.circlepath") }
+                            .disabled(versions.count < 2)
+                        Button(role: .destructive) { confirmDiscard = true } label: { Label("Delete draft", systemImage: "trash") }
+                    } label: { Image(systemName: "ellipsis.circle") }
+                    .accessibilityLabel("Draft options")
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button { Task { await send() } } label: {
@@ -209,7 +263,47 @@ struct ComposeView: View {
                     .keyboardShortcut(.return, modifiers: .command)
                 }
             }
-            .onAppear { focus = draft.to.isEmpty ? .to : .body }
+            .onAppear {
+                focus = draft.to.isEmpty ? .to : .body
+                model.openedDraft(draft.id)
+                showRecoveredBanner = draft.recovered
+                saveNow()
+            }
+            .onChange(of: draft.to) { _, _ in saveNow() }
+            .onChange(of: draft.cc) { _, _ in saveNow() }
+            .onChange(of: draft.subject) { _, _ in saveNow() }
+            .onChange(of: draft.body) { _, _ in saveNow() }
+            .onChange(of: scenePhase) { _, phase in
+                // Leaving the app (or the screen locking): save and copy to the Drafts folder right away.
+                if phase != .active { saveNow(); model.syncDraftSoon(draft.id, immediately: true) }
+            }
+            .onDisappear {
+                if !sent { saveNow(); model.closedDraft(draft.id) }
+            }
+            .overlay(alignment: .top) {
+                if showRecoveredBanner {
+                    RecoveredBanner { withAnimation { showRecoveredBanner = false } }
+                        .padding(.horizontal, 12)
+                        .padding(.top, 8)
+                        .transition(.move(edge: .top).combined(with: .opacity))
+                }
+            }
+            .sheet(isPresented: $showVersions) {
+                DraftVersionsView(versions: versions) { v in
+                    draft.subject = v.subject
+                    draft.body = v.body
+                    showVersions = false
+                }
+            }
+            .confirmationDialog("Delete this draft?", isPresented: $confirmDiscard, titleVisibility: .visible) {
+                Button("Delete draft", role: .destructive) {
+                    sent = true
+                    model.discardDraft(draft.id)
+                    dismiss()
+                }
+            } message: {
+                Text("It will be removed from this device and your Drafts folder.")
+            }
         }
         #if os(macOS)
         .frame(minWidth: 560, minHeight: 520)
@@ -249,11 +343,149 @@ struct ComposeView: View {
             to: recipients, cc: AddressParser.parseList(draft.cc), subject: draft.subject, body: draft.body,
             inReplyTo: draft.inReplyTo, references: draft.references)
         do {
+            saveNow()
             try await model.send(outgoing, from: account)
+            sent = true
+            model.sentDraft(draft.id)
             dismiss()
         } catch {
             problem = (error as? LocalizedError)?.errorDescription ?? "Couldn’t send. Check your connection and try again."
         }
         sending = false
+    }
+}
+
+
+/// "Saved · just now" — always visible while writing.
+struct SaveStatus: View {
+    let savedAt: Date?
+    let blank: Bool
+
+    var body: some View {
+        TimelineView(.periodic(from: .now, by: 15)) { context in
+            HStack(spacing: 5) {
+                Image(systemName: blank ? "pencil" : "checkmark").font(.system(size: 11, weight: .bold))
+                Text(label(now: context.date)).font(.system(size: 13, weight: .semibold))
+            }
+            .foregroundStyle(blank ? Palette.ink2 : Color(hex: 0x1F6B3B))
+            .padding(.horizontal, 10)
+            .frame(height: 28)
+            .background(blank ? Palette.sunk : Color(hex: 0xE3F0E6), in: Capsule())
+            .accessibilityElement(children: .combine)
+        }
+    }
+
+    private func label(now: Date) -> String {
+        if blank { return "New email" }
+        guard let savedAt else { return "Saved" }
+        let seconds = now.timeIntervalSince(savedAt)
+        if seconds < 20 { return "Saved · just now" }
+        if seconds < 3600 { return "Saved · \(Int(seconds / 60) == 0 ? 1 : Int(seconds / 60)) min ago" }
+        return "Saved · " + savedAt.formatted(date: .omitted, time: .shortened)
+    }
+}
+
+/// Shown when a draft reopens after the app closed unexpectedly.
+struct RecoveredBanner: View {
+    let dismiss: () -> Void
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 12) {
+            Image(systemName: "checkmark.shield.fill").foregroundStyle(Color(hex: 0x7FD69A)).font(.system(size: 18))
+            VStack(alignment: .leading, spacing: 3) {
+                Text("Your draft is safe").font(.system(size: 15, weight: .bold))
+                Text("Mailbox closed unexpectedly. Everything you typed is here, up to your last word.")
+                    .font(.system(size: 13)).foregroundStyle(Color(hex: 0xCFC5B5))
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer(minLength: 4)
+            Button(action: dismiss) {
+                Image(systemName: "xmark").font(.system(size: 12, weight: .bold)).foregroundStyle(Color(hex: 0xCFC5B5))
+                    .frame(width: 32, height: 32)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Dismiss")
+        }
+        .foregroundStyle(Palette.cream)
+        .padding(14)
+        .background(Palette.ink, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .shadow(color: .black.opacity(0.2), radius: 16, y: 8)
+    }
+}
+
+/// Earlier versions of a draft, newest first; tap to restore.
+struct DraftVersionsView: View {
+    @Environment(\.dismiss) private var dismiss
+    let versions: [DraftVersion]
+    let restore: (DraftVersion) -> Void
+
+    var body: some View {
+        NavigationStack {
+            List {
+                ForEach(Array(versions.reversed().enumerated()), id: \.offset) { index, v in
+                    Button { restore(v) } label: {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text("\(index == 0 ? "Latest" : v.savedAt.formatted(date: .omitted, time: .shortened)) · \(v.wordCount) words")
+                                .font(.system(size: 15, weight: .semibold)).foregroundStyle(Palette.ink)
+                            Text(v.body.isEmpty ? v.subject : String(v.body.suffix(120)))
+                                .font(.system(size: 14)).foregroundStyle(Palette.ink2).lineLimit(2)
+                        }
+                        .frame(minHeight: 52, alignment: .leading)
+                    }
+                    .listRowBackground(Palette.paper)
+                }
+            }
+            .listStyle(.plain)
+            .scrollContentBackground(.hidden)
+            .background(Palette.paper)
+            .navigationTitle("Earlier versions")
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Done") { dismiss() } } }
+        }
+        .presentationDetents([.medium, .large])
+        #if os(macOS)
+        .frame(minWidth: 420, minHeight: 420)
+        #endif
+    }
+}
+
+/// Every saved draft, newest first.
+struct DraftsListView: View {
+    @Environment(MailboxModel.self) private var model
+    var onOpen: (ComposeDraft) -> Void
+
+    var body: some View {
+        List {
+            if model.drafts.isEmpty {
+                Text("No drafts. Anything you start writing is saved here automatically.")
+                    .font(.system(size: 15)).foregroundStyle(Palette.ink2)
+                    .listRowBackground(Palette.paper)
+            }
+            ForEach(model.drafts) { d in
+                Button { onOpen(ComposeDraft(d)) } label: {
+                    VStack(alignment: .leading, spacing: 3) {
+                        HStack {
+                            Text(d.subject.isEmpty ? "(No subject)" : d.subject)
+                                .font(.system(size: 16, weight: .bold)).foregroundStyle(Palette.ink).lineLimit(1)
+                            Spacer()
+                            Text(Formatters.shortDate(d.updatedAt)).font(.system(size: 13)).foregroundStyle(Palette.ink2)
+                        }
+                        if !d.to.isEmpty { Text("To \(d.to)").font(.system(size: 14)).foregroundStyle(Palette.ink2).lineLimit(1) }
+                        Text(d.body.split(whereSeparator: { $0.isNewline }).joined(separator: " "))
+                            .font(.system(size: 14)).foregroundStyle(Palette.ink2).lineLimit(1)
+                    }
+                    .frame(minHeight: 64, alignment: .leading)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .listRowBackground(Palette.paper)
+                .swipeActions {
+                    Button(role: .destructive) { model.discardDraft(d.id) } label: { Label("Delete", systemImage: "trash") }
+                }
+            }
+        }
+        .listStyle(.plain)
+        .scrollContentBackground(.hidden)
+        .background(Palette.paper)
+        .onAppear { model.loadDrafts() }
     }
 }

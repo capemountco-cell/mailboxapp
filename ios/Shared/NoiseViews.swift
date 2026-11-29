@@ -73,7 +73,7 @@ struct NoiseView: View {
             .padding(.horizontal, Metrics.gutter)
             .padding(.vertical, 8)
         }
-        .background(Palette.cream)
+        .background(Palette.paper)
         .refreshable { await model.refresh() }
         .confirmationDialog("Archive everything in Noise?", isPresented: $confirmClear, titleVisibility: .visible) {
             Button("Archive \(total) emails") { model.clearNoise() }
@@ -122,7 +122,7 @@ struct NoiseView: View {
             }
         }
         .padding(14)
-        .background(Palette.paper, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .background(Palette.raised, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(Palette.hairline))
     }
 
@@ -152,7 +152,7 @@ struct SmallActionStyle: ButtonStyle {
             .minimumScaleFactor(0.85)
             .frame(maxWidth: .infinity, minHeight: 44)
             .foregroundStyle(kind == .dark ? Palette.cream : Palette.ink)
-            .background(kind == .dark ? Palette.ink : Palette.sunk, in: Capsule())
+            .background(kind == .dark ? Palette.ink : Palette.track, in: Capsule())
             .opacity(configuration.isPressed ? 0.8 : 1)
             .contentShape(Capsule())
     }
@@ -196,7 +196,7 @@ struct ScreenerStrip: View {
                         }
                     }
                     .padding(12)
-                    .background(Palette.paper, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                    .background(Palette.raised, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
                     .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(Palette.hairline))
                 }
             }

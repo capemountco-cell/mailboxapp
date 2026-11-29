@@ -7,7 +7,7 @@ struct OnboardingView: View {
 
     var body: some View {
         ZStack {
-            Palette.cream.ignoresSafeArea()
+            Palette.chrome.ignoresSafeArea()
             // Soft warm glow, echoing the app icon.
             Circle()
                 .fill(Palette.hot)
@@ -186,7 +186,7 @@ struct AddAccountView: View {
                 .frame(maxWidth: 600)
                 .frame(maxWidth: .infinity)
             }
-            .background(Palette.cream)
+            .background(Palette.chrome)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
             }
@@ -337,7 +337,7 @@ struct SettingsView: View {
             .frame(maxWidth: 640)
             .frame(maxWidth: .infinity)
         }
-        .background(Palette.cream)
+        .background(Palette.chrome)
         .navigationTitle("Settings")
         .sheet(isPresented: $showAdd) { AddAccountView() }
         .confirmationDialog("Remove this account from Mailbox?", isPresented: Binding(
@@ -388,8 +388,9 @@ struct PrivacyView: View {
                 item("Your password", "Mailbox uses an app password that you create. It’s stored in your device’s secure Keychain and only ever sent to your email provider (like Google or Apple) to sign in.")
                 item("Your email", "Mailbox connects straight from your device to your email provider. Your messages are stored on your device so the app is fast — never on our servers.")
                 item("Filtering", "The filter that decides between Inbox, Noise and Spam runs on your device, and learns on your device from your choices. If “Tidy my inbox everywhere” is on, Mailbox moves Noise and Spam into folders in your own email account so other apps stay clean — nothing is deleted.")
+                item("Drafts", "What you write is saved on your device as you type, and a copy is kept in the Drafts folder of your own email account so you can finish it anywhere. Drafts are never sent to our servers.")
                 item("Unsubscribing", "When you tap Unsubscribe, Mailbox uses the sender’s own unsubscribe link or address, sent from your device. Some senders ask you to confirm on their website.")
-                item("Smart sorting (optional)", "If Smart sorting is on, the sender, subject and a short preview (up to about 600 characters) of new emails — plus the text of an email you open, for quick replies — are sent securely to Mailbox’s server to double-check spam, write one-line summaries and suggest replies. This text is processed to give you an answer and isn’t stored by Mailbox or used for advertising. Turn it off any time in Settings and nothing leaves your device except the connection to your email provider.")
+                item("Smart sorting (optional)", "If Smart sorting is on, the sender, subject and a short preview (up to about 600 characters) of new emails — plus the text of an email you open, for quick replies, and the words you type into search (never the emails themselves) — are sent securely to Mailbox’s server to double-check spam, write one-line summaries and suggest replies. This text is processed to give you an answer and isn’t stored by Mailbox or used for advertising. Turn it off any time in Settings and nothing leaves your device except the connection to your email provider.")
                 item("Tracking", "Emails are shown as plain text by default so senders can’t see when you open them. Images and the original design load only if you ask.")
                 item("Notifications", "Only for important emails, bank, security and account alerts, and snoozed emails coming back — and only if you allow it. Mailbox checks for new mail in the background on your device; nothing is sent to us to do this.")
                 item("No ads, no selling", "We don’t sell or share your data, and there’s no advertising in Mailbox.")
@@ -398,7 +399,7 @@ struct PrivacyView: View {
             .frame(maxWidth: 680, alignment: .leading)
             .frame(maxWidth: .infinity)
         }
-        .background(Palette.cream)
+        .background(Palette.chrome)
         .navigationTitle("Privacy")
     }
 

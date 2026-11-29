@@ -62,6 +62,7 @@ final class FakeIMAPServer: @unchecked Sendable {
     var selected = "INBOX"
     var password = "app-pass"
     var commands: [String] = []
+    private var pendingAppend: (tag: String, box: String, flags: [String])?
 
     func transport() -> FakeTransport {
         FakeTransport(greeting: "* OK [CAPABILITY IMAP4rev1 AUTH=PLAIN SASL-IR MOVE UIDPLUS] Fake ready\r\n") { [unowned self] line in
@@ -70,6 +71,14 @@ final class FakeIMAPServer: @unchecked Sendable {
     }
 
     func handle(_ line: String) -> String? {
+        if let pending = pendingAppend {
+            // This send is the APPEND literal (the message itself).
+            pendingAppend = nil
+            let raw = line.replacingOccurrences(of: "\r\n", with: "\n").trimmingCharacters(in: .newlines)
+            let uid = UInt32(900 + (boxes[pending.box]?.count ?? 0))
+            boxes[pending.box, default: []].append(.init(uid: uid, raw: raw, flags: pending.flags))
+            return "\(pending.tag) OK [APPENDUID 42 \(uid)] append done\r\n"
+        }
         let trimmed = line.trimmingCharacters(in: .newlines)
         let parts = trimmed.split(separator: " ", maxSplits: 1).map(String.init)
         guard parts.count == 2 else { return nil }
@@ -81,6 +90,18 @@ final class FakeIMAPServer: @unchecked Sendable {
             let decoded = String(decoding: Data(base64Encoded: token) ?? Data(), as: UTF8.self)
             if decoded.hasSuffix("\0" + password) { return "\(tag) OK [CAPABILITY IMAP4rev1 MOVE UIDPLUS] Logged in\r\n" }
             return "\(tag) NO [AUTHENTICATIONFAILED] Invalid credentials\r\n"
+        }
+        if upper.hasPrefix("APPEND") {
+            let box = cmd.split(separator: "\"").dropFirst().first.map(String.init) ?? "INBOX"
+            let flags = cmd.components(separatedBy: "(").dropFirst().first?.components(separatedBy: ")").first?
+                .split(separator: " ").map(String.init) ?? []
+            pendingAppend = (tag, box, flags)
+            return "+ Ready for literal data\r\n"
+        }
+        if upper.hasPrefix("UID EXPUNGE") {
+            let uids = Self.expand(String(cmd.split(separator: " ")[2]))
+            boxes[selected]?.removeAll { uids.contains($0.uid) }
+            return "\(tag) OK expunged\r\n"
         }
         if upper.hasPrefix("CAPABILITY") { return "* CAPABILITY IMAP4rev1 MOVE UIDPLUS\r\n\(tag) OK done\r\n" }
         if upper.hasPrefix("LIST") {
@@ -105,6 +126,18 @@ final class FakeIMAPServer: @unchecked Sendable {
             let uids = (boxes[selected] ?? []).map { String($0.uid) }.joined(separator: " ")
             return "* SEARCH \(uids)\r\n\(tag) OK search done\r\n"
         }
+        if upper.hasPrefix("UID FETCH") && upper.contains("BODY.PEEK[") && !upper.contains("BODY.PEEK[]") && !upper.contains("BODY.PEEK[HEADER]") {
+            // Single part download: UID FETCH <uid> (UID BODY.PEEK[<section>])
+            let p = cmd.split(separator: " ")
+            let uid = UInt32(p[2]) ?? 0
+            let section = cmd.components(separatedBy: "BODY.PEEK[").last?.components(separatedBy: "]").first ?? "1"
+            var out = ""
+            if let (i, m) = (boxes[selected] ?? []).enumerated().first(where: { $0.element.uid == uid }) {
+                let body = Self.part(MIMEParser.parse(m.raw), section: section)?.body.replacingOccurrences(of: "\n", with: "\r\n") ?? ""
+                out = "* \(i + 1) FETCH (UID \(uid) BODY[\(section)] {\(body.utf8.count)}\r\n\(body))\r\n"
+            }
+            return out + "\(tag) OK fetch done\r\n"
+        }
         if upper.hasPrefix("UID FETCH") {
             let setText = cmd.split(separator: " ")[2]
             let wanted = Self.expand(String(setText))
@@ -118,7 +151,8 @@ final class FakeIMAPServer: @unchecked Sendable {
                     let (h, b) = MIMEParser.split(m.raw)
                     let header = h.replacingOccurrences(of: "\n", with: "\r\n") + "\r\n\r\n"
                     let text = String(b.replacingOccurrences(of: "\n", with: "\r\n").prefix(2048))
-                    out += "* \(i + 1) FETCH (UID \(m.uid) FLAGS (\(flags)) INTERNALDATE \"17-Jul-2026 02:44:25 -0700\" RFC822.SIZE \(m.raw.utf8.count) BODY[HEADER] {\(header.utf8.count)}\r\n\(header) BODY[TEXT]<0> {\(text.utf8.count)}\r\n\(text))\r\n"
+                    let structure = Self.bodyStructure(MIMEParser.parse(m.raw))
+                    out += "* \(i + 1) FETCH (UID \(m.uid) FLAGS (\(flags)) INTERNALDATE \"17-Jul-2026 02:44:25 -0700\" RFC822.SIZE \(m.raw.utf8.count) BODY[HEADER] {\(header.utf8.count)}\r\n\(header) BODY[TEXT]<0> {\(text.utf8.count)}\r\n\(text) BODYSTRUCTURE \(structure))\r\n"
                 } else {
                     out += "* \(i + 1) FETCH (UID \(m.uid) FLAGS (\(flags)))\r\n"
                 }
@@ -163,6 +197,34 @@ final class FakeIMAPServer: @unchecked Sendable {
         }
         if upper.hasPrefix("LOGOUT") { return "* BYE bye\r\n\(tag) OK logout\r\n" }
         return "\(tag) BAD unknown\r\n"
+    }
+
+    /// Renders an IMAP BODYSTRUCTURE for a parsed message (enough for tests).
+    static func bodyStructure(_ part: MIMEPart) -> String {
+        let ct = part.contentType
+        let pieces = ct.value.split(separator: "/").map { $0.uppercased() }
+        let sub = pieces.count > 1 ? pieces[1] : "PLAIN"
+        if !part.children.isEmpty {
+            return "(" + part.children.map(bodyStructure).joined() + " \"\(sub)\")"
+        }
+        let type = pieces.first ?? "TEXT"
+        let params = ct.params.isEmpty ? "NIL" : "(" + ct.params.map { "\"\($0.key.uppercased())\" \"\($0.value)\"" }.joined(separator: " ") + ")"
+        let enc = (part.headers["content-transfer-encoding"] ?? "7BIT").uppercased()
+        let size = part.body.utf8.count
+        let disp = HeaderValue(part.headers["content-disposition"] ?? "")
+        let dispText = disp.value.isEmpty ? "NIL" : "(\"\(disp.value.uppercased())\" " + (disp.params.isEmpty ? "NIL" : "(" + disp.params.map { "\"\($0.key.uppercased())\" \"\($0.value)\"" }.joined(separator: " ") + ")") + ")"
+        let lines = type == "TEXT" ? " \(part.body.split(separator: "\n").count)" : ""
+        return "(\"\(type)\" \"\(sub)\" \(params) NIL NIL \"\(enc)\" \(size)\(lines) NIL \(dispText) NIL NIL)"
+    }
+
+    static func part(_ root: MIMEPart, section: String) -> MIMEPart? {
+        var cur = root
+        for n in section.split(separator: ".").compactMap({ Int($0) }) {
+            if cur.children.isEmpty { return n == 1 ? cur : nil }
+            guard n - 1 < cur.children.count else { return nil }
+            cur = cur.children[n - 1]
+        }
+        return cur
     }
 
     static func expand(_ set: String) -> Set<UInt32> {

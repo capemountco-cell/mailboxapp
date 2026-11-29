@@ -10,6 +10,7 @@ struct RootView: View {
     @State private var snoozing: MailMessage?
     @State private var draft: ComposeDraft?
     @State private var showSettings = false
+    @State private var showDrafts = false
 
     private let folders: [MailFolder] = [.later, .inbox, .noise, .archive]
 
@@ -19,38 +20,44 @@ struct RootView: View {
             VStack(spacing: 0) {
                 header
                 FolderSwitcher(folders: folders, selection: $folder)
-                    .padding(.horizontal, Metrics.gutter)
+                    .padding(.horizontal, 16)
                     .padding(.bottom, 10)
                 SearchField(text: $search)
-                    .padding(.horizontal, Metrics.gutter)
-                    .padding(.bottom, 10)
-                if folder == .inbox && search.isEmpty {
-                    CategoryBar(category: $category).padding(.bottom, 6)
-                    ScreenerStrip(onOpen: { path.append($0.id) })
-                }
-                if folder == .spam {
-                    Button { withAnimation { folder = .noise } } label: {
-                        Label("Back to Noise", systemImage: "chevron.left")
-                            .font(.system(.subheadline, weight: .semibold))
-                            .frame(minHeight: 44)
+                    .padding(.horizontal, 16)
+                    .padding(.bottom, 12)
+                VStack(spacing: 0) {
+                    if let problem = model.syncProblem {
+                        ProblemBanner(text: problem) { model.syncProblem = nil }
+                            .padding(.top, 12)
                     }
-                    .buttonStyle(.plain)
-                    .foregroundStyle(Palette.ink)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, Metrics.gutter)
+                    if folder == .inbox && search.isEmpty {
+                        CategoryBar(category: $category).padding(.top, 10).padding(.bottom, 4)
+                        ScreenerStrip(onOpen: { path.append($0.id) })
+                    }
+                    if folder == .spam {
+                        Button { withAnimation { folder = .noise } } label: {
+                            Label("Back to Noise", systemImage: "chevron.left")
+                                .font(.system(.subheadline, weight: .semibold))
+                                .frame(minHeight: 44)
+                        }
+                        .buttonStyle(.plain)
+                        .foregroundStyle(Palette.ink)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.horizontal, Metrics.gutter)
+                    }
+                    if !search.trimmingCharacters(in: .whitespaces).isEmpty {
+                        SearchResultsView(text: search, onOpen: { path.append($0.id) }, onSuggestion: { search = $0 })
+                    } else if folder == .noise {
+                        NoiseView(search: search, onOpen: { path.append($0.id) },
+                                  onShowSpam: { withAnimation { folder = .spam } })
+                    } else {
+                        MailList(messages: model.messages(in: folder, category: folder == .inbox ? category : nil, search: search),
+                                 folder: folder, selection: .constant(nil), onSnooze: { snoozing = $0 })
+                    }
                 }
-                if let problem = model.syncProblem {
-                    ProblemBanner(text: problem) { model.syncProblem = nil }
-                }
-                if folder == .noise {
-                    NoiseView(search: search, onOpen: { path.append($0.id) },
-                              onShowSpam: { withAnimation { folder = .spam } })
-                } else {
-                    MailList(messages: model.messages(in: folder, category: folder == .inbox ? category : nil, search: search),
-                             folder: folder, selection: .constant(nil), onSnooze: { snoozing = $0 })
-                }
+                .paperSheet(phone: true)
             }
-            .background(Palette.cream.ignoresSafeArea())
+            .background(Palette.chrome.ignoresSafeArea())
             .toolbar(.hidden, for: .navigationBar)
             .navigationDestination(for: String.self) { id in
                 MessageDetail(messageID: id, onSnooze: { snoozing = $0 }, onReply: reply)
@@ -66,6 +73,21 @@ struct RootView: View {
         .sheet(item: $draft) { ComposeView(draft: $0) }
         .sheet(isPresented: $showSettings) { NavigationStack { SettingsView().toolbar { doneButton } } }
         .sheet(isPresented: $model.showNotificationPrimer) { NotificationPrimer() }
+        .sheet(isPresented: $showDrafts) {
+            NavigationStack {
+                DraftsListView(onOpen: { d in
+                    showDrafts = false
+                    Task { try? await Task.sleep(nanoseconds: 400_000_000); draft = d }
+                })
+                .navigationTitle("Drafts")
+                .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { showDrafts = false } } }
+            }
+        }
+        .onAppear {
+            model.loadDrafts()
+            // If the app closed while you were writing, go straight back to that draft.
+            if draft == nil, let recovered = model.draftToRecover() { draft = recovered }
+        }
         .animation(.spring(response: 0.35, dampingFraction: 0.85), value: model.toast)
     }
 
@@ -83,8 +105,21 @@ struct RootView: View {
                 DisplayTitle(text: folder.title)
             }
             Spacer()
+            if !model.drafts.isEmpty {
+                Button { showDrafts = true } label: {
+                    Text("Drafts \(model.drafts.count)")
+                        .font(.system(size: 14, weight: .semibold))
+                        .foregroundStyle(Palette.ink)
+                        .padding(.horizontal, 14)
+                        .frame(height: Metrics.tap)
+                        .background(Palette.raised, in: Capsule())
+                        .overlay(Capsule().strokeBorder(Palette.hairlineStrong))
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("\(model.drafts.count) saved drafts")
+            }
             CircleIconButton(symbol: "gearshape.fill", label: "Settings") { showSettings = true }
-            CircleIconButton(symbol: "square.and.pencil", label: "New email", tint: Palette.blue, filled: true) {
+            CircleIconButton(symbol: "square.and.pencil", label: "New email", tint: Palette.ink, filled: true) {
                 draft = ComposeDraft()
             }
         }
@@ -116,18 +151,19 @@ struct FolderSwitcher: View {
                 } label: {
                     HStack(spacing: 6) {
                         Image(systemName: f.symbol).font(.system(size: 14, weight: .bold))
+                            .foregroundStyle(selection == f ? Palette.cream : (f == .later ? Palette.snoozeInk : Palette.color(for: f)))
                         Text(f.title).font(.system(.subheadline, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.8)
                         let n = badge(f)
                         if n > 0 && selection != f {
                             Text("\(n)").font(.system(.caption2, design: .rounded, weight: .bold))
-                                .foregroundStyle(Palette.color(for: f))
+                                .foregroundStyle(Palette.ink2)
                         }
                     }
-                    .foregroundStyle(selection == f ? .white : Palette.ink2)
+                    .foregroundStyle(selection == f ? Palette.cream : Palette.ink2)
                     .frame(maxWidth: .infinity, minHeight: 46)
                     .background {
                         if selection == f {
-                            Capsule().fill(Palette.color(for: f)).matchedGeometryEffect(id: "pill", in: ns)
+                            Capsule().fill(Palette.ink).matchedGeometryEffect(id: "pill", in: ns)
                         }
                     }
                     .contentShape(Capsule())
@@ -137,8 +173,7 @@ struct FolderSwitcher: View {
             }
         }
         .padding(4)
-        .background(Palette.paper, in: Capsule())
-        .overlay(Capsule().strokeBorder(Palette.hairline))
+        .background(Palette.track, in: Capsule())
         .sensoryFeedback(.selection, trigger: selection)
     }
 

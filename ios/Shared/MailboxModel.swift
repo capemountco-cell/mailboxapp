@@ -177,7 +177,13 @@ final class MailboxModel {
                 problems.append("Sign in to \(account.email) again in Settings.")
                 continue
             }
-            let roles = snapshot.roles[account.id] ?? MailboxRoles()
+            var roles = snapshot.roles[account.id] ?? MailboxRoles()
+            if roles.drafts == nil, let fresh = try? await engine.verify(account, password: password) {
+                // Accounts added before drafts were synced: look up the Drafts folder once.
+                roles.drafts = fresh.drafts
+                if roles.noise == nil { roles.noise = fresh.noise }
+                snapshot.roles[account.id] = roles
+            }
             for folder in [MailFolder.inbox, .noise, .spam, .sent] {
                 guard let box = roles.serverName(for: folder) else { continue }
                 let filter = SpamFilter(model: snapshot.spamModel, lists: snapshot.senderLists)
@@ -527,6 +533,142 @@ final class MailboxModel {
         Task { await serverMove(items, to: .archive) }
     }
 
+    // MARK: Drafts (saved on every change; reopened after a crash)
+
+    let draftStore = DraftStore(directory: DraftStore.defaultDirectory())
+    var drafts: [Draft] = []
+    private var draftSyncTasks: [UUID: Task<Void, Never>] = [:]
+
+    func loadDrafts() { drafts = draftStore.all() }
+
+    /// The draft that was open when the app last closed unexpectedly.
+    func draftToRecover() -> ComposeDraft? {
+        draftStore.draftToRecover().map { ComposeDraft($0, recovered: true) }
+    }
+
+    /// Saves instantly to the device. Returns the stored draft (with its versions).
+    @discardableResult
+    func saveDraft(_ c: ComposeDraft) -> Draft? {
+        var d = draftStore.load(c.id) ?? Draft(id: c.id)
+        d.accountID = c.accountID ?? snapshot.accounts.first?.id
+        d.to = c.to; d.cc = c.cc; d.subject = c.subject; d.body = c.body
+        d.inReplyTo = c.inReplyTo; d.references = c.references
+        let saved = draftStore.save(d)
+        syncDraftSoon(c.id)
+        return saved
+    }
+
+    func openedDraft(_ id: UUID) { draftStore.markOpen(id) }
+
+    func closedDraft(_ id: UUID) {
+        draftStore.markClosed(id)
+        if let d = draftStore.load(id), d.isBlank { draftStore.delete(id) }
+        syncDraftSoon(id, immediately: true)
+        loadDrafts()
+    }
+
+    func sentDraft(_ id: UUID) { removeDraft(id) }
+    func discardDraft(_ id: UUID) { removeDraft(id) }
+
+    private func removeDraft(_ id: UUID) {
+        draftSyncTasks[id]?.cancel()
+        let d = draftStore.load(id)
+        draftStore.delete(id)
+        loadDrafts()
+        if let d, let account = snapshot.accounts.first(where: { $0.id == d.accountID }), let password = Keychain.read(account.id) {
+            let engine = self.engine
+            Task.detached { try? await engine.deleteDraftFromServer(d, account: account, password: password) }
+        }
+    }
+
+    /// Copies the draft to the account's Drafts folder within 5 seconds of a change (or right away when leaving the app).
+    func syncDraftSoon(_ id: UUID, immediately: Bool = false) {
+        if !immediately, draftSyncTasks[id] != nil { return }
+        draftSyncTasks[id]?.cancel()
+        draftSyncTasks[id] = Task { [weak self] in
+            if !immediately { try? await Task.sleep(nanoseconds: 5_000_000_000) }
+            guard !Task.isCancelled else { return }
+            let uploaded = await self?.pushDraft(id) ?? false
+            self?.draftSyncTasks[id] = nil
+            // Typed more while it was uploading? Send that too, so the account copy is never behind.
+            // (If offline, the copy on the device is still saved; we try again on the next change.)
+            if uploaded, let self, let d = self.draftStore.load(id), d.needsServerSync {
+                self.syncDraftSoon(id)
+            }
+        }
+    }
+
+    @discardableResult
+    private func pushDraft(_ id: UUID) async -> Bool {
+        guard var d = draftStore.load(id), d.needsServerSync,
+              let account = snapshot.accounts.first(where: { $0.id == d.accountID }) ?? snapshot.accounts.first,
+              let password = Keychain.read(account.id) else { return false }
+        let roles = snapshot.roles[account.id] ?? MailboxRoles()
+        guard roles.drafts != nil else { return false }
+        let started = Date()
+        guard let result = try? await engine.saveDraftToServer(d, account: account, password: password, roles: roles) else { return false }
+        // Re-read: the person may have kept typing while we uploaded.
+        d = draftStore.load(id) ?? d
+        d.serverMailbox = result.mailbox
+        d.serverUID = result.uid
+        d.serverSyncedAt = started
+        draftStore.save(d)
+        return true
+    }
+
+    // MARK: Search (matching runs on the device)
+
+    func search(_ q: SearchQuery) -> SearchResults {
+        SearchEngine.search(q, in: snapshot.messages)
+    }
+
+    var recentAttachments: [(message: MailMessage, attachment: AttachmentInfo)] {
+        Array(SearchEngine.allAttachments(in: snapshot.messages).prefix(40))
+    }
+
+    /// Smart reading of the description. Sends only the typed words (never email), and only when smart features are on.
+    func understand(_ text: String) async -> SearchQuery? {
+        guard snapshot.smartSorting, text.trimmingCharacters(in: .whitespaces).count >= 3 else { return nil }
+        return await assist.understand(search: text)
+    }
+
+    /// Asks each email provider for older matches (device → provider; never our servers),
+    /// adds them to the on-device copy and returns them.
+    func searchOlder(_ q: SearchQuery) async -> [MailMessage] {
+        guard !q.isEmpty else { return [] }
+        var found: [MailMessage] = []
+        let known = Set(snapshot.messages.map(\.id))
+        let knownMessageIDs = Set(snapshot.messages.map(\.messageID).filter { !$0.isEmpty })
+        for account in snapshot.accounts {
+            guard let password = Keychain.read(account.id) else { continue }
+            let roles = snapshot.roles[account.id] ?? MailboxRoles()
+            let filter = SpamFilter(model: snapshot.spamModel, lists: snapshot.senderLists)
+            if let more = try? await engine.searchProvider(q, account: account, password: password, roles: roles,
+                                                           filter: filter, knownIDs: known) {
+                found += more.filter { $0.messageID.isEmpty || !knownMessageIDs.contains($0.messageID) }
+            }
+        }
+        if !found.isEmpty {
+            snapshot.messages += found
+            persist()
+        }
+        return found.sorted { $0.date > $1.date }
+    }
+
+    /// Downloads just one attachment to a temporary file for preview or sharing.
+    func download(_ attachment: AttachmentInfo, of message: MailMessage) async throws -> URL {
+        guard let account = account(for: message), let password = Keychain.read(account.id) else {
+            throw MailError.authenticationFailed("missing password")
+        }
+        let data = try await engine.download(attachment, of: message, account: account, password: password)
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("MailboxFiles", isDirectory: true)
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        let safeName = attachment.filename.replacingOccurrences(of: "/", with: "-")
+        let url = dir.appendingPathComponent(safeName)
+        try data.write(to: url, options: .atomic)
+        return url
+    }
+
     // MARK: Reading
 
     func body(for message: MailMessage) async -> MessageBody {
@@ -537,6 +679,12 @@ final class MailboxModel {
         do {
             let body = try await engine.body(of: message, account: account, password: password)
             bodies[message.id] = body
+            // Keep the opened email's full text (and its attachment list) on the device for search.
+            let text = body.plainText.split(whereSeparator: { $0.isWhitespace }).joined(separator: " ")
+            update(message.id) { m in
+                if text.count > (m.searchText?.count ?? 0) { m.searchText = String(text.prefix(8000)) }
+            }
+            persist()
             return body
         } catch {
             return MessageBody(plainText: message.snippet)

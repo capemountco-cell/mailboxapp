@@ -4,65 +4,60 @@ import MailboxCore
 struct MessageRow: View {
     let message: MailMessage
 
+    /// Short label shown beside the time, only when it carries meaning.
+    private var label: (String, Color)? {
+        if message.folder == .later, let until = message.snoozedUntil { return (Formatters.wake(until), Palette.snoozeInk) }
+        if message.isNewSender { return ("New sender", Palette.blue) }
+        switch message.category {
+        case .alert: return ("Money", Palette.color(for: .alert))
+        case .important: return ("Important", Color(hex: 0xA8331F))
+        default: return nil
+        }
+    }
+
     var body: some View {
-        HStack(alignment: .top, spacing: 14) {
-            ZStack(alignment: .topLeading) {
-                Avatar(address: message.from)
-                if !message.isRead {
-                    Circle()
-                        .fill(Palette.blue)
-                        .frame(width: 12, height: 12)
-                        .overlay(Circle().strokeBorder(Palette.cream, lineWidth: 2))
-                        .offset(x: -2, y: -2)
-                        .accessibilityHidden(true)
-                }
-            }
-            VStack(alignment: .leading, spacing: 4) {
+        HStack(spacing: 12) {
+            // Unread: an 8pt blue dot in its own gutter, never on top of the avatar.
+            Circle()
+                .fill(message.isRead ? Color.clear : Palette.blue)
+                .frame(width: 8, height: 8)
+                .accessibilityHidden(true)
+            Avatar(address: message.from, size: 36)
+            VStack(alignment: .leading, spacing: 3) {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     Text(message.from.displayName)
-                        .font(.system(.body, weight: message.isRead ? .medium : .bold))
+                        .font(.system(size: 16, weight: message.isRead ? .medium : .bold))
                         .foregroundStyle(Palette.ink)
                         .lineLimit(1)
                     if message.isFlagged {
-                        Image(systemName: "star.fill").font(.caption).foregroundStyle(Palette.snooze)
+                        Image(systemName: "star.fill").font(.caption2).foregroundStyle(Palette.snoozeInk)
                             .accessibilityLabel("Starred")
                     }
-                    Spacer(minLength: 8)
-                    if message.folder == .later, let until = message.snoozedUntil {
-                        Label(Formatters.wake(until), systemImage: "clock.fill")
-                            .labelStyle(.titleAndIcon)
-                            .font(.system(.caption, weight: .semibold))
-                            .foregroundStyle(Palette.snooze)
-                            .lineLimit(1)
-                    } else {
+                    if message.hasAttachments {
+                        Image(systemName: "paperclip").font(.caption2).foregroundStyle(Palette.ink2)
+                            .accessibilityLabel("Has attachment")
+                    }
+                    Spacer(minLength: 6)
+                    if let label {
+                        Text(label.0).font(.system(size: 12, weight: .semibold)).foregroundStyle(label.1).lineLimit(1)
+                    }
+                    if message.folder != .later {
                         Text(Formatters.shortDate(message.date))
-                            .font(.system(.caption, weight: .medium))
-                            .foregroundStyle(Palette.ink3)
+                            .font(.system(size: 13))
+                            .foregroundStyle(Palette.ink2)
                     }
                 }
-                Text(message.subject)
-                    .font(.system(.subheadline, weight: message.isRead ? .regular : .semibold))
-                    .foregroundStyle(Palette.ink)
+                // One line: the summary if we have one, otherwise the subject.
+                Text(message.gist ?? message.subject)
+                    .font(.system(size: 15, weight: message.isRead ? .regular : .medium))
+                    .foregroundStyle(message.isRead ? Palette.ink2 : Palette.ink)
                     .lineLimit(1)
-                Text(message.gist ?? message.snippet)
-                    .font(.system(.subheadline))
-                    .foregroundStyle(Palette.ink2)
-                    .lineLimit(2)
-                    .fixedSize(horizontal: false, vertical: true)
-                if message.category == .important || message.category == .alert || message.hasAttachments || message.isNewSender {
-                    HStack(spacing: 6) {
-                        if message.category == .alert { Tag(text: "Account & money", color: Palette.color(for: .alert), symbol: "creditcard.fill") }
-                        if message.category == .important { Tag(text: "Important", color: Palette.trash) }
-                        if message.isNewSender { Tag(text: "New sender", color: Palette.blue, symbol: "person.crop.circle.badge.questionmark") }
-                        if message.hasAttachments { Tag(text: "Attachment", color: Palette.ink2, symbol: "paperclip") }
-                    }
-                    .padding(.top, 2)
-                }
             }
         }
-        .padding(.vertical, 14)
+        .frame(minHeight: 76)
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
+        .accessibilityLabel("\(message.isRead ? "" : "Unread. ")\(message.from.displayName). \(message.subject). \(message.gist ?? message.snippet)")
         .accessibilityHint("Swipe right to archive, left to snooze.")
     }
 }

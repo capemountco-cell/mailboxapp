@@ -30,23 +30,26 @@ def gradient(size):
 
 
 def mailbox_mask(size):
+    """Solid mailbox (body, flag, post) with no thin details, so it reads at 16-32pt.
+    Drawn in a 4096 design space, then scaled up ~1.2x around the centre (~60% of the tile)."""
     m = Image.new("L", (size, size), 0)
     d = ImageDraw.Draw(m)
     k = size / 4096
+    scale, cx, cy = 1.22, 2080, 2075   # design-space centre of the glyph
     def box(x0, y0, x1, y1):
-        return (x0 * k, y0 * k, x1 * k, y1 * k)
-    # Flag (raised) on the right.
-    d.rounded_rectangle(box(2640, 1000, 2760, 1700), radius=60 * k, fill=255)
-    d.rounded_rectangle(box(2700, 860, 3220, 1200), radius=70 * k, fill=255)
-    # Post.
-    d.rounded_rectangle(box(1880, 2450, 2160, 3260), radius=50 * k, fill=255)
-    d.rounded_rectangle(box(1620, 3150, 2420, 3290), radius=60 * k, fill=255)
-    # Body: rounded top, flatter bottom.
-    d.rounded_rectangle(box(940, 1450, 2960, 2600), radius=560 * k, fill=255)
-    d.rounded_rectangle(box(940, 2040, 2960, 2600), radius=110 * k, fill=255)
-    # Door seam and handle cut out of the body.
-    d.rounded_rectangle(box(1395, 1560, 1475, 2600), radius=40 * k, fill=0)
-    d.rounded_rectangle(box(1060, 1960, 1290, 2060), radius=50 * k, fill=0)
+        t = lambda x, y: ((x - cx) * scale + 2048, (y - cy) * scale + 2048)
+        (a0, b0), (a1, b1) = t(x0, y0), t(x1, y1)
+        return (a0 * k, b0 * k, a1 * k, b1 * k)
+    r = lambda v: v * scale * k
+    # Flag (raised) on the right: thick pole and flag.
+    d.rounded_rectangle(box(2620, 1000, 2790, 1700), radius=r(70), fill=255)
+    d.rounded_rectangle(box(2660, 860, 3220, 1230), radius=r(90), fill=255)
+    # Post and foot.
+    d.rounded_rectangle(box(1860, 2450, 2180, 3220), radius=r(60), fill=255)
+    d.rounded_rectangle(box(1600, 3110, 2440, 3290), radius=r(80), fill=255)
+    # Body: rounded top, flatter bottom. No door seam or handle cut (they vanish when small).
+    d.rounded_rectangle(box(940, 1450, 2960, 2600), radius=r(560), fill=255)
+    d.rounded_rectangle(box(940, 2040, 2960, 2600), radius=r(110), fill=255)
     return m
 
 

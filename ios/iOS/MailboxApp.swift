@@ -19,7 +19,8 @@ struct MailboxApp: App {
                 }
             }
             .environment(model)
-            .tint(Palette.blue)
+            .tint(Palette.ink)
+            .preferredColorScheme(.light)
             .onChange(of: scenePhase) { _, phase in
                 switch phase {
                 case .active:

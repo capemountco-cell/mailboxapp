@@ -13,7 +13,7 @@ struct MailList: View {
         list
             .listStyle(.plain)
             .scrollContentBackground(.hidden)
-            .background(Palette.cream)
+            .background(Palette.paper)
             .refreshable { await model.refresh() }
             .overlay {
                 if messages.isEmpty { EmptyState(folder: folder).allowsHitTesting(false) }
@@ -32,8 +32,8 @@ struct MailList: View {
             ForEach(messages) { message in
                 row(message)
                     .tag(message.id)
-                    .listRowInsets(EdgeInsets(top: 0, leading: Metrics.gutter, bottom: 0, trailing: Metrics.gutter))
-                    .listRowBackground(selection == message.id ? Palette.sunk : Palette.cream)
+                    .listRowInsets(EdgeInsets(top: 0, leading: 8, bottom: 0, trailing: 16))
+                    .listRowBackground(selection == message.id ? Palette.sunk : Palette.paper)
                     .listRowSeparatorTint(Palette.hairline)
                     .swipeActions(edge: .leading, allowsFullSwipe: true) { leadingActions(message) }
                     .swipeActions(edge: .trailing, allowsFullSwipe: true) { trailingActions(message) }
@@ -117,12 +117,18 @@ struct CategoryBar: View {
             HStack(spacing: 8) {
                 Chip(title: "All", count: model.count(.inbox), selected: category == nil) { category = nil }
                 ForEach([MailCategory.important, .alert, .everyday], id: \.self) { c in
-                    Chip(title: c.title, count: model.count(.inbox, category: c), color: Palette.color(for: c),
+                    Chip(title: c.shortTitle, count: model.count(.inbox, category: c), color: Palette.color(for: c),
                          selected: category == c) { category = (category == c ? nil : c) }
                 }
             }
-            .padding(.horizontal, Metrics.gutter)
+            .padding(.horizontal, 12)
             .padding(.vertical, 4)
+        }
+        // Fade at the edge so it's clear the row scrolls.
+        .overlay(alignment: .trailing) {
+            LinearGradient(colors: [Palette.paper.opacity(0), Palette.paper], startPoint: .leading, endPoint: .trailing)
+                .frame(width: 24)
+                .allowsHitTesting(false)
         }
     }
 }

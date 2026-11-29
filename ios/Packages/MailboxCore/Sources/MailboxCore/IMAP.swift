@@ -206,6 +206,9 @@ public struct FetchedMessage: Equatable, Sendable {
     public var header: Data?
     public var partialText: Data?
     public var full: Data?
+    public var attachments: [AttachmentInfo] = []
+    /// Downloaded body parts by section number ("2", "1.2").
+    public var sections: [String: Data] = [:]
 
     public var isSeen: Bool { flags.contains { $0.caseInsensitiveCompare("\\Seen") == .orderedSame } }
     public var isFlagged: Bool { flags.contains { $0.caseInsensitiveCompare("\\Flagged") == .orderedSame } }
@@ -244,8 +247,13 @@ public enum IMAPParse {
             case "RFC822.SIZE": msg.size = Int(value.text ?? "") ?? 0
             case "BODY[HEADER]", "RFC822.HEADER": msg.header = value.data
             case "BODY[]", "RFC822": msg.full = value.data
+            case "BODYSTRUCTURE": msg.attachments = BodyStructure.attachments(value)
             default:
                 if key.hasPrefix("BODY[TEXT]") { msg.partialText = value.data }
+                else if key.hasPrefix("BODY["), let close = key.firstIndex(of: "]"),
+                        key[key.index(key.startIndex, offsetBy: 5)..<close].first?.isNumber == true {
+                    msg.sections[String(key[key.index(key.startIndex, offsetBy: 5)..<close])] = value.data
+                }
                 else if key.hasPrefix("BODY[HEADER") { msg.header = value.data }
                 else if key.hasPrefix("BODY[]") { msg.full = value.data }
             }
@@ -257,6 +265,13 @@ public enum IMAPParse {
     public static func search(_ tokens: [IMAPValue]) -> [UInt32] {
         guard tokens.count >= 2, tokens[1].text?.uppercased() == "SEARCH" else { return [] }
         return tokens.dropFirst(2).compactMap { $0.text.flatMap { UInt32($0) } }
+    }
+
+    /// Parses `[APPENDUID 42 1201]` into the new message's UID.
+    public static func appendUID(_ text: String) -> UInt32? {
+        guard let r = text.range(of: "[APPENDUID ", options: .caseInsensitive) else { return nil }
+        let parts = text[r.upperBound...].prefix(while: { $0 != "]" }).split(separator: " ")
+        return parts.count == 2 ? UInt32(parts[1]) : nil
     }
 
     /// Parses `[COPYUID 42 1:3 101:103]` into old→new UIDs.
@@ -458,8 +473,19 @@ public actor IMAPClient {
     public func fetchSummaries(uids: [UInt32]) async throws -> [FetchedMessage] {
         guard !uids.isEmpty else { return [] }
         let set = IMAPParse.sequenceSet(uids)
-        let responses = try await run("UID FETCH \(set) (UID FLAGS INTERNALDATE RFC822.SIZE BODY.PEEK[HEADER] BODY.PEEK[TEXT]<0.2048>)")
+        let responses = try await run("UID FETCH \(set) (UID FLAGS INTERNALDATE RFC822.SIZE BODY.PEEK[HEADER] BODY.PEEK[TEXT]<0.12288> BODYSTRUCTURE)")
         return responses.compactMap { IMAPParse.fetch($0.tokens) }
+    }
+
+    /// Downloads one body part (an attachment) by its section number.
+    public func fetchPart(uid: UInt32, section: String) async throws -> Data? {
+        let responses = try await run("UID FETCH \(uid) (UID BODY.PEEK[\(section)])")
+        return responses.compactMap { IMAPParse.fetch($0.tokens) }.first(where: { $0.uid == uid })?.sections[section]
+    }
+
+    /// Server-side search (Gmail understands its own search syntax via X-GM-RAW).
+    public func search(_ criteria: String) async throws -> [UInt32] {
+        try await uidSearch(criteria)
     }
 
     public func fetchFlags(uids: [UInt32]) async throws -> [FetchedMessage] {
@@ -507,9 +533,20 @@ public actor IMAPClient {
         return IMAPParse.copyUID(lastStatus) ?? [:]
     }
 
-    public func append(_ message: Data, to mailbox: String, flags: [String] = ["\\Seen"]) async throws {
+    /// Appends a message; returns its new UID when the server reports it (UIDPLUS).
+    @discardableResult
+    public func append(_ message: Data, to mailbox: String, flags: [String] = ["\\Seen"]) async throws -> UInt32? {
         let dest = IMAPParse.quote(ModifiedUTF7.encode(mailbox))
         try await run("APPEND \(dest) (\(flags.joined(separator: " "))) {\(message.count)}", literals: [message])
+        return IMAPParse.appendUID(lastStatus)
+    }
+
+    /// Permanently removes messages from the selected mailbox.
+    public func remove(uids: [UInt32]) async throws {
+        guard !uids.isEmpty else { return }
+        let set = IMAPParse.sequenceSet(uids)
+        try await run("UID STORE \(set) +FLAGS.SILENT (\\Deleted)")
+        if capabilities.contains("UIDPLUS") { try await run("UID EXPUNGE \(set)") } else { try await run("EXPUNGE") }
     }
 
     public func createMailbox(_ name: String) async throws {

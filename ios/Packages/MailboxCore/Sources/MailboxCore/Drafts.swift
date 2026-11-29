@@ -1,0 +1,179 @@
+import Foundation
+
+/// One saved version of a draft, so you can go back.
+public struct DraftVersion: Codable, Sendable, Equatable {
+    public var savedAt: Date
+    public var subject: String
+    public var body: String
+
+    public var wordCount: Int { body.split(whereSeparator: { $0.isWhitespace }).count }
+}
+
+/// An email being written. Saved to the device on every change.
+public struct Draft: Codable, Sendable, Equatable, Identifiable {
+    public var id: UUID
+    public var accountID: String?
+    public var to: String
+    public var cc: String
+    public var subject: String
+    public var body: String
+    public var inReplyTo: String?
+    public var references: [String]
+    public var createdAt: Date
+    public var updatedAt: Date
+    /// Where the cursor was, so a recovered draft reopens exactly where you left off.
+    public var cursor: Int?
+    public var versions: [DraftVersion]
+    /// The copy in the email account's Drafts folder (replaced as the draft changes).
+    public var serverMailbox: String?
+    public var serverUID: UInt32?
+    /// When the server copy was last brought up to date.
+    public var serverSyncedAt: Date?
+
+    public init(id: UUID = UUID(), accountID: String? = nil, to: String = "", cc: String = "", subject: String = "",
+                body: String = "", inReplyTo: String? = nil, references: [String] = [], now: Date = Date()) {
+        self.id = id
+        self.accountID = accountID
+        self.to = to
+        self.cc = cc
+        self.subject = subject
+        self.body = body
+        self.inReplyTo = inReplyTo
+        self.references = references
+        self.createdAt = now
+        self.updatedAt = now
+        self.versions = []
+        self.cursor = nil
+    }
+
+    /// Nothing worth keeping yet (no recipient, subject or text).
+    public var isBlank: Bool {
+        to.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            && subject.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            && body.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
+    public var needsServerSync: Bool {
+        guard !isBlank else { return false }
+        guard let synced = serverSyncedAt else { return true }
+        return updatedAt > synced
+    }
+}
+
+/// Keeps drafts safe on the device.
+///
+/// - Every change is written to its own file in one atomic step (a new file is written, then swapped in),
+///   so a crash or power loss mid-save can never damage the last good copy.
+/// - While a draft is open, a small marker file records which one. If the app closes unexpectedly,
+///   the marker is still there on the next launch and the draft reopens automatically.
+/// - Up to 20 earlier versions are kept per draft, one per pause in writing.
+public final class DraftStore: @unchecked Sendable {
+    public let directory: URL
+    public static let maxVersions = 20
+    /// A new version is kept when you pause this long, or when the text changes a lot.
+    public static let versionInterval: TimeInterval = 30
+    private let lock = NSLock()
+
+    public init(directory: URL) {
+        self.directory = directory
+        try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+    }
+
+    public static func defaultDirectory() -> URL {
+        let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
+            ?? URL(fileURLWithPath: NSTemporaryDirectory())
+        return base.appendingPathComponent("Mailbox/Drafts", isDirectory: true)
+    }
+
+    private func url(for id: UUID) -> URL { directory.appendingPathComponent("\(id.uuidString).json") }
+    private var markerURL: URL { directory.appendingPathComponent("open-draft.marker") }
+
+    private static let encoder: JSONEncoder = {
+        let e = JSONEncoder()
+        e.dateEncodingStrategy = .secondsSince1970
+        return e
+    }()
+    private static let decoder: JSONDecoder = {
+        let d = JSONDecoder()
+        d.dateDecodingStrategy = .secondsSince1970
+        return d
+    }()
+
+    /// Saves the draft right now. Call on every change; it's fast (a few kilobytes).
+    @discardableResult
+    public func save(_ draft: Draft, now: Date = Date()) -> Draft {
+        lock.lock(); defer { lock.unlock() }
+        var d = draft
+        let previous = loadUnlocked(d.id)
+        d.versions = previous?.versions ?? d.versions
+        let changed = previous.map { $0.body != d.body || $0.subject != d.subject || $0.to != d.to || $0.cc != d.cc } ?? true
+        if changed { d.updatedAt = now }
+        if changed, !d.body.isEmpty || !d.subject.isEmpty {
+            let last = d.versions.last
+            let bigChange = last.map { abs($0.body.count - d.body.count) >= 200 } ?? true
+            if last == nil || now.timeIntervalSince(last!.savedAt) >= Self.versionInterval || bigChange {
+                d.versions.append(DraftVersion(savedAt: now, subject: d.subject, body: d.body))
+            } else {
+                d.versions[d.versions.count - 1] = DraftVersion(savedAt: now, subject: d.subject, body: d.body)
+            }
+            if d.versions.count > Self.maxVersions { d.versions.removeFirst(d.versions.count - Self.maxVersions) }
+        }
+        if let data = try? Self.encoder.encode(d) {
+            try? data.write(to: url(for: d.id), options: [.atomic])
+        }
+        return d
+    }
+
+    public func load(_ id: UUID) -> Draft? {
+        lock.lock(); defer { lock.unlock() }
+        return loadUnlocked(id)
+    }
+
+    private func loadUnlocked(_ id: UUID) -> Draft? {
+        guard let data = try? Data(contentsOf: url(for: id)) else { return nil }
+        return try? Self.decoder.decode(Draft.self, from: data)
+    }
+
+    /// All drafts, newest first. Blank ones are left out.
+    public func all() -> [Draft] {
+        lock.lock(); defer { lock.unlock() }
+        let files = (try? FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)) ?? []
+        return files.filter { $0.pathExtension == "json" }
+            .compactMap { try? Self.decoder.decode(Draft.self, from: Data(contentsOf: $0)) }
+            .filter { !$0.isBlank }
+            .sorted { $0.updatedAt > $1.updatedAt }
+    }
+
+    /// Removes a draft (only after it has actually been sent, or the person deletes it).
+    public func delete(_ id: UUID) {
+        lock.lock(); defer { lock.unlock() }
+        try? FileManager.default.removeItem(at: url(for: id))
+        if openDraftIDUnlocked() == id { try? FileManager.default.removeItem(at: markerURL) }
+    }
+
+    // MARK: Crash recovery
+
+    /// Records that this draft is open. Cleared when it's closed normally or sent.
+    public func markOpen(_ id: UUID) {
+        try? Data(id.uuidString.utf8).write(to: markerURL, options: [.atomic])
+    }
+
+    public func markClosed(_ id: UUID) {
+        lock.lock(); defer { lock.unlock() }
+        if openDraftIDUnlocked() == id { try? FileManager.default.removeItem(at: markerURL) }
+    }
+
+    private func openDraftIDUnlocked() -> UUID? {
+        guard let data = try? Data(contentsOf: markerURL) else { return nil }
+        return UUID(uuidString: String(decoding: data, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines))
+    }
+
+    /// The draft that was open when the app last closed unexpectedly, if any.
+    public func draftToRecover() -> Draft? {
+        lock.lock()
+        let id = openDraftIDUnlocked()
+        lock.unlock()
+        guard let id, let d = load(id), !d.isBlank else { return nil }
+        return d
+    }
+}

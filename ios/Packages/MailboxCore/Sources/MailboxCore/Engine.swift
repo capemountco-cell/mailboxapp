@@ -184,6 +184,81 @@ public struct MailEngine: Sendable {
         return .unavailable
     }
 
+    /// Searches mail beyond what's on the device, using the provider's own search
+    /// (Gmail's search language on Gmail). Runs from the device straight to the provider.
+    public func searchProvider(_ q: SearchQuery, account: MailAccount, password: String, roles: MailboxRoles,
+                               filter: SpamFilter, knownIDs: Set<String>, limit: Int = 40) async throws -> [MailMessage] {
+        try await session(account, password: password) { client in
+            let caps = await client.capabilities
+            let gmail = account.provider == .gmail || caps.contains("X-GM-EXT-1")
+            var boxes: [(String, MailFolder)] = []
+            if gmail, let all = roles.archive { boxes = [(all, .archive)] }
+            else {
+                boxes = [(roles.inbox, .inbox)]
+                if let a = roles.archive { boxes.append((a, .archive)) }
+            }
+            var out: [MailMessage] = []
+            for (box, folder) in boxes {
+                try await client.select(box, readOnly: true)
+                let criteria = gmail
+                    ? "X-GM-RAW \(IMAPParse.quote(ProviderSearch.ascii(ProviderSearch.gmailQuery(q))))"
+                    : ProviderSearch.imapCriteria(q)
+                var uids = try await client.search(criteria)
+                uids.sort()
+                let wanted = uids.suffix(limit).filter { !knownIDs.contains("\(account.id)|\(box)|\($0)") }
+                guard !wanted.isEmpty else { continue }
+                let fetched = try await client.fetchSummaries(uids: Array(wanted))
+                out += fetched.map {
+                    var m = MessageBuilder.build(fetched: $0, account: account, serverMailbox: box, folder: folder, filter: filter)
+                    if m.folder == .inbox && folder == .archive { m.folder = .archive }
+                    return m
+                }
+            }
+            return out.sorted { $0.date > $1.date }
+        }
+    }
+
+    /// Downloads one attachment's bytes (only that file, not the whole email).
+    public func download(_ attachment: AttachmentInfo, of message: MailMessage, account: MailAccount, password: String) async throws -> Data {
+        guard let section = attachment.section else { throw MailError.protocolError("This file can't be downloaded separately.") }
+        return try await session(account, password: password) { client in
+            try await client.select(message.serverMailbox, readOnly: true)
+            guard let raw = try await client.fetchPart(uid: message.uid, section: section) else {
+                throw MailError.protocolError("The file wasn't found on the server.")
+            }
+            return BodyStructure.decode(raw, encoding: attachment.encoding)
+        }
+    }
+
+    /// Copies a draft into the account's Drafts folder (replacing the previous copy), so it shows up
+    /// on every device and in webmail. Returns the folder and the new copy's UID.
+    public func saveDraftToServer(_ draft: Draft, account: MailAccount, password: String, roles: MailboxRoles,
+                                  now: Date = Date()) async throws -> (mailbox: String, uid: UInt32?) {
+        guard let box = roles.drafts ?? draft.serverMailbox else { throw MailError.commandFailed("No Drafts folder") }
+        let outgoing = OutgoingMessage(
+            from: EmailAddress(name: account.displayName == account.email ? "" : account.displayName, address: account.email),
+            to: AddressParser.parseList(draft.to), cc: AddressParser.parseList(draft.cc),
+            subject: draft.subject, body: draft.body, inReplyTo: draft.inReplyTo, references: draft.references)
+        let built = MessageComposer.build(outgoing, date: now, messageID: "<draft-\(draft.id.uuidString.lowercased())@mailbox.local>")
+        return try await session(account, password: password) { client in
+            let newUID = try await client.append(built.data, to: box, flags: ["\\Draft", "\\Seen"])
+            if let old = draft.serverUID, draft.serverMailbox == box, old != newUID {
+                try await client.select(box)
+                try? await client.remove(uids: [old])
+            }
+            return (box, newUID)
+        }
+    }
+
+    /// Deletes the server copy of a draft (after it's sent or discarded).
+    public func deleteDraftFromServer(_ draft: Draft, account: MailAccount, password: String) async throws {
+        guard let box = draft.serverMailbox, let uid = draft.serverUID else { return }
+        try await session(account, password: password) { client in
+            try await client.select(box)
+            try await client.remove(uids: [uid])
+        }
+    }
+
     public func setFlag(_ flag: String, on: Bool, message: MailMessage, account: MailAccount, password: String) async throws {
         try await session(account, password: password) { client in
             try await client.select(message.serverMailbox)

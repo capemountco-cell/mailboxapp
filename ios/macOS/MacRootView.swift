@@ -4,11 +4,12 @@ import MailboxCore
 enum SidebarItem: Hashable {
     case folder(MailFolder)
     case category(MailCategory)
+    case drafts
 
     var folder: MailFolder {
         switch self {
         case .folder(let f): return f
-        case .category: return .inbox
+        case .category, .drafts: return .inbox
         }
     }
 
@@ -21,6 +22,7 @@ enum SidebarItem: Hashable {
         switch self {
         case .folder(let f): return f.title
         case .category(let c): return c.title
+        case .drafts: return "Drafts"
         }
     }
 }
@@ -43,6 +45,7 @@ struct MacRootView: View {
                     sidebarRow(.folder(.noise), symbol: MailFolder.noise.symbol, color: Palette.list, count: model.count(.noise))
                     sidebarRow(.folder(.archive), symbol: MailFolder.archive.symbol, color: Palette.archive, count: 0)
                     sidebarRow(.folder(.spam), symbol: MailFolder.spam.symbol, color: Palette.ink2, count: model.count(.spam))
+                    sidebarRow(.drafts, symbol: "doc.text", color: Palette.ink2, count: model.drafts.count)
                     sidebarRow(.folder(.sent), symbol: MailFolder.sent.symbol, color: Palette.ink2, count: 0)
                 }
                 Section("Sorted for you") {
@@ -52,6 +55,9 @@ struct MacRootView: View {
                 }
             }
             .listStyle(.sidebar)
+            .scrollContentBackground(.hidden)
+            .background(Palette.chrome)
+            .tint(Palette.ink)
             .navigationSplitViewColumnWidth(min: 200, ideal: 220)
         } content: {
             VStack(spacing: 0) {
@@ -69,16 +75,21 @@ struct MacRootView: View {
                 if sidebar?.folder == .inbox && search.isEmpty {
                     ScreenerStrip(onOpen: { selection = $0.id })
                 }
-                if sidebar == .folder(.noise) {
+                if !search.trimmingCharacters(in: .whitespaces).isEmpty {
+                    SearchResultsView(text: search, onOpen: { selection = $0.id }, onSuggestion: { search = $0 })
+                } else if sidebar == .drafts {
+                    DraftsListView(onOpen: { draft = $0 })
+                } else if sidebar == .folder(.noise) {
                     NoiseView(search: search, onOpen: { selection = $0.id }, onShowSpam: { sidebar = .folder(.spam) })
                 } else {
                     MailList(messages: model.messages(in: sidebar?.folder ?? .inbox, category: sidebar?.category, search: search),
                              folder: sidebar?.folder ?? .inbox, selection: $selection, onSnooze: { snoozing = $0 })
                 }
             }
-            .background(Palette.cream)
+            .paperSheet()
+            .background(Palette.chrome)
             .navigationSplitViewColumnWidth(min: 340, ideal: 400)
-            .searchable(text: $search, placement: .toolbar, prompt: "Search mail")
+            .searchable(text: $search, placement: .toolbar, prompt: "Describe an email or file…")
             .toolbar {
                 ToolbarItemGroup {
                     Button { Task { await model.refresh() } } label: {
@@ -100,7 +111,7 @@ struct MacRootView: View {
                     Text("Swipe on your trackpad to archive or snooze.").foregroundStyle(Palette.ink2)
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .background(Palette.cream)
+                .background(Palette.chrome)
             }
         }
         .overlay(alignment: .bottom) {
@@ -115,8 +126,13 @@ struct MacRootView: View {
         .sheet(item: $draft) { ComposeView(draft: $0).environment(model) }
         .sheet(isPresented: $model.showNotificationPrimer) { NotificationPrimer().environment(model) }
         .onReceive(NotificationCenter.default.publisher(for: .mailboxCompose)) { _ in draft = ComposeDraft() }
+        .onReceive(NotificationCenter.default.publisher(for: .mailboxShowNoise)) { _ in sidebar = .folder(.noise) }
         .onChange(of: sidebar) { _, _ in selection = nil }
-        .onAppear { model.requestNotificationsIfNeeded() }
+        .onAppear {
+            model.requestNotificationsIfNeeded()
+            model.loadDrafts()
+            if draft == nil, let recovered = model.draftToRecover() { draft = recovered }
+        }
     }
 
     private func sidebarRow(_ item: SidebarItem, symbol: String, color: Color, count: Int) -> some View {
