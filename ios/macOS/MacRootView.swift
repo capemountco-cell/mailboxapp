@@ -399,11 +399,11 @@ struct MacRootView: View {
 
     private var listColumn: some View {
         VStack(spacing: 0) {
-            VStack(alignment: .leading, spacing: 12) {
+            VStack(alignment: .leading, spacing: 14) {
                 searchBox
                 if showsFilters {
                     ScrollView(.horizontal, showsIndicators: false) {
-                        HStack(spacing: 6) {
+                        HStack(spacing: 2) {
                             ForEach(ListFilter.allCases, id: \.self) { f in
                                 filterChip(f)
                             }
@@ -411,9 +411,9 @@ struct MacRootView: View {
                     }
                 }
             }
-            .padding(.horizontal, 16)
-            .padding(.top, 16)
-            .padding(.bottom, 8)
+            .padding(.horizontal, 20)
+            .padding(.top, 20)
+            .padding(.bottom, 4)
 
             if let problem = model.syncProblem {
                 ProblemBanner(text: problem) { model.syncProblem = nil }
@@ -440,17 +440,23 @@ struct MacRootView: View {
         }
     }
 
+    /// Quiet tabs: plain text; the active one sits on a soft tint (no heavy pills).
     private func filterChip(_ f: ListFilter) -> some View {
         let selected = filter == f
         let n = f == .unread ? baseMessages.filter { !$0.isRead }.count : 0
         return Button { filter = f } label: {
-            Text(n > 0 ? "\(f.title) · \(n)" : f.title)
-                .font(.system(size: 13, weight: selected ? .semibold : .medium))
-                .foregroundStyle(selected ? Palette.cream : Palette.ink)
-                .padding(.horizontal, 14)
-                .frame(height: 32)
-                .background(selected ? Palette.ink : Palette.raised, in: Capsule())
-                .contentShape(Capsule())
+            HStack(spacing: 5) {
+                Text(f.title)
+                    .font(.system(size: 13, weight: selected ? .semibold : .regular))
+                    .foregroundStyle(selected ? Palette.ink : Palette.ink2)
+                if n > 0 {
+                    Text("\(n)").font(.system(size: 13, weight: .semibold)).foregroundStyle(Palette.blue)
+                }
+            }
+            .padding(.horizontal, 12)
+            .frame(height: 30)
+            .background(selected ? Color(hex: 0xEFEDE8) : .clear, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(selected ? .isSelected : [])
@@ -483,9 +489,9 @@ struct MacRootView: View {
             }
         }
         .padding(.horizontal, 14)
-        .frame(height: 44)
-        .background(Palette.raised, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous)
+        .frame(height: 40)
+        .background(Palette.raised, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous)
             .strokeBorder(searchFocused ? Palette.ink : .clear, lineWidth: 1.5))
         .background {
             Button("") { searchFocused = true }

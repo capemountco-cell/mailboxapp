@@ -53,9 +53,10 @@ struct MailList: View {
             } header: {
                 Text(group.title)
                     .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(Palette.ink2)
+                    .foregroundStyle(Palette.ink3)
                     .textCase(nil)
                     .padding(.leading, 6)
+                    .padding(.top, 12)
             }
         }
     }
@@ -65,7 +66,7 @@ struct MailList: View {
                 row(message)
                     .tag(message.id)
                     #if os(macOS)
-                    .listRowInsets(EdgeInsets(top: 2, leading: 8, bottom: 2, trailing: 8))
+                    .listRowInsets(EdgeInsets(top: 1, leading: 10, bottom: 1, trailing: 10))
                     .listRowBackground(Palette.paper)
                     .listRowSeparator(.hidden)
                     #else
