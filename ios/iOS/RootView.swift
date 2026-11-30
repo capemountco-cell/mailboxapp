@@ -146,7 +146,7 @@ struct RootView: View {
                         .background(Palette.ink, in: Circle())
                         .overlay(alignment: .topTrailing) {
                             if !model.drafts.isEmpty {
-                                Circle().fill(Palette.blue).frame(width: 9, height: 9)
+                                AccentCircle().frame(width: 9, height: 9)
                                     .overlay(Circle().strokeBorder(Palette.paper, lineWidth: 1.5))
                             }
                         }

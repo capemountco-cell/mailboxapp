@@ -326,7 +326,7 @@ struct MacRootView: View {
             .frame(height: 42)
             .overlay(alignment: .topTrailing) {
                 if !model.drafts.isEmpty && !moreSelected {
-                    Circle().fill(Color(hex: 0xE8742A)).frame(width: 7, height: 7).offset(x: -6, y: 8)
+                    AccentCircle().frame(width: 7, height: 7).offset(x: -6, y: 8) // unsent drafts: a dot in the theme colour
                 }
             }
             .contentShape(Rectangle())
