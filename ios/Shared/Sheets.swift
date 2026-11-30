@@ -195,6 +195,8 @@ struct ComposeView: View {
     @AppStorage("sendLaterEnabled") private var sendLaterEnabled = false
     @State private var showSendLater = false
     @State private var showCc = false
+    @State private var toPending = ""
+    @State private var ccPending = ""
     @State private var sending = false
     @State private var problem: String?
     @State private var savedAt: Date?
@@ -221,39 +223,92 @@ struct ComposeView: View {
         model.accounts.first { $0.id == draft.accountID } ?? model.shownAccount ?? model.accounts.first
     }
 
-    private var recipients: [EmailAddress] { AddressParser.parseList(draft.to) }
+    /// Everyone in To, including an address still being typed after the chips.
+    private var recipients: [EmailAddress] { AddressParser.parseList(joined(draft.to, toPending)) }
+    /// Turns any half-typed To / Cc address into part of the draft.
+    private func commitPending() {
+        draft.to = joined(draft.to, toPending); toPending = ""
+        draft.cc = joined(draft.cc, ccPending); ccPending = ""
+    }
+
+    private func joined(_ list: String, _ pending: String) -> String {
+        let p = pending.trimmingCharacters(in: CharacterSet(charactersIn: ",; ").union(.whitespacesAndNewlines))
+        if p.isEmpty { return list }
+        return list.isEmpty ? p : list + ", " + p
+    }
     private var canSend: Bool {
         !recipients.isEmpty && recipients.allSatisfy { $0.address.contains("@") && $0.address.contains(".") } && !sending
     }
 
     var body: some View {
-        NavigationStack {
+        Group {
                 VStack(alignment: .leading, spacing: 0) {
-                    if model.accounts.count > 1 {
-                        Picker("From", selection: Binding(get: { account?.id ?? "" }, set: { draft.accountID = $0 })) {
-                            ForEach(model.accounts) { Text($0.email).tag($0.id) }
+                    // Header: title, saved state, expand (iPhone: full height already) and close.
+                    HStack(spacing: 10) {
+                        Text(draft.inReplyTo == nil ? (draft.quoted.isEmpty ? "New email" : "Forward") : "Reply")
+                            .font(.system(size: 16, weight: .semibold))
+                            .foregroundStyle(Palette.ink)
+                        SaveStatus(savedAt: savedAt, blank: draft.to.isEmpty && draft.subject.isEmpty && draft.body.isEmpty)
+                        Spacer()
+                        Button { saveNow(); dismiss() } label: {
+                            Image(systemName: "xmark").font(.system(size: 13, weight: .semibold)).foregroundStyle(Palette.ink2)
+                                .frame(width: 32, height: 32).contentShape(Rectangle())
                         }
-                        .padding(.vertical, 10)
-                        Divider().overlay(Palette.hairline)
+                        .buttonStyle(.plain)
+                        .help("Close (your draft is kept)")
+                        .accessibilityLabel("Close, keeping the draft")
+                        .keyboardShortcut(.cancelAction)
                     }
-                    field("To", text: $draft.to, field: .to, email: true) {
-                        Button(showCc ? "Hide Cc" : "Cc") { withAnimation { showCc.toggle() } }
-                            .font(.system(.subheadline, weight: .semibold))
-                            .foregroundStyle(Palette.blue)
-                            .frame(minWidth: 44, minHeight: 44)
+                    .padding(.top, 16)
+                    .padding(.bottom, 12)
+
+                    // To and Cc as outlined boxes; addresses become chips.
+                    HStack(alignment: .top, spacing: 12) {
+                        Text("TO").font(.system(size: 11.5, weight: .semibold)).foregroundStyle(Palette.ink2)
+                            .frame(width: 26, alignment: .leading).padding(.top, 13)
+                        RecipientBox(text: $draft.to, typing: $toPending, focus: $focus, field: .to)
+                    }
+                    HStack(alignment: .top, spacing: 12) {
+                        Text("CC").font(.system(size: 11.5, weight: .semibold)).foregroundStyle(Palette.ink2)
+                            .frame(width: 26, alignment: .leading).padding(.top, 13)
+                        if showCc || !draft.cc.isEmpty {
+                            RecipientBox(text: $draft.cc, typing: $ccPending, focus: $focus, field: .cc)
+                        } else {
+                            Button { withAnimation(.snappy) { showCc = true }; focus = .cc } label: {
+                                HStack {
+                                    Text("Add Cc").font(.system(size: 14)).foregroundStyle(Palette.ink3)
+                                    Spacer()
+                                    Image(systemName: "chevron.down").font(.system(size: 11, weight: .semibold)).foregroundStyle(Palette.ink3)
+                                }
+                                .padding(.horizontal, 12)
+                                .frame(minHeight: 40)
+                                .background(Color.white.opacity(0.7), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+                                .overlay(RoundedRectangle(cornerRadius: 6, style: .continuous).strokeBorder(Palette.hairline))
+                                .contentShape(Rectangle())
+                            }
                             .buttonStyle(.plain)
+                        }
                     }
-                    if showCc { field("Cc", text: $draft.cc, field: .cc, email: true) { EmptyView() } }
-                    field("Subject", text: $draft.subject, field: .subject, email: false) { EmptyView() }
-                    // The typing area fills the space and scrolls by itself, so the To / Subject lines stay put.
+                    .padding(.top, 8)
+
+                    Rectangle().fill(Palette.hairline).frame(height: 1).padding(.top, 14)
+                    TextField("Subject", text: $draft.subject)
+                        .textFieldStyle(.plain)
+                        .font(.system(size: 15, weight: .medium))
+                        .foregroundStyle(Palette.ink)
+                        .focused($focus, equals: .subject)
+                        .frame(minHeight: 46)
+                    Rectangle().fill(Palette.hairline).frame(height: 1)
+
+                    // The typing area fills the space and scrolls by itself.
                     TextEditor(text: $draft.body)
-                        .font(.system(size: 17))
-                        .lineSpacing(5)
+                        .font(.system(size: 15.5))
+                        .lineSpacing(4)
                         .scrollContentBackground(.hidden)
                         .foregroundStyle(Palette.ink)
                         .frame(maxHeight: .infinity)
                         .padding(.top, 8)
-                        .padding(.horizontal, -5) // line the text up with the labels above
+                        .padding(.horizontal, -5)
                         .focused($focus, equals: .body)
                     if !draft.quoted.isEmpty {
                         QuotedFold(text: draft.quoted, isForward: draft.inReplyTo == nil)
@@ -265,41 +320,48 @@ struct ComposeView: View {
                             .foregroundStyle(Palette.trash)
                             .padding(.bottom, 8)
                     }
+
+                    // Footer: from which account, quiet draft tools, then Send later and Send.
+                    Rectangle().fill(Palette.hairline).frame(height: 1).padding(.horizontal, -Metrics.gutter)
+                    HStack(spacing: 6) {
+                        fromPicker
+                        Spacer(minLength: 8)
+                        footerIcon("trash", help: "Delete draft") { confirmDiscard = true }
+                        footerIcon("clock.arrow.circlepath", help: "Earlier versions") { showVersions = true }
+                            .disabled(versions.count < 2)
+                        if sendLaterEnabled && model.isPremium {
+                            Button { showSendLater = true } label: {
+                                Text("Send later")
+                                    .font(.system(size: 14, weight: .medium))
+                                    .foregroundStyle(Palette.ink)
+                                    .padding(.horizontal, 12)
+                                    .frame(height: 36)
+                                    .background(Color.white, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+                                    .overlay(RoundedRectangle(cornerRadius: 6, style: .continuous).strokeBorder(Palette.hairlineStrong))
+                            }
+                            .buttonStyle(PressableStyle())
+                            .disabled(!canSend)
+                        }
+                        Button { Task { await send() } } label: {
+                            Group {
+                                if sending { ProgressView().controlSize(.small).tint(.white) } else { Text("Send") }
+                            }
+                            .font(.system(size: 14, weight: .semibold))
+                            .foregroundStyle(.white)
+                            .padding(.horizontal, 16)
+                            .frame(height: 36)
+                            .background(Palette.ink.opacity(canSend ? 1 : 0.35), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+                        }
+                        .buttonStyle(PressableStyle())
+                        .disabled(!canSend)
+                        .keyboardShortcut(.return, modifiers: .command)
+                        .help("Send (⌘↩)")
+                    }
+                    .padding(.vertical, 12)
                 }
                 .padding(.horizontal, Metrics.gutter)
+            .background(Color.white.opacity(0.92))
             .background(AppBackground())
-            .navigationTitle(draft.inReplyTo == nil ? "New Email" : "Reply")
-            #if os(iOS)
-            .navigationBarTitleDisplayMode(.inline)
-            #endif
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    // Closing keeps the draft. Only sending (or Delete draft) removes it.
-                    Button("Close") { saveNow(); dismiss() }
-                }
-                ToolbarItem(placement: .principal) {
-                    SaveStatus(savedAt: savedAt, blank: draft.to.isEmpty && draft.subject.isEmpty && draft.body.isEmpty)
-                }
-                ToolbarItem(placement: .primaryAction) {
-                    Menu {
-                        if sendLaterEnabled && model.isPremium {
-                            Button { showSendLater = true } label: { Label("Send later…", systemImage: "clock.badge") }
-                                .disabled(!canSend)
-                        }
-                        Button { showVersions = true } label: { Label("Earlier versions", systemImage: "clock.arrow.circlepath") }
-                            .disabled(versions.count < 2)
-                        Button(role: .destructive) { confirmDiscard = true } label: { Label("Delete draft", systemImage: "trash") }
-                    } label: { Image(systemName: "ellipsis.circle") }
-                    .accessibilityLabel("Draft options")
-                }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button { Task { await send() } } label: {
-                        if sending { ProgressView() } else { Text("Send").bold() }
-                    }
-                    .disabled(!canSend)
-                    .keyboardShortcut(.return, modifiers: .command)
-                }
-            }
             .onAppear {
                 focus = draft.to.isEmpty ? .to : .body
                 model.openedDraft(draft.id)
@@ -347,6 +409,7 @@ struct ComposeView: View {
         }
         .sheet(isPresented: $showSendLater) {
             SendLaterPicker { date in
+                commitPending()
                 showSendLater = false
                 model.scheduleSend(draft, at: date)
                 dismiss()
@@ -355,11 +418,51 @@ struct ComposeView: View {
             .dismissOnOutsideClick()
         }
         #if os(macOS)
-        .frame(minWidth: 560, minHeight: 520)
+        .frame(minWidth: 560, idealWidth: 600, minHeight: 560, idealHeight: 640)
         #endif
     }
 
     @ViewBuilder
+    /// Which account this goes from: a small chip with the account's initial.
+    @ViewBuilder private var fromPicker: some View {
+        let label = HStack(spacing: 6) {
+            Text(String((account?.email ?? "?").prefix(1)).uppercased())
+                .font(.system(size: 10.5, weight: .bold)).foregroundStyle(.white)
+                .frame(width: 20, height: 20)
+                .background(AccountColor.of(account), in: Circle())
+            Text(account?.email ?? "No account").font(.system(size: 13, weight: .medium)).foregroundStyle(Palette.ink).lineLimit(1)
+            if model.accounts.count > 1 {
+                Image(systemName: "chevron.down").font(.system(size: 9.5, weight: .bold)).foregroundStyle(Palette.ink2)
+            }
+        }
+        .padding(.horizontal, 8)
+        .frame(height: 32)
+        .background(Color.white.opacity(0.8), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 6, style: .continuous).strokeBorder(Palette.hairline))
+        if model.accounts.count > 1 {
+            Menu {
+                ForEach(model.accounts) { a in
+                    Button(a.email) { draft.accountID = a.id }
+                }
+            } label: { label }
+            .menuIndicator(.hidden)
+            .fixedSize()
+            .accessibilityLabel("Send from \(account?.email ?? "")")
+        } else {
+            label
+        }
+    }
+
+    private func footerIcon(_ symbol: String, help: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: symbol).font(.system(size: 14, weight: .medium)).foregroundStyle(Palette.ink2)
+                .frame(width: 34, height: 34).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .help(help)
+        .accessibilityLabel(help)
+    }
+
     private func field<Trailing: View>(_ label: String, text: Binding<String>, field: Field, email: Bool,
                                        @ViewBuilder trailing: () -> Trailing) -> some View {
         HStack(spacing: 10) {
@@ -385,11 +488,12 @@ struct ComposeView: View {
 
     private func send() async {
         guard let account else { problem = "Add an email account first."; return }
+        commitPending()
         sending = true
         problem = nil
         let outgoing = OutgoingMessage(
             from: EmailAddress(name: account.displayName == account.email ? "" : account.displayName, address: account.email),
-            to: recipients, cc: AddressParser.parseList(draft.cc), subject: draft.subject, body: draft.fullBody,
+            to: recipients, cc: AddressParser.parseList(joined(draft.cc, ccPending)), subject: draft.subject, body: draft.fullBody,
             inReplyTo: draft.inReplyTo, references: draft.references)
         do {
             saveNow()
@@ -678,5 +782,80 @@ struct QuotedFold: View {
             }
         }
         .overlay(RoundedRectangle(cornerRadius: 7, style: .continuous).strokeBorder(Palette.hairlineStrong))
+    }
+}
+
+
+/// To / Cc box: each finished address becomes a chip (× removes it); type the next one at the end.
+/// The underlying text stays a plain comma-separated list, so saving and sending are unchanged.
+struct RecipientBox: View {
+    @Binding var text: String
+    /// What's being typed after the chips (kept by the compose window so Send can include it).
+    @Binding var typing: String
+    var focus: FocusState<ComposeView.Field?>.Binding
+    let field: ComposeView.Field
+
+    private var chips: [EmailAddress] { AddressParser.parseList(text) }
+
+    var body: some View {
+        FlowLayout(spacing: 6) {
+            ForEach(Array(chips.enumerated()), id: \.offset) { i, a in
+                HStack(spacing: 5) {
+                    Text(String((a.name.isEmpty ? a.address : a.name).prefix(1)).uppercased())
+                        .font(.system(size: 9.5, weight: .bold)).foregroundStyle(.white)
+                        .frame(width: 18, height: 18)
+                        .background(Palette.ink.opacity(0.7), in: Circle())
+                    Text(a.address).font(.system(size: 13.5)).foregroundStyle(Palette.ink).lineLimit(1)
+                    Button { remove(i) } label: {
+                        Image(systemName: "xmark").font(.system(size: 9, weight: .bold)).foregroundStyle(Palette.ink2)
+                            .frame(width: 18, height: 18).contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Remove \(a.address)")
+                }
+                .padding(.leading, 4)
+                .padding(.trailing, 2)
+                .frame(height: 26)
+                .background(Palette.ink.opacity(0.05), in: RoundedRectangle(cornerRadius: 5, style: .continuous))
+            }
+            TextField(chips.isEmpty ? "Add people" : "", text: $typing)
+                .textFieldStyle(.plain)
+                .font(.system(size: 14))
+                .foregroundStyle(Palette.ink)
+                .autocorrectionDisabled()
+                #if os(iOS)
+                .textInputAutocapitalization(.never)
+                .keyboardType(.emailAddress)
+                #endif
+                .focused(focus, equals: field)
+                .frame(minWidth: 120, minHeight: 26)
+                .onSubmit(commit)
+                .onChange(of: typing) { _, v in
+                    if v.hasSuffix(",") || v.hasSuffix(" ") || v.hasSuffix(";") { commit() }
+                }
+                .onChange(of: focus.wrappedValue) { _, f in if f != field { commit() } }
+        }
+        .padding(.horizontal, 8)
+        .padding(.vertical, 7)
+        .frame(maxWidth: .infinity, minHeight: 40, alignment: .leading)
+        .background(Color.white.opacity(0.8), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 6, style: .continuous)
+            .strokeBorder(focus.wrappedValue == field ? Palette.blue : Palette.hairline, lineWidth: 1))
+        .contentShape(Rectangle())
+        .onTapGesture { focus.wrappedValue = field }
+    }
+
+    private func commit() {
+        let t = typing.trimmingCharacters(in: CharacterSet(charactersIn: ",; ").union(.whitespacesAndNewlines))
+        guard !t.isEmpty else { typing = ""; return }
+        text = (chips.map(\.address) + [t]).joined(separator: ", ")
+        typing = ""
+    }
+
+    private func remove(_ i: Int) {
+        var list = chips.map(\.address)
+        guard list.indices.contains(i) else { return }
+        list.remove(at: i)
+        text = list.joined(separator: ", ")
     }
 }
