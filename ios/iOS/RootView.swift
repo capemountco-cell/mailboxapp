@@ -279,7 +279,7 @@ struct RootView: View {
                             .font(.system(size: 16, weight: .semibold))
                             .foregroundStyle(Palette.ink)
                             .frame(width: 48, height: 48)
-                            .background(Palette.sunk, in: Circle())
+                            .background(Palette.ink.opacity(0.06), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel("Close search")
