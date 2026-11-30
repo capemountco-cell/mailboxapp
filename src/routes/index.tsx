@@ -102,9 +102,11 @@ function MacWindow() {
           </span>
         </span>
         <span className="flex flex-1 justify-center gap-1 text-[12.5px]">
-          <span className="relative px-2.5 py-1.5 font-semibold">
-            Inbox <span className="text-[11px]" style={{ color: TEAL }}>13</span>
-            <span className="absolute bottom-0 left-1/2 h-[2px] w-4 -translate-x-1/2 rounded-full bg-[#111617]" />
+          <span className="flex items-center gap-1.5 rounded-[7px] bg-[#111617] px-3 py-1.5 font-semibold text-white">
+            Inbox
+            <span className="rounded-[5px] px-1.5 text-[10.5px] font-bold" style={{ background: TEAL }}>
+              13
+            </span>
           </span>
           {[
             ["Later", ""],
