@@ -102,13 +102,15 @@ struct MacRootView: View {
             }
             if showMore {
                 morePanel
-                    .transition(.opacity)
+                    .transition(.asymmetric(insertion: .move(edge: .top), removal: .move(edge: .top).combined(with: .opacity)))
+                    .zIndex(1)
             }
             }
+            .clipped() // the menu slides out from under the top bar
         }
         .background(AppBackground())
         .background { blackBerryKeys }
-        .onExitCommand { if showMore { withAnimation { showMore = false } } }
+        .onExitCommand { if showMore { withAnimation(.spring(response: 0.35, dampingFraction: 0.9)) { showMore = false } } }
         .sheet(isPresented: $showPlans) { PlansSheet().environment(model).dismissOnOutsideClick() }
         .background(WindowDragEnabler())
         .ignoresSafeArea()
@@ -197,7 +199,12 @@ struct MacRootView: View {
         }
         .padding(.horizontal, 16)
         .frame(height: 68)
+        // When More is open the bar turns the same white as the menu, so the two read as one sheet.
+        .background(showMore ? Self.menuWhite : Color.clear)
+        .animation(.easeOut(duration: 0.22), value: showMore)
     }
+
+    static let menuWhite = Color(hex: 0xFAFAF9)
 
     private var tabBar: some View {
         HStack(spacing: 2) {
@@ -253,7 +260,7 @@ struct MacRootView: View {
     }
 
     private var moreButton: some View {
-        Button { withAnimation(.easeOut(duration: 0.18)) { showMore.toggle() } } label: {
+        Button { withAnimation(.spring(response: 0.4, dampingFraction: 0.88)) { showMore.toggle() } } label: {
             HStack(spacing: 6) {
                 Text(moreSelected ? place.title : "More")
                     .font(.system(size: 14.5, weight: moreSelected || showMore ? .semibold : .regular))
@@ -302,9 +309,9 @@ struct MacRootView: View {
         .padding(.top, 26)
         .padding(.bottom, 34)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(.regularMaterial)
-        .background(Color.white.opacity(0.55))
+        .background(Self.menuWhite)
         .overlay(alignment: .bottom) { Rectangle().fill(Palette.hairline).frame(height: 1) }
+        .shadow(color: Color(hex: 0x102828).opacity(0.08), radius: 18, y: 12)
     }
 
     private func bigLink(_ item: SidebarItem, count: Int) -> some View {
