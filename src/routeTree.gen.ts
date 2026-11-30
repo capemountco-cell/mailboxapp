@@ -14,6 +14,7 @@ import { Route as DownloadRouteImport } from './routes/download'
 import { Route as GetRouteImport } from './routes/get'
 import { Route as MeRouteImport } from './routes/me'
 import { Route as PrivacyRouteImport } from './routes/privacy'
+import { Route as SideloadRouteImport } from './routes/sideload'
 import { Route as ApiAccessRouteImport } from './routes/api/access'
 import { Route as ApiAltstoreRouteImport } from './routes/api/altstore'
 import { Route as ApiAssistRouteImport } from './routes/api/assist'
@@ -48,6 +49,11 @@ const MeRoute = MeRouteImport.update({
 const PrivacyRoute = PrivacyRouteImport.update({
   id: '/privacy',
   path: '/privacy',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SideloadRoute = SideloadRouteImport.update({
+  id: '/sideload',
+  path: '/sideload',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiAccessRoute = ApiAccessRouteImport.update({
@@ -107,6 +113,7 @@ export interface FileRoutesByFullPath {
   '/get': typeof GetRoute
   '/me': typeof MeRoute
   '/privacy': typeof PrivacyRoute
+  '/sideload': typeof SideloadRoute
   '/api/access': typeof ApiAccessRoute
   '/api/altstore': typeof ApiAltstoreRoute
   '/api/assist': typeof ApiAssistRoute
@@ -124,6 +131,7 @@ export interface FileRoutesByTo {
   '/get': typeof GetRoute
   '/me': typeof MeRoute
   '/privacy': typeof PrivacyRoute
+  '/sideload': typeof SideloadRoute
   '/api/access': typeof ApiAccessRoute
   '/api/altstore': typeof ApiAltstoreRoute
   '/api/assist': typeof ApiAssistRoute
@@ -142,6 +150,7 @@ export interface FileRoutesById {
   '/get': typeof GetRoute
   '/me': typeof MeRoute
   '/privacy': typeof PrivacyRoute
+  '/sideload': typeof SideloadRoute
   '/api/access': typeof ApiAccessRoute
   '/api/altstore': typeof ApiAltstoreRoute
   '/api/assist': typeof ApiAssistRoute
@@ -161,6 +170,7 @@ export interface FileRouteTypes {
     | '/get'
     | '/me'
     | '/privacy'
+    | '/sideload'
     | '/api/access'
     | '/api/altstore'
     | '/api/assist'
@@ -178,6 +188,7 @@ export interface FileRouteTypes {
     | '/get'
     | '/me'
     | '/privacy'
+    | '/sideload'
     | '/api/access'
     | '/api/altstore'
     | '/api/assist'
@@ -195,6 +206,7 @@ export interface FileRouteTypes {
     | '/get'
     | '/me'
     | '/privacy'
+    | '/sideload'
     | '/api/access'
     | '/api/altstore'
     | '/api/assist'
@@ -213,6 +225,7 @@ export interface RootRouteChildren {
   GetRoute: typeof GetRoute
   MeRoute: typeof MeRoute
   PrivacyRoute: typeof PrivacyRoute
+  SideloadRoute: typeof SideloadRoute
   ApiAccessRoute: typeof ApiAccessRoute
   ApiAltstoreRoute: typeof ApiAltstoreRoute
   ApiAssistRoute: typeof ApiAssistRoute
@@ -260,6 +273,13 @@ declare module '@tanstack/react-router' {
       path: '/privacy'
       fullPath: '/privacy'
       preLoaderRoute: typeof PrivacyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/sideload': {
+      id: '/sideload'
+      path: '/sideload'
+      fullPath: '/sideload'
+      preLoaderRoute: typeof SideloadRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/access': {
@@ -341,6 +361,7 @@ const rootRouteChildren: RootRouteChildren = {
   GetRoute: GetRoute,
   MeRoute: MeRoute,
   PrivacyRoute: PrivacyRoute,
+  SideloadRoute: SideloadRoute,
   ApiAccessRoute: ApiAccessRoute,
   ApiAltstoreRoute: ApiAltstoreRoute,
   ApiAssistRoute: ApiAssistRoute,

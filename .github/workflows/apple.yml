@@ -31,6 +31,33 @@ jobs:
         working-directory: ios/Packages/MailboxCore
         run: swift test
 
+      - name: Cache the Sideload engine build
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            sideload/engine/target
+          key: sideload-engine-${{ hashFiles('sideload/engine/Cargo.lock', 'sideload/engine/src/**') }}
+          restore-keys: sideload-engine-
+
+      - name: Build Sideload engine (Apple silicon + Intel)
+        working-directory: sideload/engine
+        run: |
+          rustup target add aarch64-apple-darwin x86_64-apple-darwin
+          cargo build --release --locked --target aarch64-apple-darwin
+          cargo build --release --locked --target x86_64-apple-darwin
+          mkdir -p dist
+          lipo -create -output dist/sideload-engine \
+            target/aarch64-apple-darwin/release/sideload-engine \
+            target/x86_64-apple-darwin/release/sideload-engine
+          codesign --force --sign - dist/sideload-engine
+          file dist/sideload-engine
+          # The engine must answer in its JSON protocol: a missing file is reported, not a crash.
+          out=$(echo '' | ./dist/sideload-engine /nonexistent.ipa || true)
+          echo "$out"
+          echo "$out" | grep -q '"event":"error"'
+
       - name: Install XcodeGen
         run: brew install xcodegen
 
@@ -110,6 +137,57 @@ jobs:
           codesign --verify --strict --verbose=2 build/Build/Products/Release/Mailbox.app
           echo "MAC_SIGN_IDENTITY=$identity" >> "$GITHUB_ENV"
 
+      - name: Build Sideload (ad-hoc signed)
+        working-directory: ios
+        run: |
+          status=0
+          xcodebuild -project Mailbox.xcodeproj -scheme Sideload \
+            -configuration Release -destination 'generic/platform=macOS' \
+            -derivedDataPath build \
+            CURRENT_PROJECT_VERSION=${{ github.run_number }} \
+            CODE_SIGN_IDENTITY="-" CODE_SIGNING_REQUIRED=NO CODE_SIGN_STYLE=Manual \
+            build > build-sideload.log 2>&1 || status=$?
+          grep -E "error:|\*\* BUILD" build-sideload.log | sort -u || true
+          if [ "$status" -ne 0 ]; then echo "::error::Sideload build failed"; exit "$status"; fi
+          app=build/Build/Products/Release/Sideload.app
+          test -f "$app/Contents/MacOS/Sideload"
+          test -x "$app/Contents/Resources/sideload-engine"
+          codesign --verify --verbose "$app"
+          rm -rf sdmg && mkdir sdmg
+          cp -R "$app" sdmg/
+          ln -s /Applications sdmg/Applications
+          hdiutil create -volname "Sideload" -srcfolder sdmg -fs HFS+ -format UDZO -ov Sideload.dmg
+          ls -lh Sideload.dmg
+
+      - name: Screenshot Sideload
+        working-directory: ios
+        continue-on-error: true
+        run: |
+          open build/Build/Products/Release/Sideload.app
+          sleep 6
+          mkdir -p shots
+          # The whole screen, then the Sideload window alone (by its window id).
+          screencapture -x shots/screen.png || true
+          wid=$(osascript -e 'tell application "System Events" to tell process "Sideload" to get value of attribute "AXWindowNumber" of window 1' 2>/dev/null || true)
+          if [ -n "$wid" ]; then screencapture -x -o -l "$wid" shots/sideload-window.png || true; fi
+          osascript -e 'quit app "Sideload"' || true
+          ls -la shots
+
+      - name: Upload Sideload screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Sideload-screenshots
+          path: ios/shots/*.png
+          if-no-files-found: ignore
+
+      - name: Upload Sideload
+        uses: actions/upload-artifact@v4
+        with:
+          name: Sideload-dmg
+          path: ios/Sideload.dmg
+          if-no-files-found: error
+
       - name: Make Mac installer (DMG)
         working-directory: ios
         run: |
@@ -158,7 +236,7 @@ jobs:
           # count for Mailbox.dmg is visitors only.
           cp Mailbox.dmg Mailbox-owner.dmg
           # The iPhone app file, served to buyers through the site's download page.
-          gh release create "$tag" Mailbox.dmg Mailbox-owner.dmg Mailbox.ipa \
+          gh release create "$tag" Mailbox.dmg Mailbox-owner.dmg Mailbox.ipa Sideload.dmg \
             --repo "${{ github.repository }}" \
             --target "${{ github.sha }}" \
             --title "Mailbox for Mac — build ${{ github.run_number }}" \

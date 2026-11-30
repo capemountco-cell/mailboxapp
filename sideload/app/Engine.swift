@@ -1,0 +1,142 @@
+import Foundation
+import Security
+
+/// Runs the bundled sideload-engine and turns its JSON lines into state the window shows.
+@MainActor
+final class Installer: ObservableObject {
+    enum Phase: Equatable { case idle, working, needsCode(String), done, failed(String) }
+
+    @Published var phase: Phase = .idle
+    @Published var status = ""
+    @Published var progress: Double? = nil
+
+    private var process: Process?
+    private var input: FileHandle?
+
+    func install(ipa: URL, appleID: String, password: String) {
+        guard let engine = Bundle.main.url(forResource: "sideload-engine", withExtension: nil) else {
+            phase = .failed("Sideload is missing a part. Please download it again.")
+            return
+        }
+        phase = .working
+        status = "Starting…"
+        progress = nil
+
+        let p = Process()
+        p.executableURL = engine
+        p.arguments = [ipa.path]
+        let stdin = Pipe(), stdout = Pipe()
+        p.standardInput = stdin
+        p.standardOutput = stdout
+        p.standardError = FileHandle.nullDevice
+        input = stdin.fileHandleForWriting
+        process = p
+
+        var buffer = Data()
+        stdout.fileHandleForReading.readabilityHandler = { [weak self] handle in
+            let chunk = handle.availableData
+            guard !chunk.isEmpty else { return }
+            buffer.append(chunk)
+            while let nl = buffer.firstIndex(of: 0x0A) {
+                let line = buffer.subdata(in: buffer.startIndex..<nl)
+                buffer.removeSubrange(buffer.startIndex...nl)
+                Task { @MainActor in self?.handle(line) }
+            }
+        }
+        p.terminationHandler = { [weak self] proc in
+            Task { @MainActor in
+                guard let self else { return }
+                stdout.fileHandleForReading.readabilityHandler = nil
+                if case .working = self.phase, proc.terminationStatus != 0 {
+                    self.phase = .failed("Install stopped. Make sure your iPhone is connected and unlocked, then try again.")
+                }
+            }
+        }
+        do {
+            try p.run()
+            send(["apple_id": appleID, "password": password])
+        } catch {
+            phase = .failed("Couldn't start the installer: \(error.localizedDescription)")
+        }
+    }
+
+    func submit(code: String) {
+        phase = .working
+        status = "Checking the code…"
+        send(["code": code])
+    }
+
+    func resendCode() {
+        send(["resend": true])
+    }
+
+    func reset() {
+        process?.terminate()
+        phase = .idle
+        status = ""
+        progress = nil
+    }
+
+    private func send(_ object: [String: Any]) {
+        guard let data = try? JSONSerialization.data(withJSONObject: object) else { return }
+        input?.write(data + Data([0x0A]))
+    }
+
+    private func handle(_ line: Data) {
+        guard let obj = try? JSONSerialization.jsonObject(with: line) as? [String: Any],
+              let event = obj["event"] as? String else { return }
+        switch event {
+        case "status":
+            status = obj["text"] as? String ?? status
+        case "progress":
+            if let v = obj["value"] as? Double { progress = min(1, max(0, v > 1 ? v / 100 : v)) }
+        case "code":
+            phase = .needsCode(obj["to"] as? String ?? "your Apple devices")
+        case "done":
+            phase = .done
+            progress = 1
+        case "error":
+            phase = .failed(obj["message"] as? String ?? "Something went wrong.")
+        default:
+            break
+        }
+    }
+}
+
+/// The Apple ID password is kept in the Mac's Keychain, so renewing every week is one click.
+enum PasswordStore {
+    private static let service = "Sideload Apple ID"
+
+    static func load(_ account: String) -> String? {
+        let q: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service,
+                                kSecAttrAccount as String: account, kSecReturnData as String: true]
+        var out: CFTypeRef?
+        guard SecItemCopyMatching(q as CFDictionary, &out) == errSecSuccess, let d = out as? Data else { return nil }
+        return String(data: d, encoding: .utf8)
+    }
+
+    static func save(_ password: String, for account: String) {
+        let base: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service,
+                                   kSecAttrAccount as String: account]
+        SecItemDelete(base as CFDictionary)
+        var add = base
+        add[kSecValueData as String] = Data(password.utf8)
+        SecItemAdd(add as CFDictionary, nil)
+    }
+}
+
+/// Finds the newest Mailbox iPhone app in Downloads.
+enum IPAFinder {
+    static func newestInDownloads() -> URL? {
+        guard let dir = FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask).first,
+              let files = try? FileManager.default.contentsOfDirectory(
+                  at: dir, includingPropertiesForKeys: [.contentModificationDateKey]) else { return nil }
+        return files
+            .filter { $0.pathExtension.lowercased() == "ipa" && $0.lastPathComponent.lowercased().hasPrefix("mailbox") }
+            .max { a, b in
+                let da = (try? a.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate) ?? .distantPast
+                let db = (try? b.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate) ?? .distantPast
+                return da < db
+            }
+    }
+}

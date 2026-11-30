@@ -1242,7 +1242,7 @@ const FAQS: [string, string][] = [
   ],
   [
     "How do I get the iPhone app?",
-    "Premium and Lifetime include the iPhone app as a direct download. After you buy, your personal download page has the Mac app, the iPhone app and a step-by-step install guide: add Mailbox to AltStore or SideStore in one tap and it updates by itself, or install it from your computer with Sideloadly. You can download again any time.",
+    "Premium and Lifetime include the iPhone app as a direct download. After you buy, your personal download page has the Mac app, the iPhone app and a step-by-step guide. The easiest way to install it is Sideload, our free one-button Mac app: plug in your iPhone, enter your Apple ID and press Install. You can also use AltStore or SideStore, which update it by themselves. You can download again any time.",
   ],
   [
     "Why does my Mac say Mailbox can't be opened?",

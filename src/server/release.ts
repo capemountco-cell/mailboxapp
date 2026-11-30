@@ -115,7 +115,8 @@ export async function releaseStatus(): Promise<Record<string, unknown>> {
     out.release = `failed: ${(e as Error).message}`;
   }
   cache = null;
-  const file = await fetchReleaseFile("Mailbox.dmg");
+  // Test with the owner's copy so the check never counts as a visitor download.
+  const file = (await fetchReleaseFile("Mailbox-owner.dmg")) ?? (await fetchReleaseFile("Mailbox.dmg"));
   out.download = file ? "ok" : "failed";
   try {
     await file?.body?.cancel();
