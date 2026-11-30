@@ -3,39 +3,32 @@ import type { ReactNode } from "react";
 
 export const HOT = "linear-gradient(135deg, #FFB03A 0%, #FF4D6D 50%, #CE1E6E 100%)";
 
-/** Soft teal light from the top right, at an angle, over a pale grey-white base. */
-export const PAGE_BG =
-  "bg-[radial-gradient(1100px_760px_at_100%_0%,rgba(128,178,174,0.42)_0%,rgba(128,178,174,0)_62%),radial-gradient(900px_700px_at_85%_55%,rgba(170,204,200,0.22)_0%,rgba(170,204,200,0)_60%),linear-gradient(205deg,#E3EDEC_0%,#F1F5F4_32%,#F6F7F7_100%)]";
+/** Warm cream page that sits well next to the app's silver-white screens. */
+export const PAGE_BG = "bg-[#F7F5F1]";
 
-/** Frosted glass surface. */
-export const GLASS =
-  "border border-white/85 bg-white/55 backdrop-blur-xl backdrop-saturate-150 shadow-[0_1px_2px_rgba(16,32,32,0.04),0_24px_60px_-24px_rgba(16,40,40,0.16)]";
+/** The near-black band behind the hero and the closing section, with a faint silver light. */
+export const NIGHT =
+  "bg-[radial-gradient(900px_420px_at_85%_0%,rgba(167,175,181,0.22)_0%,rgba(167,175,181,0)_65%),linear-gradient(180deg,#0E1011_0%,#121516_100%)]";
+
+/** A plain white card with a warm hairline edge. */
+export const GLASS = "border border-[#E7E3DC] bg-white shadow-[0_1px_2px_rgba(20,18,14,0.04)]";
 
 export function Eyebrow({ children }: { children: ReactNode }) {
-  return <p className="text-[13px] font-semibold text-[#2E6B6A]">{children}</p>;
+  return <p className="text-[12.5px] font-semibold uppercase tracking-[0.08em] text-[#2E6B6A]">{children}</p>;
 }
 
 export function Logo({ light = false }: { light?: boolean }) {
   return (
     <span className="flex items-center gap-2.5">
-      <span
+      {/* The app icon: grey gradient with the black envelope running off the right edge. */}
+      <img
+        src="/logo-mark.png"
+        alt=""
         aria-hidden
-        className={`flex h-7 w-7 items-center justify-center rounded-lg ${light ? "bg-white/15" : "bg-[#111617]"}`}
-      >
-        <svg
-          width="16"
-          height="16"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="#fff"
-          strokeWidth="2"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        >
-          <path d="M3 13l2.5-8h13L21 13v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
-          <path d="M3 13h5l1.5 2.5h5L16 13h5" />
-        </svg>
-      </span>
+        width={28}
+        height={28}
+        className="h-7 w-7 rounded-[7px] ring-1 ring-black/10"
+      />
       <span
         className={`text-[17px] font-semibold tracking-[-0.02em] ${light ? "text-white" : "text-[#111617]"}`}
       >
@@ -45,35 +38,35 @@ export function Logo({ light = false }: { light?: boolean }) {
   );
 }
 
-export function SiteHeader() {
+export function SiteHeader({ tone = "dark" }: { tone?: "dark" | "light" }) {
+  const onDark = tone === "dark";
+  const link = onDark ? "text-white/75 hover:text-white" : "text-[#4A5557] hover:text-[#111617]";
   return (
-    <div className="sticky top-0 z-30 mx-auto max-w-[1240px] px-4 pt-4 sm:px-6">
-      <header
-        className={`flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-2xl py-2.5 pl-5 pr-2.5 ${GLASS}`}
-      >
+    <div className="relative z-30 mx-auto max-w-[1240px] px-4 pt-4 sm:px-6">
+      <header className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-2.5">
         <Link to="/" className="flex min-h-10 items-center" aria-label="Mailbox home">
-          <Logo />
+          <Logo light={onDark} />
         </Link>
         <nav
           aria-label="Main"
-          className="order-3 flex w-full gap-6 pb-1 text-[14.5px] text-[#4A5557] sm:order-none sm:w-auto sm:pb-0 sm:gap-7"
+          className="order-3 flex w-full gap-6 pb-1 text-[14.5px] sm:order-none sm:w-auto sm:gap-7 sm:pb-0"
         >
-          <a href="/#features" className="hover:text-[#111617]">
+          <a href="/#features" className={link}>
             Features
           </a>
-          <a href="/#privacy" className="hover:text-[#111617]">
+          <a href="/#privacy" className={link}>
             Privacy
           </a>
-          <a href="/#pricing" className="hover:text-[#111617]">
+          <a href="/#pricing" className={link}>
             Pricing
           </a>
-          <a href="/#faq" className="hover:text-[#111617]">
+          <a href="/#faq" className={link}>
             FAQ
           </a>
         </nav>
         <a
           href="/#get"
-          className="inline-flex h-10 items-center rounded-[11px] bg-[#111617] px-[18px] text-sm font-medium text-white hover:bg-[#263032]"
+          className={`inline-flex h-10 items-center rounded-md px-[18px] text-sm font-medium ${onDark ? "bg-white text-[#111617] hover:bg-white/90" : "bg-[#111617] text-white hover:bg-[#263032]"}`}
         >
           Get Mailbox
         </a>

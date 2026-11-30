@@ -162,7 +162,9 @@ struct MessageDetail: View {
                                 .accessibilityLabel("Open full reply")
                                 Button { Task { await sendInline(m) } } label: {
                                     Group {
-                                        if inlineSending { ProgressView().controlSize(.small).tint(.white) } else { Text("Send") }
+                                        if inlineSending { ProgressView().controlSize(.small).tint(.white) } else {
+                                            HStack(spacing: 7) { Text("Send"); KeyCap("⌘↩", dark: true) }
+                                        }
                                     }
                                     .font(.system(size: 14, weight: .semibold))
                                     .foregroundStyle(.white)
@@ -225,7 +227,7 @@ struct MessageDetail: View {
                 Button { model.perform(.archive, on: m); close() } label: {
                     HStack(spacing: 7) {
                         Image(systemName: "checkmark").font(.system(size: 13, weight: .bold))
-                        if labels { Text("Archive").fixedSize() }
+                        if labels { Text("Archive").fixedSize(); KeyCap("E", dark: true) }
                     }
                     .font(.system(size: 13.5, weight: .semibold))
                     .foregroundStyle(.white)
@@ -282,7 +284,7 @@ struct MessageDetail: View {
         Button(action: action) {
             HStack(spacing: 7) {
                 Image(systemName: symbol).font(.system(size: 13.5, weight: .medium)).foregroundStyle(tint)
-                if labels { Text(title).fixedSize().foregroundStyle(Palette.ink) }
+                if labels { Text(title).fixedSize().foregroundStyle(Palette.ink); KeyCap(key) }
             }
             .font(.system(size: 13.5, weight: .medium))
             .padding(.horizontal, labels ? 12 : 0)

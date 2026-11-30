@@ -53,7 +53,7 @@ const items: [string, string][] = [
 function Privacy() {
   return (
     <div className={`min-h-screen text-foreground ${PAGE_BG}`}>
-      <SiteHeader />
+      <SiteHeader tone="light" />
       <main className="mx-auto max-w-3xl px-5 pt-8 sm:px-8">
         <Eyebrow>Privacy, in plain English</Eyebrow>
         <h1 className="mt-4 text-4xl font-bold tracking-[-0.03em] sm:text-5xl">

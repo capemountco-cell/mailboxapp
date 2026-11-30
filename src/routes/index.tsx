@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useState, type ReactNode } from "react";
 
-import { GLASS, Logo, PAGE_BG, SiteHeader } from "@/components/site";
+import { GLASS, Logo, NIGHT, PAGE_BG, SiteHeader } from "@/components/site";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -67,96 +67,117 @@ function SearchGlyph({ size = 13, color = "#77767C" }: { size?: number; color?: 
   );
 }
 
+const TEAL = "#2E6B6A";
+
+/** A centred day band, as in the app ("Today", "Yesterday", "Fri, Nov 27"). */
+function DayBand({ children, h = 24 }: { children: ReactNode; h?: number }) {
+  return (
+    <div
+      className="flex items-center justify-center bg-[#111617]/[0.05] text-[11px] font-semibold text-[#111617]"
+      style={{ height: h }}
+    >
+      {children}
+    </div>
+  );
+}
+
+/** The current Mac app: top bar with Write and plain-word places, dense list, labelled reader. */
 function MacWindow() {
   return (
     <div
       role="img"
       aria-label="The Mailbox app on a Mac"
-      className="overflow-hidden rounded-tl-[14px] bg-white font-sans text-[#17171A] shadow-[0_20px_60px_rgba(16,40,40,0.16)]"
+      className="overflow-hidden bg-white font-sans text-[#111617]"
     >
-      <div className="flex h-12 items-center gap-4 border-b border-[#E6E2DB] bg-[#F4F2EE] px-4">
+      <div className="flex h-[52px] items-center gap-3 border-b border-[#C9D2D1] bg-[#FAFAF9] px-4">
         <span className="flex gap-[7px]">
           <span className="h-[11px] w-[11px] rounded-full bg-[#FF5F57]" />
           <span className="h-[11px] w-[11px] rounded-full bg-[#FEBC2E]" />
           <span className="h-[11px] w-[11px] rounded-full bg-[#28C840]" />
         </span>
+        <span className="ml-3 flex items-center gap-1.5 rounded-[5px] bg-[#111617] px-3 py-[6px] text-[12px] font-semibold text-white">
+          Write
+          <span className="flex h-[15px] min-w-[15px] items-center justify-center rounded-[3px] border border-white/45 px-1 text-[9.5px] text-white/85">
+            C
+          </span>
+        </span>
         <span className="flex flex-1 justify-center gap-1 text-[12.5px]">
-          <span className="rounded-lg bg-white px-3 py-[5px] font-semibold shadow-sm">Inbox</span>
-          {["Later", "Noise", "Archive", "Sent"].map((t) => (
-            <span key={t} className="hidden px-3 py-[5px] text-[#6B6A70] sm:inline">
-              {t}
+          <span className="relative px-2.5 py-1.5 font-semibold">
+            Inbox <span className="text-[11px]" style={{ color: TEAL }}>13</span>
+            <span className="absolute bottom-0 left-1/2 h-[2px] w-4 -translate-x-1/2 rounded-full bg-[#111617]" />
+          </span>
+          {[
+            ["Later", ""],
+            ["Noise", "111"],
+            ["Archive", ""],
+            ["Sent", ""],
+            ["More ⌄", ""],
+          ].map(([t, n]) => (
+            <span key={t} className="hidden px-2.5 py-1.5 text-[#3C4749] sm:inline">
+              {t} {n && <span className="text-[11px] text-[#4A5557]">{n}</span>}
             </span>
           ))}
         </span>
-        <span className="w-16" />
+        <span className="flex items-center gap-1.5">
+          <svg width="16" height="16" viewBox="0 0 20 20" aria-hidden>
+            <circle cx="10" cy="10" r="7.5" fill="none" stroke="rgba(17,22,23,0.18)" strokeWidth="2.5" />
+            <circle cx="10" cy="10" r="7.5" fill="none" stroke="#2F7CF6" strokeWidth="2.5" strokeLinecap="round" strokeDasharray="31 47" transform="rotate(-90 10 10)" />
+          </svg>
+          <span className="flex h-6 w-6 items-center justify-center rounded-full text-[11px] font-semibold text-white" style={{ background: TEAL }}>
+            F
+          </span>
+        </span>
       </div>
       <div className="flex h-[440px]">
-        <div className="flex w-full shrink-0 flex-col border-r border-[#ECE9E3] sm:w-[330px]">
-          <div className="px-3.5 pb-1.5 pt-3">
-            <span className="flex h-8 items-center gap-2 rounded-lg bg-[#F3F1ED] px-2.5 text-xs text-[#77767C]">
-              <SearchGlyph /> Search or describe an email
+        <div className="flex w-full shrink-0 flex-col border-r border-[#C9D2D1] sm:w-[400px]">
+          <div className="px-3 py-2.5">
+            <span className="flex h-8 items-center gap-2 rounded-[5px] border border-[#C9D2D1] px-2.5 text-xs text-[#4A5557]">
+              <SearchGlyph /> Describe an email or file…
             </span>
           </div>
-          <div className="flex gap-3.5 border-b border-[#ECE9E3] px-4 pb-2 pt-1.5 text-xs">
-            <span className="border-b-2 border-[#17171A] pb-1.5 font-semibold">All</span>
-            {["Unread", "Important", "Money", "Files"].map((t) => (
-              <span key={t} className="text-[#6B6A70]">
+          <DayBand>Today</DayBand>
+          <MacRow time="9:41 AM" from="DocuSign" subject="Lease renewal — please sign" selected />
+          <MacRow time="8:12 AM" from="Stripe" subject="Your payout is on the way" />
+          <MacRow time="7:30 AM" from="Maya Chen" subject="Dinner Thursday?" />
+          <DayBand>Yesterday</DayBand>
+          <MacRow time="6:05 PM" from="Greenway" subject="Move-out checklist" read pdf />
+          <MacRow time="2:18 PM" from="Chase" subject="Your statement is ready" read />
+          <MacRow time="9:02 AM" from="Ana López" subject="Trip photos" read />
+          <DayBand>Fri, Nov 27</DayBand>
+          <MacRow time="4:40 PM" from="QuiverAI" subject="Your payment went through" read />
+          <MacRow time="11:10 AM" from="Lovable" subject="Your verification code" read />
+        </div>
+        <div className="hidden min-w-0 flex-1 flex-col sm:flex">
+          <div className="flex h-[46px] items-center gap-1.5 border-b border-[#C9D2D1] px-4 text-xs">
+            {["Archive", "Later", "Rule", "Forward"].map((t) => (
+              <span key={t} className="rounded-[5px] border border-[#C9D2D1] px-2.5 py-[5px]">
                 {t}
               </span>
             ))}
-          </div>
-          <span className="px-4 pb-0.5 pt-2.5 text-[11px] font-bold">Today</span>
-          <MacRow
-            avatar={<Avatar letter="D" ink="#B3261E" tint="#FDE8E4" />}
-            from="DocuSign"
-            time="9:41"
-            subject="Lease renewal — please sign"
-            gist="Needs your signature by Friday."
-            selected
-          />
-          <MacRow
-            avatar={<Avatar letter="S" ink="#1D6B3A" tint="#E3F1E7" />}
-            from="Stripe"
-            time="8:12"
-            subject="Your payout is on the way"
-            gist="$1,240.00 arrives Tuesday."
-          />
-          <MacRow
-            from="Maya Chen"
-            time="7:30"
-            subject="Dinner Thursday?"
-            gist="Asks if 7pm at Lupa works."
-          />
-          <span className="px-4 pb-0.5 pt-2.5 text-[11px] font-semibold text-[#77767C]">
-            Yesterday
-          </span>
-          <MacRow from="Greenway Properties" time="Sat" subject="Move-out checklist" pdf read />
-        </div>
-        <div className="hidden min-w-0 flex-1 flex-col sm:flex">
-          <div className="flex h-[46px] items-center gap-1.5 border-b border-[#ECE9E3] px-4 text-xs">
-            <span className="rounded-[7px] border border-[#E6E2DB] px-2.5 py-[5px]">
-              Archive <span className="text-[#77767C]">E</span>
-            </span>
-            <span className="rounded-[7px] border border-[#E6E2DB] px-2.5 py-[5px]">
-              Later <span className="text-[#77767C]">L</span>
-            </span>
-            <span className="rounded-[7px] bg-[#17171A] px-2.5 py-[5px] text-white">
-              Reply <span className="opacity-60">R</span>
+            <span className="ml-auto rounded-[5px] bg-[#111617] px-3 py-[5px] font-semibold text-white">
+              Reply
             </span>
           </div>
-          <div className="flex flex-col gap-3 px-5 py-[18px]">
-            <span className="text-lg font-bold tracking-tight">Lease renewal — please sign</span>
-            <span className="text-xs text-[#6B6A70]">DocuSign · to me · 9:41</span>
-            <div className="flex flex-col gap-[3px] rounded-[10px] bg-[#F6F4F1] px-3.5 py-3">
-              <span className="text-[11px] font-semibold text-[#6B6A70]">In short</span>
-              <span className="text-[13px] leading-snug">
-                Your landlord sent the 12-month renewal. Sign by Friday to keep the current rent.
+          <div className="flex flex-1 flex-col gap-3 px-6 py-5">
+            <span className="text-[19px] font-bold tracking-tight">Lease renewal — please sign</span>
+            <div className="grid grid-cols-[44px_1fr] gap-y-1 text-[12px]">
+              <span className="text-[#4A5557]">From</span>
+              <span className="font-medium">DocuSign</span>
+              <span className="text-[#4A5557]">To</span>
+              <span>me</span>
+              <span className="text-[#4A5557]">Date</span>
+              <span>Today, 9:41 AM</span>
+            </div>
+            <span className="border-t border-[#C9D2D1] pt-3 text-[13px] leading-relaxed text-[#2A3335]">
+              Greenway Properties has sent you a document to review and sign: Lease Renewal — Unit 4B.
+              Please sign by Friday to keep the current rent.
+            </span>
+            <div className="mt-auto flex items-center gap-2 rounded-[7px] border border-[#C9D2D1] py-2 pl-3 pr-2">
+              <span className="flex-1 text-[12.5px] text-[#6E787B]">Reply to DocuSign…</span>
+              <span className="rounded-[5px] bg-[#111617]/35 px-3 py-[5px] text-[12px] font-semibold text-white">
+                Send
               </span>
             </div>
-            <span className="text-[13px] leading-relaxed text-[#3A393F]">
-              Greenway Properties has sent you a document to review and sign: Lease Renewal — Unit
-              4B.
-            </span>
           </div>
         </div>
       </div>
@@ -165,116 +186,97 @@ function MacWindow() {
 }
 
 function MacRow({
-  avatar,
-  from,
   time,
+  from,
   subject,
-  gist,
   selected,
-  pdf,
   read,
+  pdf,
 }: {
-  avatar?: ReactNode;
-  from: string;
   time: string;
+  from: string;
   subject: string;
-  gist?: string;
   selected?: boolean;
-  pdf?: boolean;
   read?: boolean;
+  pdf?: boolean;
 }) {
   return (
     <div
-      className={`mx-1.5 flex gap-2.5 rounded-[10px] px-3 py-2.5 ${selected ? "bg-[#2E6B6A]/[0.09]" : ""} ${avatar ? "" : "pl-[52px]"}`}
+      className={`mx-1.5 flex h-[30px] items-center gap-2 rounded-[5px] px-2.5 text-[12.5px] ${selected ? "text-white" : ""}`}
+      style={selected ? { background: TEAL } : undefined}
     >
-      {avatar}
-      <div className="flex min-w-0 flex-1 flex-col gap-px">
-        <span
-          className={`flex justify-between text-[12.5px] ${read ? "font-medium text-[#3A393F]" : avatar ? "font-bold" : "font-semibold"}`}
-        >
-          {from}
-          <span className="text-[11px] font-normal text-[#77767C]">{time}</span>
-        </span>
-        <span className={`flex items-center gap-1.5 text-xs ${read ? "text-[#3A393F]" : ""}`}>
-          {subject}
-          {pdf && (
-            <span className="rounded-[3px] bg-[#FDE8E4] px-1 py-px text-[9px] font-extrabold text-[#B3261E]">
-              PDF
-            </span>
-          )}
-        </span>
-        {gist && <span className="text-[11.5px] text-[#77767C]">{gist}</span>}
-      </div>
+      <span className={`w-[58px] shrink-0 text-[11px] ${selected ? "text-white/85" : "text-[#4A5557]"}`}>
+        {time}
+      </span>
+      <span className={`w-[96px] shrink-0 truncate ${read ? "" : "font-bold"}`}>{from}</span>
+      <span className={`flex min-w-0 items-center gap-1.5 truncate ${read ? "" : "font-semibold"}`}>
+        {subject}
+        {pdf && (
+          <span className="rounded-[3px] bg-[#FDE8E4] px-1 py-px text-[9px] font-extrabold text-[#B3261E]">
+            PDF
+          </span>
+        )}
+      </span>
     </div>
   );
 }
 
+/** The current iPhone app: account title, centred tabs, dense rows, docked bottom bar. */
 function Iphone() {
   return (
     <div
       role="img"
       aria-label="The Mailbox app on an iPhone"
-      className="h-[620px] w-[330px] max-w-full rounded-t-[52px] border border-white/90 bg-white/45 px-3 pt-3 shadow-[0_30px_80px_-20px_rgba(20,48,48,0.3)] backdrop-blur-xl"
+      className="h-[620px] w-[330px] max-w-full rounded-t-[52px] border border-[#E4E6E6] bg-white px-3 pt-3 shadow-[0_30px_80px_-24px_rgba(10,40,90,0.3)]"
     >
-      <div className="flex h-full flex-col overflow-hidden rounded-t-[42px] bg-white font-sans text-[#17171A]">
-        <div className="flex flex-col gap-0.5 px-[18px] pb-2 pt-[46px]">
-          <div className="flex h-[34px] items-center justify-between">
-            <span className="flex h-7 w-7 items-center justify-center rounded-full bg-[#17171A] text-xs font-semibold text-white">
-              C
-            </span>
-            <svg
-              aria-hidden
-              width="20"
-              height="20"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="#17171A"
-              strokeWidth="1.8"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            >
-              <path d="M12 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-6" />
-              <path d="M17.5 3.5a2.1 2.1 0 0 1 3 3L12 15l-4 1 1-4z" />
-            </svg>
-          </div>
-          <span className="text-[11px] font-medium text-[#6B6A70]">Sunday, November 29</span>
-          <span className="text-[28px] font-bold tracking-[-0.025em]">Inbox</span>
+      <div className="flex h-full flex-col overflow-hidden rounded-t-[42px] bg-[linear-gradient(200deg,#F8F8F6,#E8ECEB)] font-sans text-[#111617]">
+        <div className="flex items-center justify-between px-[16px] pb-2 pt-[44px]">
+          <span className="relative flex h-8 w-8 items-center justify-center rounded-full bg-[#111617] text-xs font-semibold text-white">
+            F
+            <span className="absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full border-2 border-white" style={{ background: TEAL }} />
+          </span>
+          <span className="flex flex-col items-center">
+            <span className="text-[17px] font-bold tracking-[-0.02em]">Inbox</span>
+            <span className="text-[10.5px] text-[#4A5557]">you@gmail.com ⌄</span>
+          </span>
+          <svg aria-hidden width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#111617" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M12 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-6" />
+            <path d="M17.5 3.5a2.1 2.1 0 0 1 3 3L12 15l-4 1 1-4z" />
+          </svg>
         </div>
-        <div className="flex gap-4 border-b border-[#E6E2DB] px-[18px] pb-2 pt-1 text-[12.5px]">
-          <span className="border-b-2 border-[#17171A] pb-1.5 font-semibold">All</span>
-          {["Important", "Money", "Everyday"].map((t) => (
-            <span key={t} className="text-[#6B6A70]">
+        <div className="flex justify-center gap-5 border-b border-[#C9D2D1] pb-1.5 pt-1 text-[12.5px]">
+          <span className="border-b-2 border-[#111617] pb-1 font-semibold">All</span>
+          {["Important", "Alerts", "Other"].map((t) => (
+            <span key={t} className="text-[#4A5557]">
               {t}
             </span>
           ))}
         </div>
         <div className="flex flex-1 flex-col">
-          <PhoneRow
-            avatar={<Avatar letter="D" ink="#B3261E" tint="#FDE8E4" size={32} />}
-            from="DocuSign"
-            time="9:41"
-            subject="Lease renewal — please sign"
-            gist="Needs your signature by Friday."
-          />
-          <PhoneRow
-            avatar={<Avatar letter="S" ink="#1D6B3A" tint="#E3F1E7" size={32} />}
-            from="Stripe"
-            time="8:12"
-            subject="Your payout is on the way"
-            gist="$1,240.00 arrives Tuesday."
-          />
-          <PhoneRow from="Maya Chen" time="7:30" subject="Dinner Thursday?" />
+          <DayBand h={22}>Today</DayBand>
+          <PhoneRow time="9:41" from="DocuSign" subject="Lease renewal — please sign" />
+          <PhoneRow time="8:12" from="Stripe" subject="Your payout is on the way" />
+          <PhoneRow time="7:30" from="Maya Chen" subject="Dinner Thursday?" />
+          <DayBand h={22}>Yesterday</DayBand>
+          <PhoneRow time="6:05" from="Greenway" subject="Move-out checklist" read />
+          <PhoneRow time="2:18" from="Chase" subject="Statement is ready" read />
+          <PhoneRow time="9:02" from="Ana López" subject="Trip photos" read />
         </div>
-        <div className="flex flex-col gap-[7px] border-t border-[#E6E2DB] px-3 pb-3.5 pt-2">
-          <span className="flex h-[38px] items-center gap-2 rounded-full bg-[#F3F1ED] px-3.5 text-[12.5px] text-[#6B6A70]">
-            <SearchGlyph size={14} color="#6B6A70" /> Search or describe an email
+        <div className="flex flex-col gap-2.5 border-t border-[#C9D2D1] bg-[#FAFAF9]/90 px-3 pb-3 pt-3">
+          <span className="flex h-[38px] items-center gap-2 rounded-lg bg-[#111617]/[0.05] px-3.5 text-[12.5px] text-[#4A5557]">
+            <SearchGlyph size={14} color="#4A5557" /> Search or describe an email
           </span>
           <div className="grid h-[34px] grid-cols-3 items-center text-[12.5px]">
-            <span className="text-center text-[#6B6A70]">Later</span>
-            <span className="flex h-8 items-center justify-center rounded-full bg-[#17171A] font-semibold text-white">
+            <span className="text-center text-[#4A5557]">Later</span>
+            <span className="flex h-[34px] items-center justify-center gap-1.5 rounded-lg bg-[#111617] font-semibold text-white">
               Inbox
+              <span className="rounded-[5px] px-1.5 text-[10.5px]" style={{ background: TEAL }}>
+                13
+              </span>
             </span>
-            <span className="text-center text-[#6B6A70]">Noise</span>
+            <span className="text-center text-[#4A5557]">
+              Noise <span className="text-[11px]">99</span>
+            </span>
           </div>
         </div>
       </div>
@@ -283,33 +285,21 @@ function Iphone() {
 }
 
 function PhoneRow({
-  avatar,
-  from,
   time,
+  from,
   subject,
-  gist,
+  read,
 }: {
-  avatar?: ReactNode;
-  from: string;
   time: string;
+  from: string;
   subject: string;
-  gist?: string;
+  read?: boolean;
 }) {
   return (
-    <div
-      className={`flex gap-2.5 border-b border-[#EFECE6] py-3 pr-4 ${avatar ? "pl-4" : "pl-[58px]"}`}
-    >
-      {avatar}
-      <div className="flex flex-1 flex-col gap-px">
-        <span
-          className={`flex justify-between text-[13.5px] ${avatar ? "font-bold" : "font-semibold"}`}
-        >
-          {from}
-          <span className="text-[11.5px] font-normal text-[#6B6A70]">{time}</span>
-        </span>
-        <span className={`text-[12.5px] ${avatar ? "font-semibold" : ""}`}>{subject}</span>
-        {gist && <span className="text-xs text-[#6B6A70]">{gist}</span>}
-      </div>
+    <div className="flex h-[34px] items-center gap-2 border-b border-[#C9D2D1]/70 px-3.5 text-[12.5px]">
+      <span className="w-[34px] shrink-0 text-[10.5px] text-[#4A5557]">{time}</span>
+      <span className={`w-[74px] shrink-0 truncate ${read ? "" : "font-bold"}`}>{from}</span>
+      <span className={`min-w-0 truncate ${read ? "" : "font-semibold"}`}>{subject}</span>
     </div>
   );
 }
@@ -318,53 +308,45 @@ function PhoneRow({
 
 function Hero() {
   return (
-    <section className="mx-auto flex max-w-[1280px] flex-wrap items-center gap-12 px-5 pt-6 sm:px-6">
-      <div className="flex min-w-0 flex-[1_1_440px] flex-col gap-[22px]">
-        <a
-          href="#features"
-          className="flex h-[38px] items-center gap-2.5 self-start rounded-[10px] border border-[#D5DCDC] pl-[5px] pr-3.5 text-sm"
-        >
-          <span className="flex h-7 items-center rounded-[7px] bg-[#111617] px-2 text-xs font-medium text-white">
-            NEW
-          </span>
-          Send later is here →
-        </a>
-        <h1 className="font-display text-[clamp(40px,4.6vw,62px)] font-normal leading-[1.08] tracking-[-0.03em]">
-          Email that sorts itself before you open it
-        </h1>
-        <p className="max-w-[520px] text-lg leading-relaxed text-[#4A5557]">
-          Junk stays out, important mail comes first, and everything else waits until you’re ready.
-          For iPhone and Mac, with Gmail, iCloud, Yahoo and more.
-        </p>
-        <div className="flex flex-wrap gap-2.5">
-          <a
-            href="#get"
-            className="inline-flex h-[54px] items-center rounded-xl bg-[#111617] px-6 text-base font-medium text-white hover:bg-[#263032]"
-          >
-            Get Mailbox free
-          </a>
-          <a
-            href="#features"
-            className="inline-flex h-[54px] items-center rounded-xl border border-[#D5DCDC] px-6 text-base font-medium hover:bg-white/70"
-          >
-            See how it works
-          </a>
+    // The sky runs up under the sticky header so the top of the page is one band of colour.
+    <section className={`-mt-[130px] pt-[130px] sm:-mt-[84px] sm:pt-[84px] ${NIGHT}`}>
+      <div className="mx-auto flex max-w-[1240px] flex-col px-5 sm:px-6">
+        <div className="flex flex-wrap items-end justify-between gap-x-10 gap-y-8 pb-16 pt-20 text-white sm:pt-24">
+          <div className="flex min-w-0 max-w-[640px] flex-[1_1_440px] flex-col gap-[22px]">
+            <a
+              href="#features"
+              className="inline-flex h-8 items-center self-start rounded-[4px] border border-white/20 px-3 text-[13.5px] font-medium hover:bg-white/10"
+            >
+              New · Send later is here →
+            </a>
+            <h1 className="font-display text-[clamp(40px,5vw,66px)] font-medium leading-[1.04] tracking-[-0.035em]">
+              Email that sorts itself before you open it
+            </h1>
+          </div>
+          <div className="flex min-w-0 max-w-[440px] flex-[1_1_320px] flex-col gap-6">
+            <p className="text-lg leading-relaxed text-white/75">
+              Junk stays out, important mail comes first, and everything else waits until you’re
+              ready. For iPhone and Mac, with Gmail, iCloud, Yahoo and more.
+            </p>
+            <div className="flex flex-wrap gap-2.5">
+              <a
+                href="#get"
+                className="inline-flex h-[52px] items-center rounded-md bg-white px-6 text-base font-medium text-[#111617] hover:bg-white/90"
+              >
+                Get Mailbox free
+              </a>
+              <a
+                href="#features"
+                className="inline-flex h-[52px] items-center rounded-md border border-white/25 px-6 text-base font-medium text-white hover:bg-white/10"
+              >
+                See how it works
+              </a>
+            </div>
+          </div>
         </div>
-        <div className="flex flex-wrap gap-7 pt-1.5">
-          {[
-            ["Free to start", "No card needed"],
-            ["Private by design", "Mail stays on your device"],
-            ["iPhone + Mac", "One plan, every device"],
-          ].map(([t, s]) => (
-            <span key={t} className="flex flex-col gap-0.5">
-              <span className="text-[15px] font-medium">{t}</span>
-              <span className="text-[13.5px] text-[#5B6669]">{s}</span>
-            </span>
-          ))}
+        <div className="-mb-28 overflow-hidden rounded-[10px] border border-[#E4E6E6] bg-white shadow-[0_40px_100px_-30px_rgba(0,0,0,0.5)] sm:-mb-36">
+          <MacWindow />
         </div>
-      </div>
-      <div className="min-w-0 flex-[1.25_1_560px] overflow-hidden rounded-[28px] border border-white/85 bg-white/40 backdrop-blur-xl shadow-[0_40px_100px_-30px_rgba(20,48,48,0.28)] pl-6 pt-6 sm:pl-12 sm:pt-12">
-        <MacWindow />
       </div>
     </section>
   );
@@ -384,14 +366,17 @@ function FeatureCard({
   children: ReactNode;
 }) {
   return (
-    <article className="flex flex-col gap-2.5">
-      {icon}
-      <h3 className="text-[19px] font-medium">{title}</h3>
-      <p className="text-[15.5px] leading-relaxed text-[#4A5557]">{body}</p>
-      <div
-        className={`mt-3.5 h-[340px] overflow-hidden rounded-[20px] px-7 pt-8 font-sans text-[#17171A] ${GLASS} ${tint}`}
-      >
-        {children}
+    // A wide, horizontal showcase: words on one side, the app on the other.
+    <article
+      className={`flex flex-col overflow-hidden rounded-lg md:flex-row md:items-stretch ${GLASS} ${tint}`}
+    >
+      <div className="flex flex-col justify-center gap-3 p-8 md:w-[38%] md:p-12">
+        {icon}
+        <h3 className="text-[24px] font-medium tracking-[-0.02em]">{title}</h3>
+        <p className="text-[16px] leading-relaxed text-[#4A5557]">{body}</p>
+      </div>
+      <div className="flex min-h-[340px] flex-1 items-end justify-center border-t border-[#E7E3DC] bg-[#F3F1EC] px-8 pt-10 font-sans text-[#17171A] md:border-l md:border-t-0 md:px-14 md:pt-12">
+        <div className="w-full max-w-[460px]">{children}</div>
       </div>
     </article>
   );
@@ -426,13 +411,13 @@ function Features() {
           </p>
           <a
             href="#pricing"
-            className="inline-flex h-12 items-center self-start rounded-xl bg-[#111617] px-5 text-[15px] font-medium text-white hover:bg-[#263032]"
+            className="inline-flex h-12 items-center self-start rounded-md bg-[#111617] px-5 text-[15px] font-medium text-white hover:bg-[#263032]"
           >
             See plans
           </a>
         </div>
       </div>
-      <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+      <div className="flex flex-col gap-5">
         <FeatureCard
           icon={
             <svg {...iconProps}>
@@ -664,7 +649,7 @@ function PrivacyBand() {
   return (
     <section
       id="privacy"
-      className="scroll-mt-6 bg-[radial-gradient(800px_420px_at_100%_0%,rgba(92,150,146,0.45),rgba(92,150,146,0)_70%),linear-gradient(160deg,#1D2C2E_0%,#142022_100%)] text-white"
+      className="scroll-mt-6 bg-[#111617] text-white"
     >
       <div className="mx-auto flex max-w-[1280px] flex-col gap-[72px] px-5 py-24 sm:px-6">
         <div className="flex flex-wrap items-center justify-between gap-10">
@@ -687,7 +672,7 @@ function PrivacyBand() {
           {facts.map(([n, l]) => (
             <div key={l} className="flex flex-col gap-1.5 border-l border-white/20 pl-6">
               <span className="font-display text-[56px] font-light tracking-[-0.03em]">{n}</span>
-              <span className="text-[15px] text-[#A9BAB8]">{l}</span>
+              <span className="text-[15px] text-[#A8B0B2]">{l}</span>
             </div>
           ))}
         </div>
@@ -715,7 +700,7 @@ function PlanCard({
 }) {
   return (
     <div
-      className={`overflow-hidden rounded-[20px] border ${featured ? "border-white/95 bg-white/80 shadow-[0_30px_80px_-24px_rgba(16,40,40,0.24)] outline outline-1 outline-[#2E6B6A]/25 backdrop-blur-xl" : "border-white/85 bg-white/55 backdrop-blur-xl shadow-[0_24px_60px_-24px_rgba(16,40,40,0.14)]"}`}
+      className={`overflow-hidden rounded-lg border ${featured ? "border-[#111617] bg-white shadow-[0_30px_80px_-24px_rgba(10,40,90,0.22)]" : "border-[#E4E6E6] bg-white"}`}
     >
       <div
         className={`px-[22px] py-[18px] text-lg font-medium ${featured ? "border-b border-[#111617]/[0.06] text-[#111617]" : "border-b border-[#111617]/[0.06]"}`}
@@ -724,7 +709,7 @@ function PlanCard({
       </div>
       <div className="flex flex-col gap-[18px] px-[22px] pb-[26px] pt-5">
         <p className="text-[15px] leading-normal text-[#4A5557]">{blurb}</p>
-        <div className="flex flex-col gap-3.5 rounded-2xl p-[18px] bg-white/70 shadow-[0_4px_20px_rgba(16,40,40,0.06)]">
+        <div className="flex flex-col gap-3.5 rounded-md p-[18px] bg-[#F6F6F5]">
           <span className="font-display text-[32px] font-medium">
             {price}
             <span className="text-sm font-normal text-[#5B6669]"> {unit}</span>
@@ -914,16 +899,16 @@ function CtaAndFooter() {
   return (
     <section
       id="get"
-      className="mt-28 scroll-mt-6 bg-[linear-gradient(180deg,rgba(246,247,247,0)_0%,#DDEBEA_18%,#5E8C89_38%,#22393A_56%,#142022_100%)] text-white sm:mt-32"
+      className="mt-28 scroll-mt-6 bg-[#0E1011] text-white sm:mt-32"
     >
       <div className="mx-auto flex max-w-[900px] flex-col items-center gap-[22px] px-6 pb-36 pt-28 text-center">
-        <h2 className="font-display text-[clamp(36px,4.4vw,62px)] font-normal leading-[1.1] tracking-[-0.03em] text-[#111617]">
+        <h2 className="font-display text-[clamp(36px,4.4vw,62px)] font-normal leading-[1.1] tracking-[-0.03em] text-white">
           Your inbox is waiting to be quiet
         </h2>
-        <p className="text-lg leading-relaxed text-[#111617]">
+        <p className="text-lg leading-relaxed text-white/80">
           Free to start on iPhone and Mac. Premium free for 3 days.
         </p>
-        <p className="text-[15px] text-[#111617]/75">
+        <p className="text-[15px] text-white/60">
           Mailbox is in early access for iPhone (iOS 17+) and Mac (macOS 14+).
         </p>
       </div>
@@ -931,29 +916,29 @@ function CtaAndFooter() {
         <div className="flex flex-wrap justify-between gap-10">
           <div className="flex max-w-[300px] flex-col gap-3.5">
             <Logo light />
-            <span className="text-[14.5px] leading-relaxed text-[#A9BAB8]">
+            <span className="text-[14.5px] leading-relaxed text-white/80">
               Email that sorts itself, for iPhone and Mac.
             </span>
           </div>
           <div className="flex flex-wrap gap-16 text-[14.5px]">
             <div className="flex flex-col gap-3">
               <span className="font-medium">Product</span>
-              <a href="#features" className="text-[#A9BAB8] hover:text-white">
+              <a href="#features" className="text-white/80 hover:text-white">
                 Features
               </a>
-              <a href="#pricing" className="text-[#A9BAB8] hover:text-white">
+              <a href="#pricing" className="text-white/80 hover:text-white">
                 Pricing
               </a>
-              <a href="#iphone" className="text-[#A9BAB8] hover:text-white">
+              <a href="#iphone" className="text-white/80 hover:text-white">
                 iPhone
               </a>
             </div>
             <div className="flex flex-col gap-3">
               <span className="font-medium">Company</span>
-              <a href="/privacy" className="text-[#A9BAB8] hover:text-white">
+              <a href="/privacy" className="text-white/80 hover:text-white">
                 Privacy
               </a>
-              <a href="#faq" className="text-[#A9BAB8] hover:text-white">
+              <a href="#faq" className="text-white/80 hover:text-white">
                 FAQ
               </a>
             </div>
@@ -965,7 +950,7 @@ function CtaAndFooter() {
         >
           mailbox
         </span>
-        <div className="flex flex-wrap justify-between gap-3 text-[13.5px] text-[#A9BAB8]">
+        <div className="flex flex-wrap justify-between gap-3 text-[13.5px] text-white/80">
           <span>© 2026 Mailbox. No ads. No selling your data.</span>
           <a href="/privacy" className="hover:text-white">
             Privacy Policy
@@ -977,7 +962,7 @@ function CtaAndFooter() {
 }
 
 const THEMES: [string, string, string, boolean][] = [
-  ["Porcelain", "#F8F8F6", "#E8ECEB", false],
+  ["Porcelain", "#E9ECEE", "#C9CFD3", false],
   ["Sage", "#EDF3EC", "#D5E3D5", true],
   ["Sky", "#EFF6F8", "#D3E8E8", true],
   ["Slate", "#F1F3F5", "#DCE1E5", true],
@@ -1066,13 +1051,37 @@ function Index() {
       <SiteHeader />
       <main>
         <Hero />
-        <section className="mx-auto flex max-w-[1280px] flex-wrap items-center gap-x-14 gap-y-8 px-5 pt-[72px] sm:px-6">
+        <section className="mx-auto flex max-w-[1280px] flex-wrap items-center gap-x-14 gap-y-6 px-5 pt-44 sm:px-6 sm:pt-52">
+          <div className="flex w-full flex-wrap gap-x-8 gap-y-3 pb-6">
+            {[
+              ["Free to start", "No card needed"],
+              ["Private by design", "Mail stays on your device"],
+              ["iPhone + Mac", "One plan, every device"],
+            ].map(([t, sub]) => (
+              <span key={t} className="flex flex-col gap-0.5">
+                <span className="text-[15px] font-medium">{t}</span>
+                <span className="text-[13.5px] text-[#5B6669]">{sub}</span>
+              </span>
+            ))}
+          </div>
           <span className="max-w-[240px] text-lg leading-snug">
             Works with the email you already have
           </span>
-          <div className="flex flex-1 flex-wrap justify-between gap-x-10 gap-y-6 text-[22px] font-medium tracking-[-0.01em] text-[#8A9497]">
-            {["Gmail", "iCloud Mail", "Outlook", "Yahoo Mail", "Fastmail", "Any IMAP"].map((p) => (
-              <span key={p}>{p}</span>
+          <div className="flex flex-1 flex-wrap justify-between gap-x-10 gap-y-5 text-[20px] font-medium tracking-[-0.01em] text-[#3C4749]">
+            {(
+              [
+                ["Gmail", "#EA4335"],
+                ["iCloud Mail", "#3B82F6"],
+                ["Outlook", "#0A64C8"],
+                ["Yahoo Mail", "#6D28D9"],
+                ["Fastmail", "#2E6B6A"],
+                ["Any IMAP", "#8A9497"],
+              ] as const
+            ).map(([p, c]) => (
+              <span key={p} className="flex items-center gap-2">
+                <span aria-hidden className="h-2.5 w-2.5 rounded-[3px]" style={{ background: c }} />
+                {p}
+              </span>
             ))}
           </div>
         </section>

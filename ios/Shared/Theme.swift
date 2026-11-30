@@ -111,7 +111,7 @@ enum BackgroundTheme: String, CaseIterable, Identifiable {
     /// The theme's two gradient stops (first → second).
     var stops: (UInt32, UInt32) {
         switch self {
-        case .porcelain: return (0xF8F8F6, 0xE8ECEB)
+        case .porcelain: return (0xF5F6F7, 0xDCE0E3)
         case .sage:      return (0xEDF3EC, 0xD5E3D5)
         case .sky:       return (0xEFF6F8, 0xD3E8E8)
         case .slate:     return (0xF1F3F5, 0xDCE1E5)
@@ -124,7 +124,7 @@ enum BackgroundTheme: String, CaseIterable, Identifiable {
     /// (covers part of the screen only).
     var glow: UInt32 {
         switch self {
-        case .porcelain: return 0x80B2AE // the original teal glow
+        case .porcelain: return 0xA7AFB5 // cool silver
         case .sage:      return 0x86B386
         case .sky:       return 0x6FB3BA
         case .slate:     return 0x8C9DB0
@@ -133,10 +133,22 @@ enum BackgroundTheme: String, CaseIterable, Identifiable {
         }
     }
 
+    /// The near-white the lower part of every screen settles into, faintly tinted by the theme.
+    var base: UInt32 {
+        switch self {
+        case .porcelain: return 0xFBFBFB
+        case .sage:      return 0xFBFCFA
+        case .sky:       return 0xFBFDFD
+        case .slate:     return 0xFBFBFC
+        case .amber:     return 0xFEFCF9
+        case .crimson:   return 0xFEFBFB
+        }
+    }
+
     /// The thin outline an input box gets when it's tapped: a deep shade of the theme's colour.
     var focus: UInt32 {
         switch self {
-        case .porcelain: return 0x2E6B6A
+        case .porcelain: return 0x4A5560
         case .sage:      return 0x3F7A47
         case .sky:       return 0x2D7480
         case .slate:     return 0x4D5F73
@@ -149,6 +161,32 @@ enum BackgroundTheme: String, CaseIterable, Identifiable {
     static func effective(_ raw: String, premium: Bool) -> BackgroundTheme {
         let chosen = BackgroundTheme(rawValue: raw) ?? .porcelain
         return chosen.isPremium && !premium ? .porcelain : chosen
+    }
+}
+
+/// A keyboard shortcut shown on a button, in a small outlined key ("⌘K" style). Mac only.
+struct KeyCap: View {
+    let key: String
+    var dark = false
+
+    init(_ key: String, dark: Bool = false) {
+        self.key = key
+        self.dark = dark
+    }
+
+    var body: some View {
+        #if os(macOS)
+        Text(key)
+            .font(.system(size: 10.5, weight: .semibold))
+            .foregroundStyle(dark ? Color.white.opacity(0.85) : Palette.ink2)
+            .padding(.horizontal, 4)
+            .frame(minWidth: 18, minHeight: 17)
+            .overlay(RoundedRectangle(cornerRadius: 4, style: .continuous)
+                .strokeBorder(dark ? Color.white.opacity(0.45) : Palette.hairlineStrong, lineWidth: 1))
+            .accessibilityHidden(true)
+        #else
+        EmptyView()
+        #endif
     }
 }
 
@@ -185,11 +223,14 @@ struct AppBackground: View {
     var body: some View {
         let theme = preview ?? BackgroundTheme.effective(themeRaw, premium: premium)
         ZStack {
-            // Same angle and corner light as before; only the colours follow the theme.
-            LinearGradient(colors: [Color(hex: theme.stops.0), Color(hex: theme.stops.1)],
-                           startPoint: UnitPoint(x: 0.9, y: 0), endPoint: UnitPoint(x: 0.2, y: 1))
-            RadialGradient(colors: [Color(hex: theme.glow).opacity(0.55), Color(hex: theme.glow).opacity(0)],
-                           center: .topTrailing, startRadius: 0, endRadius: 620)
+            // Almost white everywhere…
+            Color(hex: theme.base)
+            // …with the theme's colour in the top third only, fading out along a slight angle.
+            LinearGradient(stops: [
+                .init(color: Color(hex: theme.glow).opacity(0.75), location: 0),
+                .init(color: Color(hex: theme.stops.1), location: 0.18),
+                .init(color: Color(hex: theme.base).opacity(0), location: 0.36),
+            ], startPoint: UnitPoint(x: 0.62, y: 0), endPoint: UnitPoint(x: 0.38, y: 1))
         }
         .ignoresSafeArea()
         .animation(.easeInOut(duration: 0.3), value: theme)
@@ -215,11 +256,11 @@ struct ThemePicker: View {
                     VStack(spacing: 6) {
                         ZStack(alignment: .topTrailing) {
                             RoundedRectangle(cornerRadius: 6, style: .continuous)
-                                .fill(LinearGradient(colors: [Color(hex: t.stops.0), Color(hex: t.stops.1)],
-                                                     startPoint: UnitPoint(x: 0.9, y: 0), endPoint: UnitPoint(x: 0.2, y: 1)))
-                                .overlay(RadialGradient(colors: [Color(hex: t.glow).opacity(0.6), .clear],
-                                                        center: .topTrailing, startRadius: 0, endRadius: 80)
-                                    .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous)))
+                                .fill(LinearGradient(stops: [
+                                    .init(color: Color(hex: t.glow).opacity(0.85), location: 0),
+                                    .init(color: Color(hex: t.stops.1), location: 0.4),
+                                    .init(color: Color(hex: t.base), location: 0.8),
+                                ], startPoint: UnitPoint(x: 0.62, y: 0), endPoint: UnitPoint(x: 0.38, y: 1)))
                                 .overlay(RoundedRectangle(cornerRadius: 6, style: .continuous)
                                     .strokeBorder(current == t ? Palette.ink : Palette.hairline, lineWidth: current == t ? 2 : 1))
                                 .frame(height: 64)
