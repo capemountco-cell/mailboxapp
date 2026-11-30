@@ -133,10 +133,46 @@ enum BackgroundTheme: String, CaseIterable, Identifiable {
         }
     }
 
+    /// The thin outline an input box gets when it's tapped: a deep shade of the theme's colour.
+    var focus: UInt32 {
+        switch self {
+        case .porcelain: return 0x2E6B6A
+        case .sage:      return 0x3F7A47
+        case .sky:       return 0x2D7480
+        case .slate:     return 0x4D5F73
+        case .amber:     return 0x9A6418
+        case .crimson:   return 0xA8443A
+        }
+    }
+
     /// What actually shows: a paid theme falls back to Porcelain without Premium (the choice is kept for when it returns).
     static func effective(_ raw: String, premium: Bool) -> BackgroundTheme {
         let chosen = BackgroundTheme(rawValue: raw) ?? .porcelain
         return chosen.isPremium && !premium ? .porcelain : chosen
+    }
+}
+
+/// Every input box: a hairline at rest, and a thin (1pt) outline in the theme's colour while it's being typed in.
+struct FocusOutline: ViewModifier {
+    @AppStorage(BackgroundTheme.storageKey) private var themeRaw = BackgroundTheme.porcelain.rawValue
+    @AppStorage("mailboxPremium") private var premium = false
+    let focused: Bool
+    var radius: CGFloat = 8
+    var rest: Color = Palette.hairline
+
+    func body(content: Content) -> some View {
+        let theme = BackgroundTheme.effective(themeRaw, premium: premium)
+        content.overlay(
+            RoundedRectangle(cornerRadius: radius, style: .continuous)
+                .strokeBorder(focused ? Color(hex: theme.focus) : rest, lineWidth: 1)
+                .animation(.easeOut(duration: 0.15), value: focused)
+        )
+    }
+}
+
+extension View {
+    func focusOutline(_ focused: Bool, radius: CGFloat = 8, rest: Color = Palette.hairline) -> some View {
+        modifier(FocusOutline(focused: focused, radius: radius, rest: rest))
     }
 }
 
@@ -716,7 +752,7 @@ struct SearchField: View {
         .padding(.leading, 16)
         .frame(minHeight: 48)
         .background(Palette.raised, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(Palette.hairlineStrong))
+        .focusOutline(focused, rest: Palette.hairlineStrong)
     }
 }
 

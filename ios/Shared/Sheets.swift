@@ -838,8 +838,7 @@ struct RecipientBox: View {
         .padding(.vertical, 7)
         .frame(maxWidth: .infinity, minHeight: 40, alignment: .leading)
         .background(Color.white.opacity(0.8), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 6, style: .continuous)
-            .strokeBorder(focus.wrappedValue == field ? Palette.blue : Palette.hairline, lineWidth: 1))
+        .focusOutline(focus.wrappedValue == field, radius: 6)
         .contentShape(Rectangle())
         .onTapGesture { focus.wrappedValue = field }
     }

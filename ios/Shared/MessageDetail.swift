@@ -182,7 +182,7 @@ struct MessageDetail: View {
                             }
                         }
                         .padding(12)
-                        .overlay(RoundedRectangle(cornerRadius: 7, style: .continuous).strokeBorder(Palette.hairline))
+                        .focusOutline(inlineFocused, radius: 7)
                         .padding(.top, 24)
                     }
                 }
