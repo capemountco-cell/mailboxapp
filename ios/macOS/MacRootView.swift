@@ -395,14 +395,15 @@ struct MacRootView: View {
     private var accountMenu: some View {
         Button { showAccountPanel.toggle() } label: {
             HStack(spacing: 8) {
+                // Usage ring first, then the account initial and the arrow.
+                if !model.isPremium {
+                    UsageRing(fraction: usageFraction)
+                }
                 Text(accountInitial)
                     .font(.system(size: 12, weight: .bold))
                     .foregroundStyle(.white)
                     .frame(width: 26, height: 26)
                     .background(model.shownAccount.map { AccountColor.of($0) } ?? Palette.ink, in: Circle())
-                if !model.isPremium {
-                    UsageRing(fraction: usageFraction)
-                }
                 Image(systemName: "chevron.down").font(.system(size: 10, weight: .bold)).foregroundStyle(Palette.ink2)
             }
             .padding(.horizontal, 6)
