@@ -16,6 +16,9 @@ struct RootView: View {
     @State private var searching = false
     @State private var showAddAccount = false
     @FocusState private var searchFocused: Bool
+    /// +1 when moving right (Later → Inbox → Noise), -1 when moving left: the list slides that way.
+    @State private var slideDir = 1
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Namespace private var placesNS
 
     /// Redesign: places live in a bottom bar, in thumb reach (Fitts's law). The top only informs.
@@ -42,16 +45,28 @@ struct RootView: View {
                     }
                     if !search.trimmingCharacters(in: .whitespaces).isEmpty {
                         SearchResultsView(text: search, onOpen: { path.append($0.id) }, onSuggestion: { search = $0 })
-                    } else if folder == .noise {
-                        NoiseView(search: search, onOpen: { path.append($0.id) },
-                                  onShowSpam: { withAnimation { folder = .spam } })
                     } else {
-                        MailList(messages: model.messages(in: folder, category: folder == .inbox ? category : nil, search: search),
-                                 folder: folder, selection: .constant(nil), onSnooze: { snoozing = $0 },
-                                 onSearch: { text in
-                                     search = text
-                                     withAnimation(.easeOut(duration: 0.2)) { searching = true }
-                                 })
+                        // Each place slides in from the side you moved towards, so you always know where you are.
+                        Group {
+                            if folder == .noise {
+                                NoiseView(search: search, onOpen: { path.append($0.id) },
+                                          onShowSpam: { withAnimation { folder = .spam } })
+                            } else {
+                                MailList(messages: model.messages(in: folder, category: folder == .inbox ? category : nil, search: search),
+                                         folder: folder, selection: .constant(nil), onSnooze: { snoozing = $0 },
+                                         onSearch: { text in
+                                             search = text
+                                             withAnimation(.easeOut(duration: 0.2)) { searching = true }
+                                         })
+                            }
+                        }
+                        .id(folder)
+                        .transition(reduceMotion ? .opacity : .push(from: slideDir > 0 ? .trailing : .leading))
+                        // While search is open and empty, the list softens into the background (like a menu over a page).
+                        .blur(radius: searching && search.isEmpty && !reduceMotion ? 6 : 0)
+                        .opacity(searching && search.isEmpty ? 0.45 : 1)
+                        .allowsHitTesting(!(searching && search.isEmpty))
+                        .animation(.easeOut(duration: 0.25), value: searching)
                     }
                 }
             }
@@ -311,6 +326,7 @@ struct RootView: View {
         } else {
             next = .inbox
         }
+        slideDir = direction
         withAnimation(.spring(response: 0.32, dampingFraction: 0.86)) { folder = next; category = nil }
     }
 
@@ -318,6 +334,7 @@ struct RootView: View {
         let selected = folder == f
         let n = f == .later ? model.count(.later, unreadOnly: false) : model.count(f)
         return Button {
+            if let a = tabs.firstIndex(of: folder), let b = tabs.firstIndex(of: f) { slideDir = b >= a ? 1 : -1 }
             withAnimation(.spring(response: 0.32, dampingFraction: 0.86)) { folder = f; category = nil }
         } label: {
             HStack(spacing: 6) {
@@ -326,6 +343,7 @@ struct RootView: View {
                 if n > 0 {
                     if f == .inbox {
                         Text("\(min(n, 99))")
+                            .contentTransition(.numericText())
                             .font(.system(size: 11.5, weight: .bold))
                             .foregroundStyle(.white)
                             .padding(.horizontal, 6)
@@ -333,9 +351,11 @@ struct RootView: View {
                             .background(Palette.blue, in: Capsule())
                     } else {
                         Text("\(min(n, 99))").font(.system(size: 13, weight: .medium))
+                            .contentTransition(.numericText())
                     }
                 }
             }
+            .animation(.snappy, value: n)
             .foregroundStyle(selected ? Palette.cream : Palette.ink2)
             .frame(maxWidth: .infinity, minHeight: 40)
             .background {
@@ -345,7 +365,7 @@ struct RootView: View {
             }
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PressableStyle())
         .accessibilityAddTraits(selected ? .isSelected : [])
         .accessibilityLabel(n > 0 ? "\(f.title), \(n)" : f.title)
     }
@@ -397,15 +417,22 @@ struct MoreSheet: View {
                 .background(Palette.raised, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
                 .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(PressableStyle(scale: 0.98))
             .padding(.bottom, 8)
+            .staggered(0)
             row("Archive", symbol: MailFolder.archive.symbolOutline, count: 0, selected: current == .archive) { onPick(.archive) }
+                .staggered(1)
             row("Sent", symbol: MailFolder.sent.symbolOutline, count: 0, selected: current == .sent) { onPick(.sent) }
+                .staggered(2)
             row("Drafts", symbol: "pencil.line", count: model.drafts.count, selected: false, action: onDrafts)
+                .staggered(3)
             row("Spam", symbol: MailFolder.spam.symbolOutline, count: model.count(.spam), selected: current == .spam) { onPick(.spam) }
+                .staggered(4)
             row("Trash", symbol: MailFolder.trash.symbolOutline, count: 0, selected: current == .trash) { onPick(.trash) }
+                .staggered(5)
             Divider().overlay(Palette.hairline).padding(.vertical, 6)
             row("Settings", symbol: "gearshape", count: 0, selected: false, action: onSettings)
+                .staggered(6)
         }
         .padding(.horizontal, 12)
         .padding(.top, 28)
@@ -419,7 +446,7 @@ struct MoreSheet: View {
     private func row(_ title: String, symbol: String, count: Int, selected: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             HStack(spacing: 14) {
-                Image(systemName: symbol).font(.system(size: 18, weight: .medium)).frame(width: 24)
+                AppSymbol(symbol: symbol, size: 18).frame(width: 24)
                 Text(title).font(.system(size: 17, weight: selected ? .semibold : .regular))
                 Spacer()
                 if count > 0 { Text("\(count)").font(.system(size: 15)).foregroundStyle(Palette.ink2) }
@@ -448,7 +475,7 @@ struct FolderSwitcher: View {
                     withAnimation(.spring(response: 0.3, dampingFraction: 0.85)) { selection = f }
                 } label: {
                     HStack(spacing: 6) {
-                        Image(systemName: f.symbol).font(.system(size: 14, weight: .bold))
+                        AppSymbol(symbol: f.symbol, size: 14, weight: .bold)
                             .foregroundStyle(selection == f ? Palette.cream : (f == .later ? Palette.snoozeInk : Palette.color(for: f)))
                         Text(f.title).font(.system(.subheadline, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.8)
                         let n = badge(f)

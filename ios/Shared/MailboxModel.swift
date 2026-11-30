@@ -272,6 +272,27 @@ final class MailboxModel {
         persist()
         await smartSort()
         notifyNewMail(previousSync: previousSync)
+        // Fetch the newest emails' text in the background so they open instantly.
+        Task { await prefetchBodies() }
+    }
+
+    /// Loads the text of the top inbox emails (unread first) ahead of time, a few at a time.
+    func prefetchBodies(limit: Int = 15) async {
+        let inbox = messages(in: .inbox)
+        let order = inbox.filter { !$0.isRead } + inbox.filter { $0.isRead }
+        for m in order.prefix(limit) where bodies[m.id] == nil {
+            if Task.isCancelled { return }
+            _ = await body(for: m)
+        }
+    }
+
+    /// Loads the next email's text while you read this one.
+    func prefetch(ids: [String]) {
+        Task {
+            for id in ids {
+                if let m = message(id: id), bodies[m.id] == nil { _ = await body(for: m) }
+            }
+        }
     }
 
     private func merge(_ result: SyncResult, folder: MailFolder, account: MailAccount) {
@@ -742,7 +763,7 @@ final class MailboxModel {
     func saveDraft(_ c: ComposeDraft) -> Draft? {
         var d = draftStore.load(c.id) ?? Draft(id: c.id)
         d.accountID = c.accountID ?? snapshot.accounts.first?.id
-        d.to = c.to; d.cc = c.cc; d.subject = c.subject; d.body = c.body
+        d.to = c.to; d.cc = c.cc; d.subject = c.subject; d.body = c.fullBody
         d.inReplyTo = c.inReplyTo; d.references = c.references
         let saved = draftStore.save(d)
         syncDraftSoon(c.id)

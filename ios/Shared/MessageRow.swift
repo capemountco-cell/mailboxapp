@@ -70,8 +70,13 @@ struct CompactRow: View {
             if let first = message.attachments?.first {
                 FileTypeBadge(kind: first.kind)
             }
-            if message.category == .important && !message.isRead {
-                Text("!").font(.system(size: 13, weight: .heavy)).foregroundStyle(Palette.importantInk)
+            if let icon = message.actionGlyph {
+                Glyph(icon.name, size: 15).foregroundStyle(Palette.importantInk)
+                    .accessibilityElement()
+                    .accessibilityLabel(icon.label)
+            } else if message.category == .important && !message.isRead {
+                Glyph("mb-important", size: 13).foregroundStyle(Palette.importantInk)
+                    .accessibilityElement()
                     .accessibilityLabel("Important")
             }
         }
@@ -120,7 +125,8 @@ struct MessageRow: View {
                     if let first = message.attachments?.first {
                         FileTypeBadge(kind: first.kind)
                     } else if message.hasAttachments {
-                        Image(systemName: "paperclip").font(.system(size: 11, weight: .semibold)).foregroundStyle(Palette.ink3)
+                        Glyph("mb-attachment", size: 13).foregroundStyle(Palette.ink3)
+                            .accessibilityElement()
                             .accessibilityLabel("Has attachment")
                     }
                     Spacer(minLength: 6)
@@ -377,5 +383,31 @@ struct EmptyState: View {
         case .spam: return "Junk we catch lands here, with a plain-English reason why."
         default: return ""
         }
+    }
+}
+
+
+extension MailMessage {
+    /// What an email asks of you, shown as a small icon: sign, a package, a bill due, a payment, or a bank alert.
+    var actionGlyph: (name: String, label: String)? {
+        guard folder == .inbox || folder == .later else { return nil }
+        let t = (subject + " " + snippet).lowercased()
+        let domain = from.address.split(separator: "@").last.map { $0.lowercased() } ?? ""
+        func has(_ words: [String]) -> Bool { words.contains { t.contains($0) } }
+        if domain.contains("docusign") || domain.contains("hellosign") || domain.contains("dropboxsign")
+            || has(["please sign", "ready for signature", "signature requested", "review and sign", "sign the document", "needs your signature"]) {
+            return ("mb-sign-document", "Needs your signature")
+        }
+        if has(["payment due", "bill is due", "invoice is due", "past due", "overdue", "due date"]) {
+            return ("mb-bill-due", "Bill due")
+        }
+        if has(["out for delivery", "has shipped", "was delivered", "arriving today", "delivery attempt", "ready for pickup", "your package", "your order has shipped"]) {
+            return ("mb-package", "Package")
+        }
+        if has(["payment received", "payout", "you were paid", "payment sent", "refund", "you received"]) {
+            return ("mb-payment", "Payment")
+        }
+        if category == .alert { return ("mb-banking", "Account alert") }
+        return nil
     }
 }

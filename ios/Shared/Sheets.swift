@@ -124,10 +124,28 @@ struct ComposeDraft: Identifiable {
     var to = ""
     var cc = ""
     var subject = ""
+    /// What you write.
     var body = ""
+    /// The earlier email being replied to or forwarded. Kept out of the typing area
+    /// (shown folded underneath) and added below your text when it's sent or saved.
+    var quoted = ""
     var inReplyTo: String?
     var references: [String] = []
     var accountID: String?
+
+    /// Your text plus the earlier email: what gets saved and sent.
+    var fullBody: String { quoted.isEmpty ? body : body + quoted }
+
+    /// Splits saved text back into your part and the quoted earlier email.
+    static func split(_ full: String) -> (body: String, quoted: String) {
+        let markers = ["\n\n---------- Forwarded message ----------"]
+        for m in markers { if let r = full.range(of: m) { return (String(full[..<r.lowerBound]), String(full[r.lowerBound...])) } }
+        // Replies: "\n\nOn <date>, <name> <address> wrote:\n> …"
+        if let r = full.range(of: #"\n\nOn [^\n]+ wrote:\n>"#, options: .regularExpression) {
+            return (String(full[..<r.lowerBound]), String(full[r.lowerBound...]))
+        }
+        return (full, "")
+    }
 
     init() {}
     /// A new email sent from a chosen account (nil = the default one).
@@ -139,7 +157,9 @@ struct ComposeDraft: Identifiable {
         to = d.to
         cc = d.cc
         subject = d.subject
-        body = d.body
+        let parts = ComposeDraft.split(d.body)
+        body = parts.body
+        quoted = parts.quoted
         inReplyTo = d.inReplyTo
         references = d.references
         accountID = d.accountID
@@ -150,7 +170,7 @@ struct ComposeDraft: Identifiable {
         var d = ComposeDraft()
         d.subject = MessageComposer.forwardSubject(m.subject)
         let header = "\n\n---------- Forwarded message ----------\nFrom: \(m.from.displayName) <\(m.from.address)>\nDate: \(m.date.formatted(date: .abbreviated, time: .shortened))\nSubject: \(m.subject)\n\n"
-        d.body = header + body
+        d.quoted = header + body
         d.accountID = m.accountID
         return d
     }
@@ -159,7 +179,8 @@ struct ComposeDraft: Identifiable {
         var d = ComposeDraft()
         d.to = (m.replyTo ?? m.from).address
         d.subject = MessageComposer.replySubject(m.subject)
-        d.body = (quick ?? "") + MessageComposer.quoted(quoted, from: m.from, date: m.date)
+        d.body = quick ?? ""
+        d.quoted = MessageComposer.quoted(quoted, from: m.from, date: m.date)
         d.inReplyTo = m.messageID.isEmpty ? nil : m.messageID
         d.references = m.references + (m.messageID.isEmpty ? [] : [m.messageID])
         d.accountID = m.accountID
@@ -207,7 +228,6 @@ struct ComposeView: View {
 
     var body: some View {
         NavigationStack {
-            ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
                     if model.accounts.count > 1 {
                         Picker("From", selection: Binding(get: { account?.id ?? "" }, set: { draft.accountID = $0 })) {
@@ -225,24 +245,29 @@ struct ComposeView: View {
                     }
                     if showCc { field("Cc", text: $draft.cc, field: .cc, email: true) { EmptyView() } }
                     field("Subject", text: $draft.subject, field: .subject, email: false) { EmptyView() }
+                    // The typing area fills the space and scrolls by itself, so the To / Subject lines stay put.
                     TextEditor(text: $draft.body)
                         .font(.system(size: 17))
                         .lineSpacing(5)
                         .scrollContentBackground(.hidden)
                         .foregroundStyle(Palette.ink)
-                        .frame(minHeight: 320)
-                        .padding(.top, 12)
+                        .frame(maxHeight: .infinity)
+                        .padding(.top, 8)
+                        .padding(.horizontal, -5) // line the text up with the labels above
                         .focused($focus, equals: .body)
+                    if !draft.quoted.isEmpty {
+                        QuotedFold(text: draft.quoted, isForward: draft.inReplyTo == nil)
+                            .padding(.vertical, 10)
+                    }
                     if let problem {
                         Text(problem)
                             .font(.system(.footnote, weight: .medium))
                             .foregroundStyle(Palette.trash)
-                            .padding(.top, 8)
+                            .padding(.bottom, 8)
                     }
                 }
                 .padding(.horizontal, Metrics.gutter)
-            }
-            .background(Palette.paper)
+            .background(AppBackground())
             .navigationTitle(draft.inReplyTo == nil ? "New Email" : "Reply")
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
@@ -303,7 +328,9 @@ struct ComposeView: View {
             .sheet(isPresented: $showVersions) {
                 DraftVersionsView(versions: versions) { v in
                     draft.subject = v.subject
-                    draft.body = v.body
+                    let parts = ComposeDraft.split(v.body)
+                    draft.body = parts.body
+                    draft.quoted = parts.quoted
                     showVersions = false
                 }
             }
@@ -360,7 +387,7 @@ struct ComposeView: View {
         problem = nil
         let outgoing = OutgoingMessage(
             from: EmailAddress(name: account.displayName == account.email ? "" : account.displayName, address: account.email),
-            to: recipients, cc: AddressParser.parseList(draft.cc), subject: draft.subject, body: draft.body,
+            to: recipients, cc: AddressParser.parseList(draft.cc), subject: draft.subject, body: draft.fullBody,
             inReplyTo: draft.inReplyTo, references: draft.references)
         do {
             saveNow()
@@ -600,5 +627,54 @@ struct SendLaterPicker: View {
         .frame(maxWidth: .infinity, minHeight: 104, alignment: .topLeading)
         .background(Palette.raised, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
         .contentShape(Rectangle())
+    }
+}
+
+
+/// The earlier email under a reply: folded to one line until you want to see it.
+struct QuotedFold: View {
+    let text: String
+    let isForward: Bool
+    @State private var open = false
+
+    private var header: String {
+        let first = text.trimmingCharacters(in: .whitespacesAndNewlines).split(separator: "\n").first.map(String.init) ?? ""
+        return first.hasPrefix("On ") ? first : (isForward ? "Forwarded message" : "Earlier message")
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Button {
+                withAnimation(.spring(response: 0.35, dampingFraction: 0.9)) { open.toggle() }
+            } label: {
+                HStack(spacing: 8) {
+                    Image(systemName: "text.quote").font(.system(size: 13, weight: .semibold))
+                    Text(header).lineLimit(1).truncationMode(.middle)
+                    Spacer(minLength: 6)
+                    Image(systemName: open ? "chevron.up" : "chevron.down").font(.system(size: 11, weight: .semibold))
+                }
+                .font(.system(size: 13.5, weight: .medium))
+                .foregroundStyle(Palette.ink2)
+                .padding(.horizontal, 12)
+                .frame(minHeight: 40)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(open ? "Hide the earlier message" : "Show the earlier message")
+            if open {
+                ScrollView {
+                    Text(text.trimmingCharacters(in: .whitespacesAndNewlines))
+                        .font(.system(size: 14))
+                        .foregroundStyle(Palette.ink2)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .textSelection(.enabled)
+                        .padding(.horizontal, 12)
+                        .padding(.bottom, 10)
+                }
+                .frame(maxHeight: 220)
+                .transition(.opacity)
+            }
+        }
+        .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(Palette.hairlineStrong))
     }
 }

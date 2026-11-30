@@ -352,15 +352,26 @@ struct FileTypeTile: View {
         }
     }
 
+    static func glyph(_ kind: FileKind) -> String {
+        switch kind {
+        case .pdf: return "mb-file-pdf"
+        case .doc: return "mb-file-doc"
+        case .sheet: return "mb-file-xls"
+        case .slides: return "mb-file-ppt"
+        case .image: return "mb-file-img"
+        case .archive: return "mb-file-zip"
+        case .invite: return "mb-file-ics"
+        case .audio, .video, .other: return "mb-file-generic"
+        }
+    }
+
     var body: some View {
         let c = Self.colors(kind)
-        Text(kind.label)
-            .font(.system(size: width * 0.29, weight: .heavy))
-            .tracking(0.3)
+        Glyph(Self.glyph(kind), size: width * 0.72)
             .foregroundStyle(c.ink)
-            .padding(.bottom, height * 0.15)
-            .frame(width: width, height: height, alignment: .bottom)
+            .frame(width: width, height: height)
             .background(c.tint, in: RoundedRectangle(cornerRadius: width * 0.18, style: .continuous))
+            .accessibilityElement()
             .accessibilityLabel(kind.description)
     }
 }
@@ -371,12 +382,9 @@ struct FileTypeBadge: View {
 
     var body: some View {
         let c = FileTypeTile.colors(kind)
-        Text(kind.label)
-            .font(.system(size: 9.5, weight: .heavy))
+        Glyph(FileTypeTile.glyph(kind), size: 16)
             .foregroundStyle(c.ink)
-            .padding(.horizontal, 5)
-            .frame(height: 18)
-            .background(c.tint, in: RoundedRectangle(cornerRadius: 4, style: .continuous))
+            .accessibilityElement()
             .accessibilityLabel("Has \(kind.description.lowercased())")
     }
 }

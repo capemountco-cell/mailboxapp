@@ -222,6 +222,80 @@ extension View {
     }
 }
 
+/// The app's own drawn icons (Resources/Assets.xcassets, mb-*), tinted like SF Symbols.
+struct Glyph: View {
+    let name: String
+    var size: CGFloat = 17
+
+    init(_ name: String, size: CGFloat = 17) { self.name = name; self.size = size }
+
+    var body: some View {
+        Image(name)
+            .renderingMode(.template)
+            .resizable()
+            .scaledToFit()
+            .frame(width: size, height: size)
+            .accessibilityHidden(true)
+    }
+}
+
+/// Shows the custom icon where one replaces an SF Symbol, otherwise the SF Symbol.
+struct AppSymbol: View {
+    let symbol: String
+    var size: CGFloat = 17
+    var weight: Font.Weight = .medium
+
+    static func custom(for symbol: String) -> String? {
+        switch symbol {
+        case "tray", "tray.fill": return "mb-inbox"
+        case "creditcard", "creditcard.fill": return "mb-banking"
+        case "paperclip": return "mb-attachment"
+        default: return nil
+        }
+    }
+
+    var body: some View {
+        if let name = Self.custom(for: symbol) {
+            Glyph(name, size: size * 1.15)
+        } else {
+            Image(systemName: symbol).font(.system(size: size, weight: weight))
+        }
+    }
+}
+
+// MARK: - Motion (always gentle; Reduce Motion turns movement into simple fades)
+
+/// Rows of a menu arrive one after another, rising slightly — like a menu unfolding.
+struct StaggeredAppear: ViewModifier {
+    let index: Int
+    @State private var shown = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func body(content: Content) -> some View {
+        content
+            .opacity(shown ? 1 : 0)
+            .offset(y: shown || reduceMotion ? 0 : 8)
+            .onAppear {
+                withAnimation(.spring(response: 0.42, dampingFraction: 0.86).delay(Double(index) * 0.035)) { shown = true }
+            }
+    }
+}
+
+extension View {
+    func staggered(_ index: Int) -> some View { modifier(StaggeredAppear(index: index)) }
+}
+
+/// Buttons give a little under the finger and spring back.
+struct PressableStyle: ButtonStyle {
+    var scale: CGFloat = 0.96
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .scaleEffect(configuration.isPressed ? scale : 1)
+            .opacity(configuration.isPressed ? 0.9 : 1)
+            .animation(.spring(response: 0.25, dampingFraction: 0.7), value: configuration.isPressed)
+    }
+}
+
 /// One look for every bottom sheet and settings form.
 extension View {
     /// Sheet size: opens at `height` (tall enough for its content) with full height a drag away,
