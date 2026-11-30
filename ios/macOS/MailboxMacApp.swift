@@ -52,6 +52,8 @@ struct MailboxMacApp: App {
 extension Notification.Name {
     static let mailboxCompose = Notification.Name("mailboxCompose")
     static let mailboxShowNoise = Notification.Name("mailboxShowNoise")
+    /// The menu bar asks the main window to open one email (object: the message id).
+    static let mailboxOpenMessage = Notification.Name("mailboxOpenMessage")
 }
 
 struct MenuBarLabel: View {
