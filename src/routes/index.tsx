@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { Children, isValidElement, useEffect, useState, type ReactElement, type ReactNode } from "react";
+import { Children, isValidElement, useEffect, useLayoutEffect, useRef, useState, type ReactElement, type ReactNode } from "react";
 
 import { GLASS, Logo, NIGHT, PAGE_BG, SiteHeader } from "@/components/site";
 
@@ -81,6 +81,48 @@ function DayBand({ children, h = 24 }: { children: ReactNode; h?: number }) {
   );
 }
 
+/**
+ * The Mac window is always drawn at its desktop size, then scaled to fit. On a phone it shows
+ * one section of it, the open email with its summary, large enough to read, instead of the
+ * whole window in miniature or a cramped single column.
+ */
+const WINDOW_W = 1192;
+const WINDOW_H = 492;
+const READER_X = 400; // where the reading pane starts in the window
+function ScaledWindow() {
+  const box = useRef<HTMLDivElement>(null);
+  const [fit, setFit] = useState<{ scale: number; x: number; w: number } | null>(null);
+  useLayoutEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    const measure = () => {
+      const width = el.clientWidth;
+      const narrow = width < 720;
+      const w = narrow ? WINDOW_W - READER_X : WINDOW_W;
+      setFit({ scale: Math.min(1, width / w), x: narrow ? READER_X : 0, w });
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  const w = fit?.w ?? WINDOW_W;
+  return (
+    <div
+      ref={box}
+      className="relative -mb-16 w-full overflow-hidden rounded-[10px] border border-[#E4E6E6] bg-white shadow-[0_40px_100px_-30px_rgba(0,0,0,0.5)] sm:-mb-36"
+      style={{ aspectRatio: `${w} / ${WINDOW_H}` }}
+    >
+      <div
+        className={`absolute left-0 top-0 origin-top-left ${fit ? "" : "invisible"}`}
+        style={{ width: WINDOW_W, transform: `scale(${fit?.scale ?? 1}) translateX(${-(fit?.x ?? 0)}px)` }}
+      >
+        <MacWindow />
+      </div>
+    </div>
+  );
+}
+
 /** The current Mac app: top bar with Write and plain-word places, dense list, labelled reader. */
 function MacWindow() {
   return (
@@ -102,13 +144,13 @@ function MacWindow() {
           </span>
         </span>
         <span className="flex flex-1 items-center justify-center gap-1 text-[12.5px]">
-          <span className="hidden px-2.5 py-1.5 text-[#3C4749] sm:inline">Later</span>
+          <span className="px-2.5 py-1.5 text-[#3C4749]">Later</span>
           <span className="flex items-center gap-1.5 rounded-[7px] bg-[#4A5560] px-3 py-1.5 font-semibold text-white">
             Inbox
             <span className="rounded-[5px] bg-white/25 px-1.5 text-[10.5px] font-bold">13</span>
           </span>
-          <span className="hidden px-2.5 py-1.5 text-[#3C4749] sm:inline">Sent</span>
-          <span className="hidden px-2.5 py-1.5 text-[#3C4749] sm:inline">More ⌄</span>
+          <span className="px-2.5 py-1.5 text-[#3C4749]">Sent</span>
+          <span className="px-2.5 py-1.5 text-[#3C4749]">More ⌄</span>
         </span>
         <span className="flex items-center gap-1.5">
           <svg width="16" height="16" viewBox="0 0 20 20" aria-hidden>
@@ -121,7 +163,7 @@ function MacWindow() {
         </span>
       </div>
       <div className="flex h-[440px]">
-        <div className="flex w-full shrink-0 flex-col border-r border-[#C9D2D1] sm:w-[400px]">
+        <div className="flex w-[400px] shrink-0 flex-col border-r border-[#C9D2D1]">
           <div className="px-3 py-2.5">
             <span className="flex h-8 items-center gap-2 rounded-[5px] border border-[#C9D2D1] px-2.5 text-xs text-[#4A5557]">
               <SearchGlyph /> Describe an email or file…
@@ -139,7 +181,7 @@ function MacWindow() {
           <MacRow time="4:40 PM" from="QuiverAI" subject="Your payment went through" read />
           <MacRow time="11:10 AM" from="Lovable" subject="Your verification code" read />
         </div>
-        <div className="hidden min-w-0 flex-1 flex-col sm:flex">
+        <div className="flex min-w-0 flex-1 flex-col">
           <div className="flex h-[46px] items-center gap-1.5 border-b border-[#C9D2D1] px-4 text-xs">
             {[
               ["Archive", "E"],
@@ -534,9 +576,7 @@ function Hero() {
             </div>
           </div>
         </div>
-        <div className="-mb-28 overflow-hidden rounded-[10px] border border-[#E4E6E6] bg-white shadow-[0_40px_100px_-30px_rgba(0,0,0,0.5)] sm:-mb-36">
-          <MacWindow />
-        </div>
+        <ScaledWindow />
       </div>
     </section>
   );
@@ -921,8 +961,8 @@ function PrivacyBand() {
         <rect x="6" y="2.5" width="12" height="19" rx="2.5" />
         <path d="M10.5 18.5h3" />
       </svg>,
-      "Sorted on your device",
-      "Spam and sorting run right on your iPhone or Mac.",
+      "Smart sorting is your choice",
+      "It sends the sender, subject and a short preview to sort and summarise. Never stored; off any time in Settings.",
     ],
     [
       <svg key="s" {...s}>
@@ -930,7 +970,7 @@ function PrivacyBand() {
         <path d="M5 6v12c0 1.7 3.1 3 7 3s7-1.3 7-3V6M4 4l16 16" />
       </svg>,
       "Never stored on our servers",
-      "Mail goes straight from your provider to you.",
+      "Mail goes straight from your provider to your device.",
     ],
     [
       <svg key="k" {...s}>
@@ -961,8 +1001,9 @@ function PrivacyBand() {
         <div className="flex flex-wrap items-end justify-between gap-6">
           <h2 className={`${H2} max-w-[560px]`}>Private by design, not by promise</h2>
           <p className="max-w-[440px] text-[16.5px] leading-relaxed text-white/65">
-            Mailbox works on your device. Your mail, your password and your habits never pass
-            through us.
+            Your mail and your password stay on your device, never on our servers. Smart sorting
+            sends a short preview of new emails to sort and summarise them — not stored, and you
+            can turn it off.
           </p>
         </div>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-4">
@@ -1004,6 +1045,7 @@ function PlanCard({
   unit,
   cta,
   href,
+  note,
   features,
   featured,
 }: {
@@ -1014,6 +1056,8 @@ function PlanCard({
   cta: string;
   /** Free downloads the Mac app; paid plans open Stripe checkout. */
   href: string;
+  /** A small line under the button. */
+  note?: string;
   features: string[];
   featured?: boolean;
 }) {
@@ -1039,6 +1083,7 @@ function PlanCard({
           >
             {cta}
           </a>
+          {note && <p className="text-center text-[12px] leading-snug text-[#5B6669]">{note}</p>}
         </div>
         <ul className="flex flex-col gap-2.5 border-t border-[#111617]/[0.06] pt-4 text-[14.5px]">
           {features.map((f) => (
@@ -1114,6 +1159,7 @@ function Pricing() {
           unit="/ forever"
           cta="Download for Mac"
           href="/download"
+          note="First launch: System Settings → Privacy & Security → Open Anyway."
           features={[
             "Spam and Noise filtering",
             "One email account",
@@ -1154,7 +1200,11 @@ function Pricing() {
 const FAQS: [string, string][] = [
   [
     "Is my email stored on your servers?",
-    "No. Mailbox connects straight from your device to your email provider and keeps your mail on your device. Smart summaries send only a short preview to be processed, and nothing is kept.",
+    "No. Mailbox connects straight from your device to your email provider and keeps your mail on your device. With Smart sorting on (you can turn it off in Settings), the sender, subject and a short preview of each new email (up to about 600 characters) are sent to Mailbox's server to sort it, write its one-line summary and suggest replies. That text is processed for the answer and not stored.",
+  ],
+  [
+    "Why does my Mac say Mailbox can't be opened?",
+    "Mailbox isn't notarized by Apple yet, so the first time you open it macOS stops it. Open System Settings → Privacy & Security, scroll down and click Open Anyway, then confirm. You only need to do this once.",
   ],
   [
     "Which email accounts work?",
@@ -1556,14 +1606,14 @@ const PROVIDERS: [string, string][] = [
 
 const TRUST: [string, string, string][] = [
   ["Free to start", "No card needed", "M20 12v9H4v-9M2 7h20v5H2zM12 21V7M12 7H7.5a2.5 2.5 0 1 1 0-5C11 2 12 7 12 7zM12 7h4.5a2.5 2.5 0 1 0 0-5C13 2 12 7 12 7z"],
-  ["Private by design", "Mail stays on your device", "M5 11h14v10H5zM8 11V7a4 4 0 0 1 8 0v4"],
+  ["Private by design", "Mail kept on your device, not ours", "M5 11h14v10H5zM8 11V7a4 4 0 0 1 8 0v4"],
   ["iPhone + Mac", "One plan, every device", "M2 6h14v10H2zM5 20h8M9 16v4M18 8h4v12h-4z"],
 ];
 
 /** One calm band under the hero: three promises, then the email services it works with. */
 function TrustAndProviders() {
   return (
-    <section className="mx-auto max-w-[1280px] px-5 pt-40 sm:px-6 sm:pt-56">
+    <section className="mx-auto max-w-[1280px] px-5 pt-28 sm:px-6 sm:pt-56">
       <div className={`flex flex-col overflow-hidden rounded-[20px] ${GLASS}`}>
         <ul className="grid grid-cols-3 divide-x divide-[#111617]/[0.07]">
           {TRUST.map(([t, sub, d]) => (
