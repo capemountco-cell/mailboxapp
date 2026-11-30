@@ -188,7 +188,7 @@ struct MacRootView: View {
                         HStack(spacing: 8) {
                             Image(systemName: "square.and.pencil").font(.system(size: 14, weight: .semibold))
                             Text("Write")
-                            Text("C").font(.system(size: 11)).foregroundStyle(Color(hex: 0xB9C2C3))
+                            KeyCap("C", dark: true)
                         }
                         .font(.system(size: 14, weight: .semibold))
                         .foregroundStyle(.white)

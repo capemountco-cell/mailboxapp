@@ -344,7 +344,9 @@ struct ComposeView: View {
                         }
                         Button { Task { await send() } } label: {
                             Group {
-                                if sending { ProgressView().controlSize(.small).tint(.white) } else { Text("Send") }
+                                if sending { ProgressView().controlSize(.small).tint(.white) } else {
+                                    HStack(spacing: 7) { Text("Send"); KeyCap("⌘↩", dark: true) }
+                                }
                             }
                             .font(.system(size: 14, weight: .semibold))
                             .foregroundStyle(.white)

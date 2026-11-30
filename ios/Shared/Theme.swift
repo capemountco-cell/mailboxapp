@@ -111,7 +111,7 @@ enum BackgroundTheme: String, CaseIterable, Identifiable {
     /// The theme's two gradient stops (first → second).
     var stops: (UInt32, UInt32) {
         switch self {
-        case .porcelain: return (0xF8F8F6, 0xE8ECEB)
+        case .porcelain: return (0xF5F6F7, 0xDCE0E3)
         case .sage:      return (0xEDF3EC, 0xD5E3D5)
         case .sky:       return (0xEFF6F8, 0xD3E8E8)
         case .slate:     return (0xF1F3F5, 0xDCE1E5)
@@ -124,7 +124,7 @@ enum BackgroundTheme: String, CaseIterable, Identifiable {
     /// (covers part of the screen only).
     var glow: UInt32 {
         switch self {
-        case .porcelain: return 0x80B2AE // the original teal glow
+        case .porcelain: return 0xA7AFB5 // cool silver
         case .sage:      return 0x86B386
         case .sky:       return 0x6FB3BA
         case .slate:     return 0x8C9DB0
@@ -136,7 +136,7 @@ enum BackgroundTheme: String, CaseIterable, Identifiable {
     /// The near-white the lower part of every screen settles into, faintly tinted by the theme.
     var base: UInt32 {
         switch self {
-        case .porcelain: return 0xFBFBFA
+        case .porcelain: return 0xFBFBFB
         case .sage:      return 0xFBFCFA
         case .sky:       return 0xFBFDFD
         case .slate:     return 0xFBFBFC
@@ -148,7 +148,7 @@ enum BackgroundTheme: String, CaseIterable, Identifiable {
     /// The thin outline an input box gets when it's tapped: a deep shade of the theme's colour.
     var focus: UInt32 {
         switch self {
-        case .porcelain: return 0x2E6B6A
+        case .porcelain: return 0x4A5560
         case .sage:      return 0x3F7A47
         case .sky:       return 0x2D7480
         case .slate:     return 0x4D5F73
@@ -161,6 +161,32 @@ enum BackgroundTheme: String, CaseIterable, Identifiable {
     static func effective(_ raw: String, premium: Bool) -> BackgroundTheme {
         let chosen = BackgroundTheme(rawValue: raw) ?? .porcelain
         return chosen.isPremium && !premium ? .porcelain : chosen
+    }
+}
+
+/// A keyboard shortcut shown on a button, in a small outlined key ("⌘K" style). Mac only.
+struct KeyCap: View {
+    let key: String
+    var dark = false
+
+    init(_ key: String, dark: Bool = false) {
+        self.key = key
+        self.dark = dark
+    }
+
+    var body: some View {
+        #if os(macOS)
+        Text(key)
+            .font(.system(size: 10.5, weight: .semibold))
+            .foregroundStyle(dark ? Color.white.opacity(0.85) : Palette.ink2)
+            .padding(.horizontal, 4)
+            .frame(minWidth: 18, minHeight: 17)
+            .overlay(RoundedRectangle(cornerRadius: 4, style: .continuous)
+                .strokeBorder(dark ? Color.white.opacity(0.45) : Palette.hairlineStrong, lineWidth: 1))
+            .accessibilityHidden(true)
+        #else
+        EmptyView()
+        #endif
     }
 }
 
