@@ -609,7 +609,8 @@ struct MacRootView: View {
                 } else {
                     MailList(messages: visibleMessages, folder: place.folder, selection: $selection,
                              onSnooze: { snoozing = $0 }, onArchived: advance,
-                             onSearch: { search = $0; searchFocused = false })
+                             onSearch: { search = $0; searchFocused = false },
+                             category: { if case .category(let c) = place { return c } else { return nil } }())
                 }
             }
             .frame(maxHeight: .infinity)

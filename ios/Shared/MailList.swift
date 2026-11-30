@@ -14,6 +14,8 @@ struct MailList: View {
     /// Search for this text (BlackBerry's "Search sender / subject").
     var onSearch: (String) -> Void = { _ in }
     @State private var makeRule: MailMessage?
+    /// The inbox tab that's open, so the empty message fits it.
+    var category: MailCategory? = nil
 
     /// BlackBerry-style dense one-line list (default on iPhone and Mac; Settings › Appearance).
     private var compact: Bool { compactSetting }
@@ -56,7 +58,7 @@ struct MailList: View {
             .background(Color.clear)
             .refreshable { await model.refresh() }
             .overlay {
-                if messages.isEmpty { EmptyState(folder: folder).allowsHitTesting(false) }
+                if messages.isEmpty { EmptyState(folder: folder, category: category).allowsHitTesting(false) }
             }
             .sheet(item: $makeRule) { MakeRuleSheet(message: $0).environment(model).dismissOnOutsideClick() }
     }

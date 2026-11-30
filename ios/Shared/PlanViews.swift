@@ -29,10 +29,17 @@ struct PlansSheet: View {
     @State private var busy = false
     @State private var waiting = false
     @State private var note: String?
+    /// The locked theme someone tapped: the sheet shows it behind the plans.
+    var previewTheme: BackgroundTheme? = nil
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
+                if let t = previewTheme, !model.isPremium {
+                    Text("\(t.title) is a Premium theme")
+                        .font(.system(size: 13, weight: .semibold)).foregroundStyle(Palette.ink2)
+                        .padding(.bottom, -14)
+                }
                 HStack {
                     Text(model.isPremium ? "You’re on Premium" : "Mailbox Premium")
                         .font(.system(size: 24, weight: .bold))
@@ -54,7 +61,9 @@ struct PlansSheet: View {
             .padding(24)
         }
         .frame(maxWidth: 460)
-        .background(Palette.paper)
+        .background {
+            if let t = previewTheme, !model.isPremium { AppBackground(preview: t) } else { Palette.paper.ignoresSafeArea() }
+        }
         #if os(macOS)
         .frame(width: 460, height: 640)
         #endif
@@ -83,6 +92,7 @@ struct PlansSheet: View {
             feature("One email account", free: true)
             feature("30 smart summaries a month", free: true)
             feature("Unlimited accounts and summaries", free: false)
+            feature("All six background themes", free: false)
             feature("Describe-it search and file finder", free: false)
             feature("Quick replies and Send later", free: false)
         }

@@ -62,7 +62,8 @@ struct RootView: View {
                                          onSearch: { text in
                                              search = text
                                              withAnimation(.easeOut(duration: 0.2)) { searching = true }
-                                         })
+                                         },
+                                         category: folder == .inbox ? category : nil)
                             }
                         }
                         .id(folder)
@@ -289,8 +290,20 @@ struct RootView: View {
                 placesRow.transition(.move(edge: .bottom).combined(with: .opacity))
             }
         }
-        .padding(10)
-        .glass(8, opacity: 0.62)
+        .padding(.horizontal, 12)
+        .padding(.top, 10)
+        .padding(.bottom, 4)
+        // Docked edge to edge and under the home line, with no corners of its own:
+        // the phone's rounded screen shapes it, so the curves never fight.
+        .frame(maxWidth: .infinity)
+        .background {
+            ZStack(alignment: .top) {
+                Rectangle().fill(.ultraThinMaterial)
+                Color(hex: 0xFAFAF9).opacity(0.78)
+                Rectangle().fill(Palette.hairline).frame(height: 1)
+            }
+            .ignoresSafeArea(edges: .bottom)
+        }
         // Swipe left or right anywhere on the bar (search field included) to switch places.
         .contentShape(Rectangle())
         .simultaneousGesture(
@@ -302,8 +315,6 @@ struct RootView: View {
                     step(value.translation.width < 0 ? 1 : -1)
                 }
         )
-        .padding(.horizontal, 10)
-        .padding(.bottom, 4)
         .onChange(of: searchFocused) { _, focused in
             if focused { withAnimation(.easeOut(duration: 0.2)) { searching = true } }
         }

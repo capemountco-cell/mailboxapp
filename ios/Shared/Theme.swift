@@ -120,15 +120,16 @@ enum BackgroundTheme: String, CaseIterable, Identifiable {
         }
     }
 
-    /// The soft light from the top corner, a deeper shade of the same colour (covers part of the screen only).
+    /// The light from the top corner: a deeper shade of the theme's colour, as strong as the original teal
+    /// (covers part of the screen only).
     var glow: UInt32 {
         switch self {
-        case .porcelain: return 0xB4C2BF
-        case .sage:      return 0xA3C4A3
-        case .sky:       return 0x93C6C8
-        case .slate:     return 0xA9B4BF
-        case .amber:     return 0xE6C08A
-        case .crimson:   return 0xDDA49E
+        case .porcelain: return 0x80B2AE // the original teal glow
+        case .sage:      return 0x86B386
+        case .sky:       return 0x6FB3BA
+        case .slate:     return 0x8C9DB0
+        case .amber:     return 0xE0A85C
+        case .crimson:   return 0xD58A82
         }
     }
 
@@ -142,14 +143,16 @@ enum BackgroundTheme: String, CaseIterable, Identifiable {
 struct AppBackground: View {
     @AppStorage(BackgroundTheme.storageKey) private var themeRaw = BackgroundTheme.porcelain.rawValue
     @AppStorage("mailboxPremium") private var premium = false
+    /// Shows this theme instead of the saved one (the Premium sheet previews the colour you tapped).
+    var preview: BackgroundTheme? = nil
 
     var body: some View {
-        let theme = BackgroundTheme.effective(themeRaw, premium: premium)
+        let theme = preview ?? BackgroundTheme.effective(themeRaw, premium: premium)
         ZStack {
             // Same angle and corner light as before; only the colours follow the theme.
             LinearGradient(colors: [Color(hex: theme.stops.0), Color(hex: theme.stops.1)],
                            startPoint: UnitPoint(x: 0.9, y: 0), endPoint: UnitPoint(x: 0.2, y: 1))
-            RadialGradient(colors: [Color(hex: theme.glow).opacity(0.45), Color(hex: theme.glow).opacity(0)],
+            RadialGradient(colors: [Color(hex: theme.glow).opacity(0.55), Color(hex: theme.glow).opacity(0)],
                            center: .topTrailing, startRadius: 0, endRadius: 620)
         }
         .ignoresSafeArea()
@@ -161,7 +164,7 @@ struct AppBackground: View {
 struct ThemePicker: View {
     @Environment(MailboxModel.self) private var model
     @AppStorage(BackgroundTheme.storageKey) private var themeRaw = BackgroundTheme.porcelain.rawValue
-    var onLocked: () -> Void
+    var onLocked: (BackgroundTheme) -> Void
 
     private let columns = [GridItem(.adaptive(minimum: 92), spacing: 10)]
 
@@ -171,19 +174,19 @@ struct ThemePicker: View {
             ForEach(BackgroundTheme.allCases) { t in
                 let locked = t.isPremium && !model.isPremium
                 Button {
-                    if locked { onLocked() } else { themeRaw = t.rawValue }
+                    if locked { onLocked(t) } else { themeRaw = t.rawValue }
                 } label: {
                     VStack(spacing: 6) {
                         ZStack(alignment: .topTrailing) {
                             RoundedRectangle(cornerRadius: 6, style: .continuous)
                                 .fill(LinearGradient(colors: [Color(hex: t.stops.0), Color(hex: t.stops.1)],
                                                      startPoint: UnitPoint(x: 0.9, y: 0), endPoint: UnitPoint(x: 0.2, y: 1)))
-                                .overlay(RadialGradient(colors: [Color(hex: t.glow).opacity(0.5), .clear],
-                                                        center: .topTrailing, startRadius: 0, endRadius: 60)
+                                .overlay(RadialGradient(colors: [Color(hex: t.glow).opacity(0.6), .clear],
+                                                        center: .topTrailing, startRadius: 0, endRadius: 80)
                                     .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous)))
                                 .overlay(RoundedRectangle(cornerRadius: 6, style: .continuous)
                                     .strokeBorder(current == t ? Palette.ink : Palette.hairline, lineWidth: current == t ? 2 : 1))
-                                .frame(height: 56)
+                                .frame(height: 64)
                             if locked {
                                 Image(systemName: "lock.fill")
                                     .font(.system(size: 10, weight: .bold))
