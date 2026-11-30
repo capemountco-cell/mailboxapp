@@ -684,21 +684,33 @@ extension View {
     }
 }
 
-/// The app mark drawn in code (used in onboarding and the menu bar panel).
+/// The app mark drawn in code (onboarding): the app icon's grey gradient with a black
+/// envelope that runs off the right edge.
 struct AppMark: View {
     var size: CGFloat = 72
 
     var body: some View {
-        RoundedRectangle(cornerRadius: size * 0.27, style: .continuous)
-            .fill(Palette.hot)
-            .frame(width: size, height: size)
-            .overlay(
-                Image(systemName: "envelope.fill")
-                    .font(.system(size: size * 0.42, weight: .bold))
-                    .foregroundStyle(.white)
-            )
-            .shadow(color: Palette.hotMid.opacity(0.35), radius: size * 0.18, y: size * 0.08)
-            .accessibilityHidden(true)
+        let shape = RoundedRectangle(cornerRadius: size * 0.225, style: .continuous)
+        ZStack {
+            LinearGradient(colors: [Color(hex: 0xF8F8F6), Color(hex: 0xE2E7E6)],
+                           startPoint: UnitPoint(x: 0.9, y: 0), endPoint: UnitPoint(x: 0.2, y: 1))
+            RadialGradient(colors: [Color(hex: 0xB4C2BF).opacity(0.65), .clear],
+                           center: .topTrailing, startRadius: 0, endRadius: size * 0.75)
+            Canvas { ctx, sz in
+                let u = sz.width / 1024
+                var p = Path()
+                p.addRect(CGRect(x: 300 * u, y: 232 * u, width: 920 * u, height: 600 * u))
+                p.move(to: CGPoint(x: 300 * u, y: 232 * u))
+                p.addLine(to: CGPoint(x: 760 * u, y: 560 * u))
+                p.addLine(to: CGPoint(x: 1220 * u, y: 232 * u))
+                ctx.stroke(p, with: .color(Palette.ink), style: StrokeStyle(lineWidth: 62 * u, lineJoin: .miter))
+            }
+        }
+        .frame(width: size, height: size)
+        .clipShape(shape)
+        .overlay(shape.strokeBorder(Palette.ink.opacity(0.08)))
+        .shadow(color: Color(hex: 0x102828).opacity(0.18), radius: size * 0.12, y: size * 0.05)
+        .accessibilityHidden(true)
     }
 }
 

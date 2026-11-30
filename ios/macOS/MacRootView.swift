@@ -130,6 +130,13 @@ struct MacRootView: View {
         .sheet(isPresented: $model.showNotificationPrimer) { NotificationPrimer().environment(model).dismissOnOutsideClick() }
         .onReceive(NotificationCenter.default.publisher(for: .mailboxCompose)) { _ in draft = ComposeDraft(accountID: model.shownAccount?.id) }
         .onReceive(NotificationCenter.default.publisher(for: .mailboxShowNoise)) { _ in place = .folder(.noise) }
+        .onReceive(NotificationCenter.default.publisher(for: .mailboxOpenMessage)) { note in
+            guard let id = note.object as? String, let m = model.message(id: id) else { return }
+            let target = SidebarItem.folder(m.folder == .later ? .later : .inbox)
+            if place != target { place = target }
+            // Select after the place change has cleared the old selection.
+            DispatchQueue.main.async { selection = id }
+        }
         .onChange(of: place) { _, _ in selection = nil; search = ""; filter = .all }
         .onChange(of: selection) { _, id in
             if let id, let i = visibleMessages.firstIndex(where: { $0.id == id }) { selectedIndex = i }
@@ -702,7 +709,6 @@ struct MacRootView: View {
                 .transition(.opacity.animation(.easeOut(duration: 0.18)))
         } else {
             VStack(spacing: 14) {
-                AppMark(size: 60)
                 Text(visibleMessages.isEmpty ? "All clear" : "Pick an email to read")
                     .font(.system(size: 22, weight: .bold))
                     .tracking(-0.4)

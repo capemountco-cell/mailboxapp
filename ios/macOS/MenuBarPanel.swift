@@ -13,7 +13,6 @@ struct MenuBarPanel: View {
         VStack(alignment: .leading, spacing: 12) {
             // Header: the same calm look as the app — mark, name, date.
             HStack(spacing: 8) {
-                AppMark(size: 22)
                 Text("Mailbox").font(.system(size: 14, weight: .semibold)).foregroundStyle(Palette.ink)
                 Spacer()
                 Text(Date().formatted(.dateTime.weekday(.wide).month(.abbreviated).day()))
@@ -45,7 +44,7 @@ struct MenuBarPanel: View {
                 if !summary.topImportant.isEmpty {
                     VStack(spacing: 0) {
                         ForEach(Array(summary.topImportant.enumerated()), id: \.element.id) { i, m in
-                            PanelRow(message: m) { open() } archive: { model.perform(.archive, on: m) }
+                            PanelRow(message: m) { open(m) } archive: { model.perform(.archive, on: m) }
                             if i < summary.topImportant.count - 1 {
                                 Rectangle().fill(Palette.hairline).frame(height: 1).padding(.leading, 12)
                             }
@@ -99,9 +98,20 @@ struct MenuBarPanel: View {
         .background(AppBackground())
     }
 
-    private func open() {
+    private func open(_ message: MailMessage? = nil) {
         openWindow(id: "main")
         NSApp.activate(ignoringOtherApps: true)
+        // Bring the main window forward even if it was already open behind other apps.
+        if let window = NSApp.windows.first(where: { $0.identifier?.rawValue.hasPrefix("main") == true || $0.title == "Mailbox" }) {
+            window.makeKeyAndOrderFront(nil)
+        }
+        if let message {
+            // Give a just-opened window a moment to start listening.
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) {
+                NotificationCenter.default.post(name: .mailboxOpenMessage, object: message.id)
+            }
+        }
+        // The menu bar panel closes by itself once the main window comes forward.
     }
 }
 
@@ -187,5 +197,7 @@ struct PanelRow: View {
         .contentShape(Rectangle())
         .onHover { hovering = $0 }
         .onTapGesture(perform: open)
+        .accessibilityAddTraits(.isButton)
+        .accessibilityAction { open() }
     }
 }
