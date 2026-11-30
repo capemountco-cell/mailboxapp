@@ -92,11 +92,16 @@ struct MailList: View {
                     .frame(maxWidth: .infinity, alignment: .center)
                     .multilineTextAlignment(.center)
                     .frame(height: 24)
-                    .background(Palette.ink.opacity(0.05))
-                    .overlay(alignment: .bottom) { Rectangle().fill(Palette.ink.opacity(0.13)).frame(height: 1) }
-                    #if os(iOS)
+                    // The band runs edge to edge. On the Mac the list insets its headers, so the
+                    // band's fill and bottom line reach past that inset to both edges of the list.
+                    .background {
+                        Palette.ink.opacity(0.05)
+                            .overlay(alignment: .bottom) { Rectangle().fill(Palette.ink.opacity(0.13)).frame(height: 1) }
+                            #if os(macOS)
+                            .padding(.horizontal, -24)
+                            #endif
+                    }
                     .listRowInsets(EdgeInsets())
-                    #endif
                 .textCase(nil)
                 .contentShape(Rectangle())
                 .contextMenu { priorMenu(group.items.first?.date) }
