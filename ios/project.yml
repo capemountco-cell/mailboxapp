@@ -79,6 +79,13 @@ targets:
       - path: ../sideload/engine/dist/sideload-engine
         optional: true
         buildPhase: resources
+    # The website's "Open in Sideload" button opens sideload://open?k=<download key>.
+    info:
+      path: ../sideload/app/Info.plist
+      properties:
+        CFBundleURLTypes:
+          - CFBundleURLName: co.capemount.sideload
+            CFBundleURLSchemes: [sideload]
     settings:
       base:
         PRODUCT_NAME: Sideload

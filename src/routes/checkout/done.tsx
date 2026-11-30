@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 
+import { AppBand, AppRow, PhoneSlice } from "@/components/phone";
 import { GLASS, NIGHT, PAGE_BG, SiteFooter, SiteHeader } from "@/components/site";
 
 export const Route = createFileRoute("/checkout/done")({
@@ -102,6 +103,7 @@ function Done() {
   const [burst, setBurst] = useState(0);
   // The buyer's personal download page, found from the checkout session Stripe sends back.
   const [downloads, setDownloads] = useState<string | null>(null);
+  const [key, setKey] = useState("");
   const [checking, setChecking] = useState(true);
   useEffect(() => {
     const session = new URLSearchParams(window.location.search).get("session_id") ?? "";
@@ -118,6 +120,7 @@ function Done() {
           if (stop) return;
           if (d.ok && d.key) {
             setDownloads(`/get?k=${encodeURIComponent(d.key)}`);
+            setKey(d.key);
             setChecking(false);
           } else if (d.pending && tries++ < 10) {
             setTimeout(look, 3000);
@@ -201,6 +204,7 @@ function Done() {
             </a>
           )}
         </article>
+        <IphoneCard downloadKey={key} checking={checking} />
         <article className={`relative rounded-[14px] p-6 sm:p-8 ${GLASS}`}>
           <h2 className="text-[20px] font-medium tracking-[-0.01em]">Now unlocked</h2>
           <ul className="mt-4 flex flex-col gap-3">
@@ -242,5 +246,85 @@ function Done() {
       </main>
       <SiteFooter />
     </div>
+  );
+}
+
+/** The iPhone app comes with every purchase: a slice of the real app, and Sideload to put it on
+ *  the phone. "Open in Sideload" hands Sideload the buyer's key so it fetches the newest app
+ *  itself; no file to find. */
+function IphoneCard({ downloadKey, checking }: { downloadKey: string; checking: boolean }) {
+  const k = encodeURIComponent(downloadKey);
+  return (
+    <article className={`relative flex flex-col gap-8 overflow-hidden rounded-[14px] p-6 sm:col-span-2 sm:p-8 md:flex-row md:items-center md:gap-10 ${GLASS}`}>
+      <div className="order-2 flex justify-center md:order-1">
+        <PhoneSlice label="Mailbox on iPhone: the Inbox" height={300} width={300}>
+          <div className="pt-[52px]">
+            <AppBand>Today</AppBand>
+            <AppRow time="9:41 AM" from="DocuSign" subject="Lease renewal, please sign" />
+            <AppRow time="8:12 AM" from="Stripe" subject="Your payout is on the way" />
+            <AppRow time="7:30 AM" from="Maya Chen" subject="Dinner Thursday?" />
+            <AppBand>Yesterday</AppBand>
+            <AppRow time="6:05 PM" from="Greenway" subject="Move-out checklist" read />
+            <AppRow time="2:18 PM" from="Chase" subject="Your statement is ready" read />
+            <AppRow time="9:02 AM" from="Ana López" subject="Trip photos" read />
+          </div>
+        </PhoneSlice>
+      </div>
+      <div className="order-1 flex min-w-0 flex-1 flex-col gap-5 md:order-2">
+        <div>
+          <span className="inline-flex h-7 items-center rounded-full border border-[#111617]/15 px-3 text-[12.5px] font-medium text-[#3C4749]">
+            Included with your purchase
+          </span>
+          <h2 className="mt-3 font-display text-[clamp(26px,3vw,34px)] font-medium leading-[1.1] tracking-[-0.025em]">
+            Mailbox for iPhone
+          </h2>
+          <p className="mt-2 max-w-[460px] text-[15px] leading-relaxed text-[#4A5557]">
+            Sideload, our free Mac app, puts it on your phone in one click. It fetches the newest
+            iPhone app for you, so there’s no file to find.
+          </p>
+        </div>
+        <ol className="flex flex-col gap-4">
+          <StepRow n={1} text="Get Sideload for your Mac">
+            <a href="/sideload" className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-[10px] border border-[#D5DCDC] bg-white px-4 text-[14.5px] font-medium hover:bg-[#F6F7F7] sm:w-auto">
+              <img src="/sideload-icon.png" alt="" width={20} height={20} className="h-5 w-5 rounded-[5px]" />
+              Download Sideload
+            </a>
+          </StepRow>
+          <StepRow n={2} text="Open it with your iPhone app ready to install">
+            {downloadKey ? (
+              <a href={`sideload://open?k=${k}`} className="inline-flex h-11 w-full items-center justify-center rounded-[10px] bg-[#111617] px-5 text-[14.5px] font-medium text-white hover:bg-[#263032] sm:w-auto">
+                Open in Sideload
+              </a>
+            ) : (
+              <span className="text-[13.5px] text-[#5B6669]">{checking ? "Getting it ready…" : "Use the link from your purchase"}</span>
+            )}
+          </StepRow>
+          <StepRow n={3} text="Plug in your iPhone and press Install Mailbox" />
+        </ol>
+        <p className="text-[13.5px] text-[#5B6669] sm:hidden">Sideload runs on a Mac: open this page there to use these buttons.</p>
+        {downloadKey && (
+          <p className="text-[13.5px] text-[#5B6669]">
+            Prefer AltStore or Sideloadly?{" "}
+            <a href={`/api/ipa?k=${k}`} className="font-medium text-[#111617] underline underline-offset-2">
+              Download the iPhone app (.ipa)
+            </a>
+          </p>
+        )}
+      </div>
+    </article>
+  );
+}
+
+/** One step: number, words, and its button. On a phone the button sits under the words at full
+ *  width; on wider screens it sits on the right. */
+function StepRow({ n, text, children }: { n: number; text: string; children?: ReactNode }) {
+  return (
+    <li className="grid grid-cols-[28px_minmax(0,1fr)] items-start gap-x-3 gap-y-2.5 sm:flex sm:items-center">
+      <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-[#C9D2D1] bg-white text-[13px] font-semibold text-[#111617]">
+        {n}
+      </span>
+      <span className="pt-[3px] text-[15px] leading-snug text-[#2A3335] sm:min-w-0 sm:flex-1 sm:pt-0">{text}</span>
+      {children && <div className="col-start-2 sm:shrink-0">{children}</div>}
+    </li>
   );
 }

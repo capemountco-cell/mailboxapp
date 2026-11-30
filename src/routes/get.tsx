@@ -93,7 +93,7 @@ function GetPage() {
               </DownloadCard>
               <DownloadCard
                 title="iPhone"
-                detail="iOS 17 or later. Install it with AltStore or SideStore (updates by itself) or with Sideloadly from your computer. Steps below."
+                detail="iOS 17 or later. Easiest: Sideload, our free Mac app, gets it and installs it in one click. Steps below."
                 icon="M7 2h10v20H7zM11 18h2"
               >
                 <a href={`/api/ipa?k=${encodeURIComponent(key)}`} className="inline-flex h-11 w-full items-center justify-center rounded-[10px] bg-[#111617] text-[14.5px] font-medium text-white hover:bg-[#263032]">
@@ -134,8 +134,8 @@ function GetPage() {
                 <div className="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1fr)_300px]">
                   <Steps
                     items={[
-                      <>Download <b>Sideload</b>, our free one-button Mac app, and the iPhone app above.</>,
-                      <>Open Sideload (the first time: System Settings → Privacy &amp; Security → Open Anyway) and plug in your iPhone with a cable. After the first install, it works over Wi-Fi.</>,
+                      <>Download <b>Sideload</b>, our free one-button Mac app, and open it once (the first time: System Settings → Privacy &amp; Security → Open Anyway).</>,
+                      <>Press <b>Open in Sideload</b>. Sideload gets the newest iPhone app by itself, no file to find. Plug in your iPhone with a cable; after the first install, it works over Wi-Fi.</>,
                       <>Enter your Apple ID and press <b>Install Mailbox</b>. Type the 6-digit code from Apple if it asks.</>,
                       <>On the iPhone, open Settings → General → VPN &amp; Device Management and trust your Apple ID.</>,
                       <>With a free Apple ID the app lasts 7 days: open Sideload and press the button again to renew or update, over Wi-Fi, no cable.</>,
@@ -145,6 +145,9 @@ function GetPage() {
                     <span className="text-[13px] font-medium text-[#5B6669]">On your Mac</span>
                     <a href="/sideload" className="inline-flex h-11 items-center justify-center rounded-[10px] bg-[#111617] text-[14.5px] font-medium text-white hover:bg-[#263032]">
                       Download Sideload
+                    </a>
+                    <a href={`sideload://open?k=${encodeURIComponent(key)}`} className="inline-flex h-11 items-center justify-center rounded-[10px] border border-[#D5DCDC] bg-white text-[14.5px] font-medium hover:bg-[#F6F7F7]">
+                      Open in Sideload
                     </a>
                     <span className="text-center text-[12px] text-[#5B6669]">Free · macOS 14 or later</span>
                   </div>
