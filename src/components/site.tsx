@@ -3,16 +3,19 @@ import type { ReactNode } from "react";
 
 export const HOT = "linear-gradient(135deg, #FFB03A 0%, #FF4D6D 50%, #CE1E6E 100%)";
 
-/** Soft teal light from the top right, at an angle, over a pale grey-white base. */
-export const PAGE_BG =
-  "bg-[radial-gradient(1100px_760px_at_100%_0%,rgba(128,178,174,0.42)_0%,rgba(128,178,174,0)_62%),radial-gradient(900px_700px_at_85%_55%,rgba(170,204,200,0.22)_0%,rgba(170,204,200,0)_60%),linear-gradient(205deg,#E3EDEC_0%,#F1F5F4_32%,#F6F7F7_100%)]";
+/** Calm off-white page. Colour lives in one place (the hero sky) and in small accents. */
+export const PAGE_BG = "bg-[#F6F6F5]";
 
-/** Frosted glass surface. */
+/** The vivid sky band behind the hero: deep blue fading to pale, with soft cloud light. */
+export const SKY =
+  "bg-[radial-gradient(900px_280px_at_78%_30%,rgba(255,255,255,0.5)_0%,rgba(255,255,255,0)_62%),radial-gradient(700px_240px_at_12%_80%,rgba(255,255,255,0.38)_0%,rgba(255,255,255,0)_60%),linear-gradient(180deg,#1D5CCB_0%,#3A85E4_42%,#86BEEE_78%,#D7EAF7_100%)]";
+
+/** A plain white card with a hairline edge. */
 export const GLASS =
-  "border border-white/85 bg-white/55 backdrop-blur-xl backdrop-saturate-150 shadow-[0_1px_2px_rgba(16,32,32,0.04),0_24px_60px_-24px_rgba(16,40,40,0.16)]";
+  "border border-[#E4E6E6] bg-white shadow-[0_1px_2px_rgba(16,24,24,0.04)]";
 
 export function Eyebrow({ children }: { children: ReactNode }) {
-  return <p className="text-[13px] font-semibold text-[#2E6B6A]">{children}</p>;
+  return <p className="text-[12.5px] font-semibold uppercase tracking-[0.08em] text-[#1D5CCB]">{children}</p>;
 }
 
 export function Logo({ light = false }: { light?: boolean }) {
@@ -49,7 +52,7 @@ export function SiteHeader() {
   return (
     <div className="sticky top-0 z-30 mx-auto max-w-[1240px] px-4 pt-4 sm:px-6">
       <header
-        className={`flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-2xl py-2.5 pl-5 pr-2.5 ${GLASS}`}
+        className={`flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-lg py-2.5 pl-5 pr-2.5 ${GLASS} shadow-[0_8px_24px_rgba(10,40,90,0.10)]`}
       >
         <Link to="/" className="flex min-h-10 items-center" aria-label="Mailbox home">
           <Logo />
@@ -73,7 +76,7 @@ export function SiteHeader() {
         </nav>
         <a
           href="/#get"
-          className="inline-flex h-10 items-center rounded-[11px] bg-[#111617] px-[18px] text-sm font-medium text-white hover:bg-[#263032]"
+          className="inline-flex h-10 items-center rounded-md bg-[#111617] px-[18px] text-sm font-medium text-white hover:bg-[#263032]"
         >
           Get Mailbox
         </a>
