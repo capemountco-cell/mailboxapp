@@ -148,7 +148,7 @@ struct MailList: View {
                             .fill(Color.white)
                             .overlay(RoundedRectangle(cornerRadius: 6, style: .continuous).fill(selectionAccent.opacity(0.06)))
                             .overlay(RoundedRectangle(cornerRadius: 6, style: .continuous)
-                                .strokeBorder(selectionAccent, lineWidth: 1.5))
+                                .strokeBorder(selectionAccent.opacity(0.8), lineWidth: 1))
                             .shadow(color: selectionAccent.opacity(0.18), radius: 4, y: 1)
                     }
                 }
