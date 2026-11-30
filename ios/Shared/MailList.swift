@@ -11,6 +11,9 @@ struct MailList: View {
     /// Mac: called after Archive/Trash from a row so the next email opens.
     var onArchived: () -> Void = {}
     @AppStorage(CompactList.key) private var compactSetting = true
+    @AppStorage(BackgroundTheme.storageKey) private var themeRaw = BackgroundTheme.porcelain.rawValue
+    @AppStorage("mailboxPremium") private var premium = false
+    private var selectionAccent: Color { Color(hex: BackgroundTheme.effective(themeRaw, premium: premium).focus) }
     /// Search for this text (BlackBerry's "Search sender / subject").
     var onSearch: (String) -> Void = { _ in }
     @State private var makeRule: MailMessage?
@@ -133,8 +136,16 @@ struct MailList: View {
         if compact {
             CompactRow(message: message, selected: selection == message.id)
                 .padding(.horizontal, 8)
-                .background(selection == message.id ? Palette.blue : Color.clear,
-                            in: RoundedRectangle(cornerRadius: 5, style: .continuous))
+                .background {
+                    if selection == message.id {
+                        // White card, thin theme-coloured outline: clear contrast without a heavy colour block.
+                        RoundedRectangle(cornerRadius: 6, style: .continuous)
+                            .fill(Color.white)
+                            .overlay(RoundedRectangle(cornerRadius: 6, style: .continuous)
+                                .strokeBorder(selectionAccent.opacity(0.55), lineWidth: 1))
+                            .shadow(color: .black.opacity(0.06), radius: 3, y: 1)
+                    }
+                }
                 .contentShape(Rectangle())
                 .onTapGesture { selection = message.id }
         } else {

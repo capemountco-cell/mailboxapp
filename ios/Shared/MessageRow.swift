@@ -21,8 +21,11 @@ struct CompactRow: View {
     static let rowHeight: CGFloat = 34
     #endif
     let message: MailMessage
-    /// The row you are on: a solid teal bar with white text (BlackBerry-style highlight), easy to see in any light.
+    /// The row you are on: a white card with a thin theme-coloured outline; the text keeps its normal colours.
     var selected = false
+    @AppStorage(BackgroundTheme.storageKey) private var themeRaw = BackgroundTheme.porcelain.rawValue
+    @AppStorage("mailboxPremium") private var premium = false
+    private var accent: Color { Color(hex: BackgroundTheme.effective(themeRaw, premium: premium).focus) }
     @Environment(MailboxModel.self) private var model
     /// Small icons at the end of a row (bank, bill due, package, sign, important). Off unless turned on in Settings.
     @AppStorage("showRowIcons") private var showRowIcons = false
@@ -53,33 +56,33 @@ struct CompactRow: View {
             // BlackBerry-style status mark: closed envelope = unopened, open = read, check = sent.
             Image(systemName: statusSymbol)
                 .font(.system(size: 12, weight: message.isRead ? .regular : .semibold))
-                .foregroundStyle(selected ? .white : (message.isRead && message.folder != .sent ? Palette.ink3 : Palette.blue))
+                .foregroundStyle(selected ? accent : (message.isRead && message.folder != .sent ? Palette.ink3 : Palette.blue))
                 .frame(width: 16)
                 .accessibilityLabel(statusLabel)
             Text(timeText)
                 .font(.system(size: 11.5).monospacedDigit())
-                .foregroundStyle(selected ? Color.white.opacity(0.85) : Palette.ink2)
+                .foregroundStyle(Palette.ink2)
                 .frame(width: 54, alignment: .leading)
                 .lineLimit(1)
             Text(message.folder == .sent ? "To: " + (message.to.first?.displayName ?? "") : message.from.displayName)
                 .font(.system(size: 13.5, weight: message.isRead ? .regular : .bold))
-                .foregroundStyle(selected ? .white : (message.isRead ? Color(hex: 0x2A3335) : Palette.ink))
+                .foregroundStyle(message.isRead ? Color(hex: 0x2A3335) : Palette.ink)
                 .frame(width: CompactRow.senderWidth, alignment: .leading)
                 .lineLimit(1)
             Text(message.subject.isEmpty ? "(no subject)" : message.subject)
                 .font(.system(size: 13.5, weight: message.isRead ? .regular : .semibold))
-                .foregroundStyle(selected ? .white : (message.isRead ? Color(hex: 0x2A3335) : Palette.ink))
+                .foregroundStyle(message.isRead ? Color(hex: 0x2A3335) : Palette.ink)
                 .lineLimit(1)
                 .frame(maxWidth: .infinity, alignment: .leading)
             if let first = message.attachments?.first {
                 FileTypeBadge(kind: first.kind)
             }
             if showRowIcons, let icon = message.actionGlyph {
-                Glyph(icon.name, size: 15).foregroundStyle(selected ? .white : Palette.importantInk)
+                Glyph(icon.name, size: 15).foregroundStyle(Palette.importantInk)
                     .accessibilityElement()
                     .accessibilityLabel(icon.label)
             } else if showRowIcons && message.category == .important && !message.isRead {
-                Glyph("mb-important", size: 13).foregroundStyle(selected ? .white : Palette.importantInk)
+                Glyph("mb-important", size: 13).foregroundStyle(Palette.importantInk)
                     .accessibilityElement()
                     .accessibilityLabel("Important")
             }
