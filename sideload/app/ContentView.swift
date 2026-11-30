@@ -77,6 +77,10 @@ struct ContentView: View {
             .textFieldStyle(.roundedBorder)
             .controlSize(.large)
             .disabled(installer.phase == .working)
+            Text("Note: any Apple ID works. It doesn't have to be the one you use on your Mac or iPhone.")
+                .font(.system(size: 11.5))
+                .foregroundStyle(muted)
+                .fixedSize(horizontal: false, vertical: true)
         }
     }
 
@@ -130,7 +134,7 @@ struct ContentView: View {
         case .done:
             notice(good: true,
                    title: "Mailbox is on your iPhone",
-                   detail: "On the iPhone, open Settings → General → VPN & Device Management, tap your Apple ID and Trust. If it asks, turn on Developer Mode in Settings → Privacy & Security.")
+                   detail: "On the iPhone, open Settings → General → VPN & Device Management, tap your Apple ID and Trust. If it asks, turn on Developer Mode in Settings → Privacy & Security. Next week, renew over Wi-Fi: no cable needed.")
         case .failed(let message):
             notice(good: false, title: "Not installed", detail: message)
         default:

@@ -14,7 +14,12 @@
 use std::io::{BufRead, Write};
 use std::path::PathBuf;
 
-use idevice::usbmuxd::{UsbmuxdAddr, UsbmuxdConnection};
+use idevice::{
+    IdeviceService,
+    lockdown::LockdownClient,
+    provider::IdeviceProvider,
+    usbmuxd::{Connection, UsbmuxdAddr, UsbmuxdConnection},
+};
 use isideload::{
     anisette::remote_v3::RemoteV3AnisetteProvider,
     auth::apple_account::{AppleAccount, TwoFactorCallbackParams, TwoFactorCallbackResponse},
@@ -92,9 +97,15 @@ async fn main() {
         .await
         .unwrap_or_else(|_| fail("Couldn't talk to your iPhone. Connect it with a cable and unlock it."));
     let devices = usbmuxd.get_devices().await.unwrap_or_default();
-    let Some(device) = devices.first() else {
-        fail("No iPhone found. Connect it with a cable, unlock it and tap Trust if it asks.");
+    // A cable connection is faster and more reliable; use Wi-Fi when that's all there is.
+    let Some(device) = devices
+        .iter()
+        .find(|d| matches!(d.connection_type, Connection::Usb))
+        .or_else(|| devices.first())
+    else {
+        fail("No iPhone found. The first time, connect it with a cable, unlock it and tap Trust.");
     };
+    let over_usb = matches!(device.connection_type, Connection::Usb);
     let addr = UsbmuxdAddr::from_env_var().unwrap_or_else(|e| fail(format!("Couldn't reach your iPhone: {e}")));
     let provider = device.to_provider(addr, "Sideload");
 
@@ -152,7 +163,25 @@ async fn main() {
         std::future::ready(())
     };
     match sideloader.install_app(&provider, ipa, false, Some(progress), None).await {
-        Ok(_) => emit(json!({"event": "done"})),
+        Ok(_) => {
+            // After a cable install, let the iPhone be found over Wi-Fi too (the same setting as
+            // Finder's "Show this iPhone when on Wi-Fi"), so renewing next week needs no cable.
+            if over_usb {
+                let _ = enable_wifi(&provider).await;
+            }
+            emit(json!({"event": "done", "wifi": true}))
+        }
         Err(e) => fail(format!("Install didn't finish: {e}")),
     }
+}
+
+/// Turns on the iPhone's Wi-Fi connections for this Mac. Best effort: a failure here never
+/// affects the install itself.
+async fn enable_wifi(provider: &impl IdeviceProvider) -> Result<(), idevice::IdeviceError> {
+    let mut lockdown = LockdownClient::connect(provider).await?;
+    let pairing = provider.get_pairing_file().await?;
+    lockdown.start_session(&pairing).await?;
+    lockdown
+        .set_value("EnableWifiConnections", true.into(), Some("com.apple.mobile.wireless_lockdown"))
+        .await
 }

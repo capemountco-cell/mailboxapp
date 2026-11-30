@@ -1231,6 +1231,21 @@ function Pricing() {
           features={["Everything in Premium", "Mac and iPhone downloads forever", "No subscription", "All future updates"]}
         />
       </div>
+      <div className="flex flex-wrap items-center justify-between gap-4 rounded-[14px] border border-[#111617]/[0.08] bg-white/70 px-5 py-4 sm:px-6">
+        <div className="flex items-center gap-3.5">
+          <img src="/sideload-icon.png" alt="" width={40} height={40} className="h-10 w-10 rounded-[10px]" />
+          <p className="text-[15px] leading-snug text-[#2A3335]">
+            <b className="font-semibold text-[#111617]">Sideload</b> puts the iPhone app on your phone in one click.
+            Free, for Mac.
+          </p>
+        </div>
+        <a
+          href="/sideload"
+          className="inline-flex h-11 items-center justify-center rounded-[10px] bg-[#111617] px-5 text-[14.5px] font-medium text-white hover:bg-[#263032]"
+        >
+          Download Sideload
+        </a>
+      </div>
     </section>
   );
 }
@@ -1398,6 +1413,9 @@ function CtaAndFooter() {
               </a>
               <a href="#iphone" className="text-white/80 hover:text-white">
                 iPhone
+              </a>
+              <a href="/sideload" className="text-white/80 hover:text-white">
+                Sideload (free)
               </a>
             </div>
             <div className="flex flex-col gap-3">

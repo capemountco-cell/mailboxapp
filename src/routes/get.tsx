@@ -135,10 +135,10 @@ function GetPage() {
                   <Steps
                     items={[
                       <>Download <b>Sideload</b>, our free one-button Mac app, and the iPhone app above.</>,
-                      <>Open Sideload (the first time: System Settings → Privacy &amp; Security → Open Anyway) and plug in your iPhone with a cable.</>,
+                      <>Open Sideload (the first time: System Settings → Privacy &amp; Security → Open Anyway) and plug in your iPhone with a cable. After the first install, it works over Wi-Fi.</>,
                       <>Enter your Apple ID and press <b>Install Mailbox</b>. Type the 6-digit code from Apple if it asks.</>,
                       <>On the iPhone, open Settings → General → VPN &amp; Device Management and trust your Apple ID.</>,
-                      <>With a free Apple ID the app lasts 7 days: open Sideload and press the button again to renew or update.</>,
+                      <>With a free Apple ID the app lasts 7 days: open Sideload and press the button again to renew or update, over Wi-Fi, no cable.</>,
                     ]}
                   />
                   <div className="flex flex-col gap-2.5 rounded-[12px] border border-[#111617]/[0.06] bg-white p-4">
