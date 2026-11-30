@@ -63,6 +63,7 @@ struct MacRootView: View {
     @State private var filter: ListFilter = .all
     @State private var selection: String?
     @State private var selectedIndex = 0
+    @Namespace private var placePillNS
     @State private var search = ""
     @State private var snoozing: MailMessage?
     @State private var draft: ComposeDraft?
@@ -151,7 +152,7 @@ struct MacRootView: View {
 
     // MARK: BlackBerry one-key shortcuts
 
-    /// N next · P previous · T top · B bottom · C write · S search. Off while typing in search.
+    /// N next · P previous · T top · B bottom · S search. Off while typing in search. (New email is ⌘N, from the menu.)
     @ViewBuilder private var blackBerryKeys: some View {
         let on = !searchFocused && draft == nil
         ZStack {
@@ -159,7 +160,6 @@ struct MacRootView: View {
             Button("") { step(-1) }.modifier(SingleKeyShortcut(key: "p", enabled: on))
             Button("") { selection = visibleMessages.first?.id }.modifier(SingleKeyShortcut(key: "t", enabled: on))
             Button("") { selection = visibleMessages.last?.id }.modifier(SingleKeyShortcut(key: "b", enabled: on))
-            Button("") { draft = ComposeDraft(accountID: model.shownAccount?.id) }.modifier(SingleKeyShortcut(key: "c", enabled: on))
             Button("") { searchFocused = true }.modifier(SingleKeyShortcut(key: "s", enabled: on))
         }
         .frame(width: 0, height: 0)
@@ -184,22 +184,22 @@ struct MacRootView: View {
             HStack(spacing: 0) {
                 HStack(spacing: 12) {
                     Color.clear.frame(width: 70, height: 1) // window buttons
-                    // Write sits first, where the eye starts (also C or ⌘N).
+                    // Write sits first, where the eye starts (⌘N).
                     Button { draft = ComposeDraft(accountID: model.shownAccount?.id) } label: {
                         HStack(spacing: 8) {
                             Image(systemName: "square.and.pencil").font(.system(size: 14, weight: .semibold))
                             Text("Write")
-                            KeyCap("C", dark: true)
+                            KeyCap("⌘N", dark: true)
                         }
                         .font(.system(size: 14, weight: .semibold))
                         .foregroundStyle(.white)
                         .padding(.horizontal, 16)
                         .frame(height: 38)
-                        .background(Palette.ink, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+                        .background(AccentFill(radius: 6))
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(PressableStyle())
-                    .help("Write a new email (C or ⌘N)")
+                    .help("Write a new email (⌘N)")
                     .accessibilityLabel("Write a new email")
                 }
                 Spacer()
@@ -235,27 +235,43 @@ struct MacRootView: View {
 
     private func tab(_ item: SidebarItem, count: Int, highlightCount: Bool) -> some View {
         let selected = place == item
-        return Button { place = item } label: {
+        return Button { withAnimation(.spring(response: 0.32, dampingFraction: 0.86)) { place = item } } label: {
             HStack(spacing: 7) {
                 Text(item.title)
                     .font(.system(size: 14.5, weight: selected ? .semibold : .regular))
-                    .foregroundStyle(selected ? Palette.ink : Color(hex: 0x3C4749))
                 if count > 0 {
-                    Text("\(count)")
-                        .font(.system(size: 12.5, weight: highlightCount ? .semibold : .regular).monospacedDigit())
-                        .foregroundStyle(highlightCount ? Palette.blue : Palette.ink2)
-                        .contentTransition(.numericText())
+                    if highlightCount {
+                        // Inbox's count: a small chip, as on iPhone.
+                        Text("\(min(count, 999))")
+                            .font(.system(size: 11.5, weight: .bold).monospacedDigit())
+                            .foregroundStyle(.white)
+                            .padding(.horizontal, 6)
+                            .frame(minHeight: 18)
+                            .background {
+                                // On the active pill: a soft light chip. Elsewhere: the theme colour.
+                                if selected { RoundedRectangle(cornerRadius: 6, style: .continuous).fill(Color.white.opacity(0.22)) }
+                                else { AccentFill(radius: 6) }
+                            }
+                            .contentTransition(.numericText())
+                    } else {
+                        Text("\(count)")
+                            .font(.system(size: 12.5).monospacedDigit())
+                            .foregroundStyle(selected ? Palette.cream.opacity(0.8) : Palette.ink2)
+                            .contentTransition(.numericText())
+                    }
                 }
             }
-            // Plain words like apple.com's bar; the place you're in is darker with a short line under it.
+            // The place you're in is a dark pill with light text — the same as the iPhone's bottom bar.
+            .foregroundStyle(selected ? Palette.cream : Color(hex: 0x3C4749))
             .padding(.horizontal, 14)
-            .frame(height: 42)
-            .overlay(alignment: .bottom) {
+            .frame(height: 32)
+            .background {
                 if selected {
-                    Capsule().fill(Palette.ink).frame(width: 18, height: 2).offset(y: -4)
-                        .transition(.opacity)
+                    AccentFill(radius: 8)
+                        .matchedGeometryEffect(id: "macPlacePill", in: placePillNS)
                 }
             }
+            .frame(height: 42)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -274,17 +290,20 @@ struct MacRootView: View {
             HStack(spacing: 6) {
                 Text(moreSelected ? place.title : "More")
                     .font(.system(size: 14.5, weight: moreSelected || showMore ? .semibold : .regular))
-                    .foregroundStyle(moreSelected || showMore ? Palette.ink : Color(hex: 0x3C4749))
+                    .foregroundStyle(moreSelected ? Palette.cream : (showMore ? Palette.ink : Color(hex: 0x3C4749)))
                 Image(systemName: showMore ? "chevron.up" : "chevron.down").font(.system(size: 11, weight: .bold))
-                    .foregroundStyle(Palette.ink2)
+                    .foregroundStyle(moreSelected ? Palette.cream.opacity(0.8) : Palette.ink2)
             }
             .padding(.horizontal, 14)
-            .frame(height: 42)
-            .overlay(alignment: .bottom) {
+            .frame(height: 32)
+            .background {
+                // A place picked from More gets the same dark pill as the other tabs.
                 if moreSelected {
-                    Capsule().fill(Palette.ink).frame(width: 18, height: 2).offset(y: -4)
+                    AccentFill(radius: 8)
+                        .matchedGeometryEffect(id: "macPlacePill", in: placePillNS)
                 }
             }
+            .frame(height: 42)
             .overlay(alignment: .topTrailing) {
                 if !model.drafts.isEmpty && !moreSelected {
                     Circle().fill(Color(hex: 0xE8742A)).frame(width: 7, height: 7).offset(x: -6, y: 8)
@@ -301,27 +320,27 @@ struct MacRootView: View {
     private var morePanel: some View {
         // Three columns spread across the width: places · sorted views · your plan.
         HStack(alignment: .top, spacing: 48) {
-            VStack(alignment: .leading, spacing: 6) {
+            VStack(alignment: .leading, spacing: 14) {
                 Text("Folders").font(.system(size: 12, weight: .medium)).foregroundStyle(Palette.ink2)
-                    .padding(.bottom, 4).staggered(0)
+                    .padding(.bottom, 2).staggered(0)
                 bigLink(.drafts, count: model.drafts.count).staggered(1)
                 bigLink(.folder(.spam), count: model.count(.spam)).staggered(2)
                 bigLink(.folder(.trash), count: 0).staggered(3)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: 14) {
                 Text("Sorted for you").font(.system(size: 12, weight: .medium)).foregroundStyle(Palette.ink2)
-                    .padding(.bottom, 4).staggered(1)
+                    .padding(.bottom, 2).staggered(1)
                 bigLink(.category(.important), count: model.count(.inbox, category: .important)).staggered(2)
                 bigLink(.category(.alert), count: model.count(.inbox, category: .alert)).staggered(3)
                 bigLink(.category(.everyday), count: model.count(.inbox, category: .everyday)).staggered(4)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            VStack(alignment: .leading, spacing: 12) {
+            VStack(alignment: .leading, spacing: 14) {
                 Text("Your plan").font(.system(size: 12, weight: .medium)).foregroundStyle(Palette.ink2)
                     .padding(.bottom, 2).staggered(2)
                 planCard.staggered(3)
-                HStack(spacing: 18) {
+                HStack(spacing: 28) {
                     SettingsLink { Text("Settings").font(.system(size: 14, weight: .medium)).foregroundStyle(Palette.ink) }
                         .buttonStyle(.plain)
                     Button { showMore = false; showAddAccount = true } label: {
@@ -329,13 +348,14 @@ struct MacRootView: View {
                     }
                     .buttonStyle(.plain)
                 }
+                .padding(.top, 4)
                 .staggered(4)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .padding(.horizontal, 64)
-        .padding(.top, 24)
-        .padding(.bottom, 32)
+        .padding(.top, 28)
+        .padding(.bottom, 36)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Self.menuWhite)
         .overlay(alignment: .bottom) { Rectangle().fill(Palette.hairline).frame(height: 1) }
@@ -349,6 +369,7 @@ struct MacRootView: View {
                 if count > 0 { Text("\(count)").font(.system(size: 14).monospacedDigit()).foregroundStyle(Palette.ink2) }
             }
             .foregroundStyle(place == item ? Palette.blue : Palette.ink)
+            .frame(height: 30, alignment: .leading)
             .contentShape(Rectangle())
         }
         .buttonStyle(PressableStyle(scale: 0.98))
@@ -383,7 +404,7 @@ struct MacRootView: View {
                     .foregroundStyle(.white)
                     .frame(maxWidth: .infinity)
                     .frame(height: 38)
-                    .background(Palette.ink, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+                    .background(AccentFill(radius: 6))
                     .contentShape(Rectangle())
             }
             .buttonStyle(PressableStyle(scale: 0.98))
@@ -661,12 +682,7 @@ struct MacRootView: View {
                 .focused($searchFocused)
                 .onExitCommand { search = ""; searchFocused = false }
             if search.isEmpty {
-                Text("⌘K")
-                    .font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(Palette.ink2)
-                    .padding(.horizontal, 5)
-                    .padding(.vertical, 1)
-                    .overlay(RoundedRectangle(cornerRadius: 4).strokeBorder(Palette.hairlineStrong))
+                KeyCap("⌘K")
             } else {
                 Button { search = "" } label: {
                     Image(systemName: "xmark.circle.fill").foregroundStyle(Palette.ink3)

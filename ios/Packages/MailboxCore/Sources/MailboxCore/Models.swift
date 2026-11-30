@@ -114,6 +114,8 @@ public struct MailMessage: Codable, Hashable, Identifiable, Sendable {
     public var isFlagged: Bool
     public var folder: MailFolder
     public var category: MailCategory
+    /// The label an email had before you starred it, so unstarring puts it back.
+    public var categoryBeforeStar: MailCategory? = nil
     public var spamScore: Double
     /// One-line summary from the server sorter, if available.
     public var gist: String?

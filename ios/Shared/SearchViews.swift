@@ -189,7 +189,7 @@ struct SearchResultsView: View {
                         .foregroundStyle(Palette.cream)
                         .padding(.horizontal, 10)
                         .frame(minHeight: 30)
-                        .background(Palette.ink, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                        .background(AccentFill(radius: 8))
                         .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
                     }
                     .buttonStyle(.plain)

@@ -260,7 +260,7 @@ struct RootView: View {
                                 .font(.system(size: 11, weight: .bold))
                                 .foregroundStyle(Palette.cream)
                                 .frame(width: 26, height: 26)
-                                .background(Palette.ink, in: Circle())
+                                .background(AccentCircle())
                                 .frame(width: 40, height: 44)
                                 .contentShape(Rectangle())
                         }
@@ -364,7 +364,8 @@ struct RootView: View {
                             .foregroundStyle(.white)
                             .padding(.horizontal, 6)
                             .frame(minHeight: 18)
-                            .background(Palette.blue, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                            .background(Color.white.opacity(selected ? 0.22 : 0), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                            .background { if !selected { AccentFill(radius: 8) } }
                     } else {
                         Text("\(min(n, 99))").font(.system(size: 13, weight: .medium))
                             .contentTransition(.numericText())
@@ -376,7 +377,7 @@ struct RootView: View {
             .frame(maxWidth: .infinity, minHeight: 40)
             .background {
                 if selected {
-                    RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Palette.ink).matchedGeometryEffect(id: "placePill", in: placesNS)
+                    AccentFill(radius: 8).matchedGeometryEffect(id: "placePill", in: placesNS)
                 }
             }
             .contentShape(Rectangle())
@@ -504,7 +505,7 @@ struct FolderSwitcher: View {
                     .frame(maxWidth: .infinity, minHeight: 46)
                     .background {
                         if selection == f {
-                            RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Palette.ink).matchedGeometryEffect(id: "pill", in: ns)
+                            AccentFill(radius: 8).matchedGeometryEffect(id: "pill", in: ns)
                         }
                     }
                     .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))

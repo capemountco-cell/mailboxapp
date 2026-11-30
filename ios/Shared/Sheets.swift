@@ -342,22 +342,7 @@ struct ComposeView: View {
                             .buttonStyle(PressableStyle())
                             .disabled(!canSend)
                         }
-                        Button { Task { await send() } } label: {
-                            Group {
-                                if sending { ProgressView().controlSize(.small).tint(.white) } else {
-                                    HStack(spacing: 7) { Text("Send"); KeyCap("⌘↩", dark: true) }
-                                }
-                            }
-                            .font(.system(size: 14, weight: .semibold))
-                            .foregroundStyle(.white)
-                            .padding(.horizontal, 16)
-                            .frame(height: 36)
-                            .background(Palette.ink.opacity(canSend ? 1 : 0.35), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
-                        }
-                        .buttonStyle(PressableStyle())
-                        .disabled(!canSend)
-                        .keyboardShortcut(.return, modifiers: .command)
-                        .help("Send (⌘↩)")
+                        SendButton(enabled: canSend, sending: sending) { Task { await send() } }
                     }
                     .padding(.vertical, 12)
                 }

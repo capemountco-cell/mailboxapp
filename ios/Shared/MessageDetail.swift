@@ -116,7 +116,7 @@ struct MessageDetail: View {
                     }
                     .padding(.top, 16)
                     if let gist = m.gist, m.folder != .spam {
-                        SummaryToggle(gist: gist).id(m.id).padding(.top, 20)
+                        SummaryToggle(gist: gist, message: m).id(m.id).padding(.top, 20)
                     }
                     bodyView(m).padding(.top, 24)
                     if m.folder != .spam {
@@ -139,52 +139,41 @@ struct MessageDetail: View {
                                     }
                                 }
                             }
-                            // Type the reply right here. The expand icon opens the full reply window (Cc, subject, earlier message).
-                            HStack(alignment: .bottom, spacing: 8) {
+                            // Type the reply right here: the text on top, a tidy action row inside the box.
+                            // The expand icon opens the full reply window (Cc, subject, earlier message).
+                            VStack(alignment: .leading, spacing: 0) {
                                 TextField("Reply to \(m.from.displayName)…", text: $inlineReply, axis: .vertical)
                                     .textFieldStyle(.plain)
                                     .font(.system(size: 14.5))
                                     .foregroundStyle(Palette.ink)
                                     .lineLimit(1...8)
                                     .focused($inlineFocused)
-                                    .padding(.vertical, 10)
-                                    .padding(.leading, 4)
+                                    .padding(.horizontal, 14)
+                                    .padding(.top, 12)
+                                    .padding(.bottom, 4)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
                                     .onSubmit { Task { await sendInline(m) } }
-                                Button { onReply(m, inlineReply.isEmpty ? nil : inlineReply); inlineReply = "" } label: {
-                                    Image(systemName: "arrow.up.left.and.arrow.down.right")
-                                        .font(.system(size: 13, weight: .semibold))
-                                        .foregroundStyle(Palette.ink2)
-                                        .frame(width: 36, height: 36)
-                                        .contentShape(Rectangle())
-                                }
-                                .buttonStyle(.plain)
-                                .help("Open the full reply window (Cc, subject, earlier message)")
-                                .accessibilityLabel("Open full reply")
-                                Button { Task { await sendInline(m) } } label: {
-                                    Group {
-                                        if inlineSending { ProgressView().controlSize(.small).tint(.white) } else {
-                                            HStack(spacing: 7) { Text("Send"); KeyCap("⌘↩", dark: true) }
-                                        }
+                                HStack(spacing: 4) {
+                                    Spacer(minLength: 0)
+                                    QuietIconButton(symbol: "arrow.up.left.and.arrow.down.right",
+                                                    help: "Open the full reply window") {
+                                        onReply(m, inlineReply.isEmpty ? nil : inlineReply); inlineReply = ""
                                     }
-                                    .font(.system(size: 14, weight: .semibold))
-                                    .foregroundStyle(.white)
-                                    .padding(.horizontal, 16)
-                                    .frame(height: 36)
-                                    .background(Palette.ink.opacity(inlineReply.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? 0.35 : 1),
-                                                in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+                                    SendButton(enabled: !inlineReply.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+                                               sending: inlineSending) { Task { await sendInline(m) } }
                                 }
-                                .buttonStyle(PressableStyle())
-                                .disabled(inlineReply.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || inlineSending)
-                                .keyboardShortcut(.return, modifiers: .command)
-                                .help("Send (⌘↩)")
+                                .padding(8)
                             }
+                            .frame(maxWidth: .infinity)
+                            .background(Color.white, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                            .focusOutline(inlineFocused, radius: 8)
+                            .contentShape(Rectangle())
+                            .onTapGesture { inlineFocused = true }
                             if let inlineNote {
                                 Text(inlineNote).font(.system(size: 12.5, weight: .medium))
                                     .foregroundStyle(inlineNote.hasPrefix("Sent") ? Palette.blue : Palette.trash)
                             }
                         }
-                        .padding(12)
-                        .focusOutline(inlineFocused, radius: 7)
                         .padding(.top, 24)
                     }
                 }
@@ -234,7 +223,7 @@ struct MessageDetail: View {
                     .padding(.horizontal, labels ? 14 : 0)
                     .frame(minWidth: 36)
                     .frame(height: 36)
-                    .background(Palette.ink, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+                    .background(AccentFill(radius: 6))
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(PressableStyle())
@@ -251,7 +240,7 @@ struct MessageDetail: View {
                     .modifier(SingleKeyShortcut(key: "u", enabled: shortcutsEnabled))
                     .frame(width: 0, height: 0).opacity(0).accessibilityHidden(true)
                 iconButton(m.isFlagged ? "star.fill" : "star", tint: m.isFlagged ? Palette.snoozeInk : Palette.ink,
-                           help: m.isFlagged ? "Unstar" : "Star") { model.toggleFlag(m) }
+                           help: m.isFlagged ? "Unstar (marks it not important)" : "Star (marks it important)") { model.toggleFlag(m) }
                 Spacer(minLength: 8)
                 if let i = neighbors.firstIndex(of: m.id), neighbors.count > 1 {
                     Text("\(i + 1) of \(neighbors.count)")
@@ -269,7 +258,7 @@ struct MessageDetail: View {
                 moreMenu(m)
                 Rectangle().fill(Palette.hairline).frame(width: 1, height: 22).padding(.horizontal, 4)
                 // Risky actions live alone at the far end.
-                iconButton(m.folder == .spam ? "checkmark.shield" : "xmark.shield", tint: Palette.ink,
+                iconButton(m.folder == .spam ? "flag.slash" : "flag", tint: Palette.ink,
                            help: m.folder == .spam ? "Not spam" : "Mark as spam") {
                     model.perform(m.folder == .spam ? .notSpam : .spam, on: m); close()
                 }
@@ -358,7 +347,7 @@ struct MessageDetail: View {
                 }
                 .padding(.top, 16)
                 if let gist = message.gist, message.folder != .spam {
-                    SummaryToggle(gist: gist).id(message.id).padding(.top, 4)
+                    SummaryToggle(gist: gist, message: message).id(message.id).padding(.top, 4)
                 }
                 bodyView(message).padding(.top, 20)
                 if !replies.isEmpty { quickReplies(message).padding(.top, 24) }
@@ -445,26 +434,26 @@ struct MessageDetail: View {
             }
             .buttonStyle(.plain)
             .accessibilityHint("Shows options for this sender")
-            Divider().overlay(Palette.hairline)
+            Rectangle().fill(Palette.ink.opacity(0.06)).frame(height: 1)
             if !m.to.isEmpty {
                 headerLine("To") { Text(m.to.map(\.displayName).joined(separator: ", ")) }
-                Divider().overlay(Palette.hairline)
+                Rectangle().fill(Palette.ink.opacity(0.06)).frame(height: 1)
             }
             headerLine("Subject") { Text(m.subject.isEmpty ? "(no subject)" : m.subject).fontWeight(.semibold) }
-            Divider().overlay(Palette.hairline)
+            Rectangle().fill(Palette.ink.opacity(0.06)).frame(height: 1)
             headerLine("Sent") { Text(m.date.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day().year().hour().minute())) }
         }
-        .glass(7, opacity: 0.62)
+        // Plain information, not a control: no card, no shadow, no outer border, only faint row lines.
+        .overlay(alignment: .bottom) { Rectangle().fill(Palette.ink.opacity(0.08)).frame(height: 1) }
     }
 
     private func headerLine<V: View>(_ label: String, @ViewBuilder _ value: () -> V) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 10) {
-            Text(label).foregroundStyle(Palette.ink2).frame(width: 62, alignment: .leading)
+            Text(label).foregroundStyle(Palette.ink3).frame(width: 62, alignment: .leading)
             value().foregroundStyle(Palette.ink).frame(maxWidth: .infinity, alignment: .leading)
         }
-        .font(.system(size: 14.5))
-        .padding(.horizontal, 14)
-        .padding(.vertical, 10)
+        .font(.system(size: 13.5))
+        .padding(.vertical, 8)
         .contentShape(Rectangle())
     }
 
@@ -594,12 +583,7 @@ struct MessageDetail: View {
                         .frame(minHeight: 520)
                         .clipShape(RoundedRectangle(cornerRadius: Metrics.radius, style: .continuous))
                 } else {
-                    Text(b.plainText.isEmpty ? m.snippet : b.plainText)
-                        .font(.system(size: 17))
-                        .lineSpacing(6)
-                        .foregroundStyle(Palette.ink)
-                        .textSelection(.enabled)
-                        .frame(maxWidth: .infinity, alignment: .leading)
+                    ReadableBody(text: b.plainText.isEmpty ? m.snippet : b.plainText)
                 }
                 if !b.attachments.isEmpty {
                     VStack(alignment: .leading, spacing: 8) {
@@ -702,7 +686,7 @@ struct MessageDetail: View {
                     .foregroundStyle(Palette.cream)
                     .padding(.horizontal, 26)
                     .frame(height: 46)
-                    .background(Palette.ink, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                    .background(AccentFill(radius: 8))
                     .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
             }
             .buttonStyle(PressableStyle())
@@ -842,9 +826,40 @@ final class LinkOpener: NSObject, WKNavigationDelegate {
 
 /// The email's short summary. Off by default: a small outlined "Summary" button.
 /// Tap it and the summary opens in place inside a no-fill outlined box; "Hide" closes it.
+/// When summaries open on their own (Settings › Smart sorting). Off by default: tap Summary to see one.
+enum SummaryAutoOpen: String, CaseIterable, Identifiable {
+    case off, important, inbox, all
+    static let key = "summaryAutoOpen"
+    var id: String { rawValue }
+    var title: String {
+        switch self {
+        case .off: return "Off"
+        case .important: return "Important"
+        case .inbox: return "Inbox"
+        case .all: return "All"
+        }
+    }
+    static var current: SummaryAutoOpen {
+        SummaryAutoOpen(rawValue: UserDefaults.standard.string(forKey: key) ?? "") ?? .off
+    }
+    func applies(to m: MailMessage) -> Bool {
+        switch self {
+        case .off: return false
+        case .important: return m.category == .important || m.isFlagged
+        case .inbox: return m.folder == .inbox
+        case .all: return true
+        }
+    }
+}
+
 struct SummaryToggle: View {
     let gist: String
-    @State private var open = false
+    @State private var open: Bool
+
+    init(gist: String, message: MailMessage? = nil) {
+        self.gist = gist
+        _open = State(initialValue: message.map { SummaryAutoOpen.current.applies(to: $0) } ?? false)
+    }
 
     private var outline: Color { Palette.hairlineStrong }
 

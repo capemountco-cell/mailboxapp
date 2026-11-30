@@ -9,7 +9,7 @@ struct UsageBar: View {
         GeometryReader { geo in
             ZStack(alignment: .leading) {
                 RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Palette.hairline)
-                RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Palette.ink)
+                AccentFill(radius: 8)
                     .frame(width: max(6, geo.size.width * min(max(fraction, 0), 1)))
             }
         }
@@ -113,7 +113,7 @@ struct PlansSheet: View {
                 .foregroundStyle(Palette.cream)
                 .frame(maxWidth: .infinity)
                 .frame(height: 50)
-                .background(Palette.ink, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+                .background(AccentFill(radius: 6))
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)

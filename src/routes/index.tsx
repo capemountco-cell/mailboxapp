@@ -95,16 +95,16 @@ function MacWindow() {
           <span className="h-[11px] w-[11px] rounded-full bg-[#FEBC2E]" />
           <span className="h-[11px] w-[11px] rounded-full bg-[#28C840]" />
         </span>
-        <span className="ml-3 flex items-center gap-1.5 rounded-[5px] bg-[#111617] px-3 py-[6px] text-[12px] font-semibold text-white">
+        <span className="ml-3 flex items-center gap-1.5 rounded-[5px] bg-[#4A5560] px-3 py-[6px] text-[12px] font-semibold text-white">
           Write
-          <span className="flex h-[15px] min-w-[15px] items-center justify-center rounded-[3px] border border-white/45 px-1 text-[9.5px] text-white/85">
-            C
+          <span className="flex h-[16px] min-w-[16px] items-center justify-center rounded-[4px] border border-white/30 bg-white/15 px-1 text-[9.5px] font-semibold text-white">
+            ⌘N
           </span>
         </span>
         <span className="flex flex-1 justify-center gap-1 text-[12.5px]">
-          <span className="relative px-2.5 py-1.5 font-semibold">
-            Inbox <span className="text-[11px]" style={{ color: TEAL }}>13</span>
-            <span className="absolute bottom-0 left-1/2 h-[2px] w-4 -translate-x-1/2 rounded-full bg-[#111617]" />
+          <span className="flex items-center gap-1.5 rounded-[7px] bg-[#4A5560] px-3 py-1.5 font-semibold text-white">
+            Inbox
+            <span className="rounded-[5px] bg-white/25 px-1.5 text-[10.5px] font-bold">13</span>
           </span>
           {[
             ["Later", ""],
@@ -149,33 +149,61 @@ function MacWindow() {
         </div>
         <div className="hidden min-w-0 flex-1 flex-col sm:flex">
           <div className="flex h-[46px] items-center gap-1.5 border-b border-[#C9D2D1] px-4 text-xs">
-            {["Archive", "Later", "Rule", "Forward"].map((t) => (
-              <span key={t} className="rounded-[5px] border border-[#C9D2D1] px-2.5 py-[5px]">
+            {[
+              ["Archive", "E"],
+              ["Later", "L"],
+              ["Forward", "F"],
+            ].map(([t, k]) => (
+              <span key={t} className="flex items-center gap-1.5 rounded-[5px] border border-[#C9D2D1] bg-white px-2.5 py-[5px]">
                 {t}
+                <span className="flex h-[15px] min-w-[15px] items-center justify-center rounded-[3px] border border-[#C9D2D1] bg-[#F4F5F6] px-1 text-[9px] font-semibold text-[#4A5557]">
+                  {k}
+                </span>
               </span>
             ))}
-            <span className="ml-auto rounded-[5px] bg-[#111617] px-3 py-[5px] font-semibold text-white">
-              Reply
-            </span>
           </div>
           <div className="flex flex-1 flex-col gap-3 px-6 py-5">
             <span className="text-[19px] font-bold tracking-tight">Lease renewal — please sign</span>
-            <div className="grid grid-cols-[44px_1fr] gap-y-1 text-[12px]">
-              <span className="text-[#4A5557]">From</span>
-              <span className="font-medium">DocuSign</span>
-              <span className="text-[#4A5557]">To</span>
-              <span>me</span>
-              <span className="text-[#4A5557]">Date</span>
-              <span>Today, 9:41 AM</span>
+            <div className="flex flex-col text-[12px]">
+              {[
+                ["From", "DocuSign"],
+                ["To", "me"],
+                ["Date", "Today, 9:41 AM"],
+              ].map(([k, v]) => (
+                <span key={k} className="flex gap-3 border-b border-[#111617]/[0.06] py-1">
+                  <span className="w-[34px] text-[#6E787B]">{k}</span>
+                  <span>{v}</span>
+                </span>
+              ))}
             </div>
-            <span className="border-t border-[#C9D2D1] pt-3 text-[13px] leading-relaxed text-[#2A3335]">
-              Greenway Properties has sent you a document to review and sign: Lease Renewal — Unit 4B.
+            <div className="flex flex-col gap-1 rounded-[7px] bg-[#2E6B6A]/[0.06] px-3 py-2">
+              <span className="text-[11px] font-semibold" style={{ color: TEAL }}>
+                Summary ▾
+              </span>
+              <span className="text-[12.5px] text-[#1F2729]">
+                Sign the lease renewal for Unit 4B by Friday to keep your current rent.
+              </span>
+            </div>
+            <span className="text-[13.5px] leading-[1.65] text-[#1F2729]">
+              Greenway Properties has sent you a document to review and sign:{" "}
+              <span className="underline" style={{ color: TEAL }}>
+                Lease Renewal — Unit 4B
+              </span>
+              .
+            </span>
+            <span className="text-[13.5px] leading-[1.65] text-[#1F2729]">
               Please sign by Friday to keep the current rent.
             </span>
-            <div className="mt-auto flex items-center gap-2 rounded-[7px] border border-[#C9D2D1] py-2 pl-3 pr-2">
-              <span className="flex-1 text-[12.5px] text-[#6E787B]">Reply to DocuSign…</span>
-              <span className="rounded-[5px] bg-[#111617]/35 px-3 py-[5px] text-[12px] font-semibold text-white">
-                Send
+            <div className="mt-auto flex flex-col gap-2 rounded-[8px] border border-[#C9D2D1] bg-white p-2">
+              <span className="px-1 pt-1 text-[12.5px] text-[#6E787B]">Reply to DocuSign…</span>
+              <span className="flex items-center justify-end">
+                <span
+                  className="flex min-w-[86px] items-center justify-center gap-1.5 rounded-[6px] px-3 py-[5px] text-[12px] font-semibold text-white"
+                  style={{ background: "#4A5560" }}
+                >
+                  Send
+                  <span className="rounded-[3px] border border-white/30 bg-white/15 px-1 text-[9px]">⌘↩</span>
+                </span>
               </span>
             </div>
           </div>
@@ -202,10 +230,18 @@ function MacRow({
 }) {
   return (
     <div
-      className={`mx-1.5 flex h-[30px] items-center gap-2 rounded-[5px] px-2.5 text-[12.5px] ${selected ? "text-white" : ""}`}
-      style={selected ? { background: TEAL } : undefined}
+      className="mx-1.5 flex h-[30px] items-center gap-2 rounded-[6px] px-2.5 text-[12.5px]"
+      style={
+        selected
+          ? {
+              background: "linear-gradient(rgba(46,107,106,0.06), rgba(46,107,106,0.06)), #fff",
+              border: "1px solid rgba(46,107,106,0.8)",
+              boxShadow: "0 1px 4px rgba(46,107,106,0.18)",
+            }
+          : undefined
+      }
     >
-      <span className={`w-[58px] shrink-0 text-[11px] ${selected ? "text-white/85" : "text-[#4A5557]"}`}>
+      <span className="w-[58px] shrink-0 text-[11px] text-[#4A5557]">
         {time}
       </span>
       <span className={`w-[96px] shrink-0 truncate ${read ? "" : "font-bold"}`}>{from}</span>
@@ -268,11 +304,9 @@ function Iphone() {
           </span>
           <div className="grid h-[34px] grid-cols-3 items-center text-[12.5px]">
             <span className="text-center text-[#4A5557]">Later</span>
-            <span className="flex h-[34px] items-center justify-center gap-1.5 rounded-lg bg-[#111617] font-semibold text-white">
+            <span className="flex h-[34px] items-center justify-center gap-1.5 rounded-lg bg-[#4A5560] font-semibold text-white">
               Inbox
-              <span className="rounded-[5px] px-1.5 text-[10.5px]" style={{ background: TEAL }}>
-                13
-              </span>
+              <span className="rounded-[5px] bg-white/25 px-1.5 text-[10.5px]">13</span>
             </span>
             <span className="text-center text-[#4A5557]">
               Noise <span className="text-[11px]">99</span>
@@ -425,33 +459,35 @@ function Features() {
             </svg>
           }
           title="Noise, out of the way"
-          body="Newsletters and promotions wait in Noise, grouped by sender, never notifying you. Unsubscribe or clear them in one tap."
+          body="Newsletters and promotions wait in Noise, one line per sender just like your inbox, and never notify you. Unsubscribe, keep or block each sender in one click."
           tint=""
         >
-          <div className="flex flex-col gap-1 rounded-t-[14px] bg-white p-3.5 shadow-[0_12px_40px_rgba(16,40,40,0.10)]">
-            <span className="px-1 pb-2 pt-0.5 text-xs font-semibold text-[#6B6A70]">By sender</span>
-            {[
-              ["M", "Morning Brew", "14 emails", "#6B3FA0", "#EFE7F8"],
-              ["A", "Airline deals", "9 emails", "#9A4500", "#FDEBDD"],
-              ["S", "Shop updates", "6 emails", "#1D6B3A", "#E3F1E7"],
-            ].map(([l, n, c, ink, tint], i) => (
-              <div
-                key={n}
-                className={`flex items-center gap-2.5 px-1 py-2 ${i < 2 ? "border-b border-[#F0EDE7]" : ""}`}
-              >
-                <Avatar letter={l} ink={ink} tint={tint} />
-                <span className="flex-1 text-[13.5px] font-semibold">{n}</span>
-                <span className="text-xs text-[#6B6A70]">{c}</span>
+          <div className="flex flex-col rounded-t-[14px] bg-white pb-4 pt-3.5 shadow-[0_12px_40px_rgba(16,40,40,0.10)]">
+            <div className="flex gap-2 px-4 pb-3">
+              {["✓ Clear all", "Spam"].map((t) => (
+                <span key={t} className="flex h-[30px] items-center rounded-[7px] border border-[#B8C2C1] bg-white px-3 text-[12px] font-semibold">
+                  {t}
+                </span>
+              ))}
+            </div>
+            {(
+              [
+                ["Morning Brew", "14", "Your Monday briefing", true],
+                ["Airline deals", "9", "Fares from $59 this week", true],
+                ["Shop updates", "6", "Your order has shipped", false],
+                ["Starbucks", "12", "Ready for Friendsgiving?", true],
+              ] as const
+            ).map(([n, c, subj, unsub]) => (
+              <div key={n} className="flex h-[30px] items-center gap-2 px-4 text-[12px]">
+                <span className="w-[22px] shrink-0 text-[10.5px] tabular-nums text-[#4A5557]">{c}</span>
+                <span className="w-[86px] shrink-0 truncate font-semibold">{n}</span>
+                <span className="min-w-0 flex-1 truncate text-[#2A3335]">{subj}</span>
+                <span className="hidden shrink-0 gap-2.5 text-[11px] sm:flex">
+                  {unsub && <span className="font-semibold">Unsubscribe</span>}
+                  <span className="text-[#4A5557]">Block</span>
+                </span>
               </div>
             ))}
-            <div className="flex gap-2 px-1 pb-4 pt-2.5">
-              <span className="flex h-[34px] items-center rounded-full bg-[#17171A] px-3.5 text-[12.5px] font-semibold text-white">
-                Clear all
-              </span>
-              <span className="flex h-[34px] items-center rounded-full bg-[#EFECE6] px-3.5 text-[12.5px] font-semibold">
-                Unsubscribe
-              </span>
-            </div>
           </div>
         </FeatureCard>
         <FeatureCard
@@ -478,7 +514,7 @@ function Features() {
               ).map(([t, w, on]) => (
                 <span
                   key={t}
-                  className={`flex flex-col gap-1 rounded-xl p-3 ${on ? "bg-[#17171A] text-white" : "bg-[#F6F4F1]"}`}
+                  className={`flex flex-col gap-1 rounded-xl p-3 ${on ? "bg-[#4A5560] text-white" : "bg-[#F6F4F1]"}`}
                 >
                   <span className="text-[13px] font-semibold">{t}</span>
                   <span className={`text-[11.5px] ${on ? "text-[#C9C7CC]" : "text-[#6B6A70]"}`}>
@@ -487,9 +523,46 @@ function Features() {
                 </span>
               ))}
             </div>
-            <span className="mt-1.5 flex h-[34px] items-center self-center rounded-full bg-[#111617] px-4 text-[12.5px] font-medium text-white">
+            <span className="mt-1.5 flex h-[34px] items-center self-center rounded-full bg-[#4A5560] px-4 text-[12.5px] font-medium text-white">
               Back Mon 8:00 AM
             </span>
+          </div>
+        </FeatureCard>
+        <FeatureCard
+          icon={
+            <svg {...iconProps}>
+              <path d="M5 21V4" />
+              <path d="M5 4h11l-2 4 2 4H5" />
+            </svg>
+          }
+          title="Spam once, gone for good"
+          body="Mark one email as spam and every email from that sender leaves your inbox, and anything new they send goes straight to Spam. Changed your mind? Undo brings them all back."
+          tint=""
+        >
+          <div className="relative flex flex-col rounded-t-[14px] bg-white pb-16 pt-3 shadow-[0_12px_40px_rgba(16,40,40,0.10)]">
+            {(
+              [
+                ["9:12 AM", "Starbucks", "Ready for Friendsgiving?", true],
+                ["8:40 AM", "Mom", "Dinner on Sunday?", false],
+                ["Yesterday", "Starbucks", "Your Stars are about to expire", true],
+                ["Yesterday", "City Power", "Your bill is ready", false],
+              ] as const
+            ).map(([t, f, subj, gone]) => (
+              <div
+                key={t + subj}
+                className={`flex h-[30px] items-center gap-2 px-4 text-[12px] ${gone ? "text-[#A8B0B2] line-through decoration-[#C9D2D1]" : ""}`}
+              >
+                <span className="w-[56px] shrink-0 text-[10.5px] text-[#4A5557]">{t}</span>
+                <span className="w-[74px] shrink-0 font-semibold">{f}</span>
+                <span className="min-w-0 flex-1 truncate">{subj}</span>
+              </div>
+            ))}
+            <div className="absolute bottom-4 left-1/2 flex -translate-x-1/2 items-center gap-4 whitespace-nowrap rounded-[10px] border border-[#C9D2D1] bg-white px-3.5 py-2 shadow-[0_4px_14px_rgba(0,0,0,0.10)]">
+              <span className="text-[12px] font-medium">Marked 20 emails from Starbucks as spam</span>
+              <span className="text-[12px] font-semibold" style={{ color: TEAL }}>
+                Undo
+              </span>
+            </div>
           </div>
         </FeatureCard>
         <FeatureCard
@@ -498,33 +571,59 @@ function Features() {
               <path d="M4 6h16M4 11h16M4 16h9" />
             </svg>
           }
-          title="Every email, in one line"
-          body="Each email gets a plain sentence saying what it wants, plus quick replies you can tap, edit and send."
+          title="Summaries where you want them"
+          body="Every email has a short summary a tap away. Choose whether it opens on its own for important email, everything in your inbox, all email, or never."
           tint=""
         >
-          <div className="flex items-center gap-2.5 rounded-[14px] bg-white p-3.5 shadow-[0_12px_40px_rgba(16,40,40,0.10)]">
-            <Avatar letter="M" ink="#1F4FB8" tint="#E3EBFD" />
-            <div className="flex flex-col gap-px">
-              <span className="text-[13px] font-semibold">Maya Chen</span>
-              <span className="text-xs text-[#6B6A70]">Dinner Thursday?</span>
-            </div>
-          </div>
-          <div aria-hidden className="mx-auto h-[18px] w-0.5 bg-[#9DBAB8]" />
-          <div className="flex flex-col gap-2.5 rounded-t-[14px] bg-white p-3.5 shadow-[0_12px_40px_rgba(16,40,40,0.10)]">
-            <span className="text-[11.5px] font-semibold text-[#6B6A70]">In short</span>
-            <span className="text-[13.5px] leading-snug">
-              Maya asks if 7pm at Lupa on Thursday works for you.
-            </span>
-            <div className="flex flex-wrap gap-1.5 pb-3.5">
-              {["Sounds great!", "Can we do 8?"].map((r) => (
+          <div className="flex flex-col gap-3 rounded-t-[14px] bg-white p-4 pb-5 shadow-[0_12px_40px_rgba(16,40,40,0.10)]">
+            <span className="text-[13px] font-semibold">Open summaries automatically</span>
+            <div className="grid grid-cols-4 gap-0.5 rounded-[8px] bg-[#111617]/[0.07] p-0.5 text-center text-[11.5px] font-semibold">
+              {["Off", "Important", "Inbox", "All"].map((o) => (
                 <span
-                  key={r}
-                  className="flex h-8 items-center rounded-full border border-[#968872] px-3 text-xs font-medium"
+                  key={o}
+                  className={`rounded-[6px] py-1.5 ${o === "Important" ? "bg-white text-[#111617] shadow-sm" : "text-[#5B6669]"}`}
                 >
-                  {r}
+                  {o}
                 </span>
               ))}
             </div>
+            <div className="flex flex-col gap-1 rounded-[8px] bg-[#2E6B6A]/[0.06] px-3 py-2.5">
+              <span className="text-[11px] font-semibold" style={{ color: TEAL }}>
+                Summary ▾
+              </span>
+              <span className="text-[13px] leading-snug text-[#1F2729]">
+                Maya asks if 7pm at Lupa on Thursday works for you.
+              </span>
+            </div>
+          </div>
+        </FeatureCard>
+        <FeatureCard
+          icon={
+            <svg {...iconProps}>
+              <path d="M5 5h14M5 10h14M5 15h9M5 20h6" />
+            </svg>
+          }
+          title="Email that’s easy to read"
+          body="Messy plain-text email is tidied as you open it: comfortable spacing, real paragraphs and headings, short clean links without tracking, and codes shown large with a Copy button."
+          tint=""
+        >
+          <div className="flex flex-col gap-3 rounded-t-[14px] bg-white p-5 pb-6 shadow-[0_12px_40px_rgba(16,40,40,0.10)]">
+            <span className="text-[14px] font-semibold">Verify it’s you</span>
+            <span className="text-[13px] leading-[1.6] text-[#1F2729]">
+              Enter this code to confirm it’s you and continue. If you didn’t request it, you can
+              safely ignore this email.
+            </span>
+            <span className="flex items-center gap-3 self-start rounded-[8px] border border-[#C9D2D1] px-3.5 py-2.5">
+              <span className="font-mono text-[22px] font-semibold tracking-[4px]">518495</span>
+              <span className="rounded-[5px] bg-[#111617]/[0.06] px-2 py-1 text-[11px] font-semibold text-[#5B6669]">
+                Copy
+              </span>
+            </span>
+            <span className="text-[12.5px]">
+              <span className="underline" style={{ color: TEAL }}>Terms</span>
+              <span className="text-[#8A9497]"> · </span>
+              <span className="underline" style={{ color: TEAL }}>Privacy</span>
+            </span>
           </div>
         </FeatureCard>
       </div>
@@ -562,8 +661,8 @@ function IphoneSection() {
             Spam
             <InlineIcon from="#2B3B3D" to="#111617">
               <svg {...g}>
-                <path d="M12 3l8 3v6c0 4.5-3.4 8-8 9-4.6-1-8-4.5-8-9V6z" />
-                <path d="M9 9l6 6M15 9l-6 6" />
+                <path d="M5 21V4" />
+                <path d="M5 4h11l-2 4 2 4H5" />
               </svg>
             </InlineIcon>
             kept out.
@@ -985,15 +1084,23 @@ const MORE: [string, string][] = [
   ],
   [
     "One-key shortcuts on Mac",
-    "N next, P previous, R reply, F forward, E archive, L later, C write, S search. Off while you type.",
+    "⌘N new email, ⌘K search, E archive, L later, R reply, F forward, N next, P previous, ⌘↩ send — each shown as a small key on its button. Single keys are off while you type.",
   ],
   [
     "Every account, one place",
     "See all your accounts together with a small colour dot for each, or switch to one with a tap.",
   ],
   [
-    "Summaries when you want them",
-    "Each email can show a one-line summary — tucked away until you tap to open it.",
+    "Your theme, everywhere",
+    "The email you’re on, input boxes and the Send button all pick up your background’s colour — subtle, never loud.",
+  ],
+  [
+    "A reply box that stays out of the way",
+    "Write your reply right under the email, then send with ⌘↩ on Mac. Expand it for the full editor.",
+  ],
+  [
+    "Starred means important",
+    "Star an email and it moves to Important; unstar it and it goes back where it was.",
   ],
 ];
 

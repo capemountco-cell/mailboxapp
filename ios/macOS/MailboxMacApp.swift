@@ -60,14 +60,16 @@ struct MenuBarLabel: View {
     let summary: InboxSummary
 
     var body: some View {
+        // The app icon's envelope (square, heavy strokes), drawn whole for the menu bar.
+        // A dot means something important is waiting; the number is how many.
         if summary.important + summary.alerts > 0 {
-            Image(systemName: "envelope.badge.fill")
+            Image("mb-menubar-badge").renderingMode(.template)
             Text("\(summary.important + summary.alerts)")
         } else if summary.unread > 0 {
-            Image(systemName: "envelope.fill")
+            Image("mb-menubar").renderingMode(.template)
             Text("\(summary.unread)")
         } else {
-            Image(systemName: "envelope")
+            Image("mb-menubar").renderingMode(.template)
         }
     }
 }

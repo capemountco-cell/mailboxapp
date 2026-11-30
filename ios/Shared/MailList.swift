@@ -11,6 +11,9 @@ struct MailList: View {
     /// Mac: called after Archive/Trash from a row so the next email opens.
     var onArchived: () -> Void = {}
     @AppStorage(CompactList.key) private var compactSetting = true
+    @AppStorage(BackgroundTheme.storageKey) private var themeRaw = BackgroundTheme.porcelain.rawValue
+    @AppStorage("mailboxPremium") private var premium = false
+    private var selectionAccent: Color { Color(hex: BackgroundTheme.effective(themeRaw, premium: premium).selection) }
     /// Search for this text (BlackBerry's "Search sender / subject").
     var onSearch: (String) -> Void = { _ in }
     @State private var makeRule: MailMessage?
@@ -89,11 +92,16 @@ struct MailList: View {
                     .frame(maxWidth: .infinity, alignment: .center)
                     .multilineTextAlignment(.center)
                     .frame(height: 24)
-                    .background(Palette.ink.opacity(0.05))
-                    .overlay(alignment: .bottom) { Rectangle().fill(Palette.ink.opacity(0.13)).frame(height: 1) }
-                    #if os(iOS)
+                    // The band runs edge to edge. On the Mac the list insets its headers, so the
+                    // band's fill and bottom line reach past that inset to both edges of the list.
+                    .background {
+                        Palette.ink.opacity(0.05)
+                            .overlay(alignment: .bottom) { Rectangle().fill(Palette.ink.opacity(0.13)).frame(height: 1) }
+                            #if os(macOS)
+                            .padding(.horizontal, -24)
+                            #endif
+                    }
                     .listRowInsets(EdgeInsets())
-                    #endif
                 .textCase(nil)
                 .contentShape(Rectangle())
                 .contextMenu { priorMenu(group.items.first?.date) }
@@ -133,8 +141,17 @@ struct MailList: View {
         if compact {
             CompactRow(message: message, selected: selection == message.id)
                 .padding(.horizontal, 8)
-                .background(selection == message.id ? Palette.blue : Color.clear,
-                            in: RoundedRectangle(cornerRadius: 5, style: .continuous))
+                .background {
+                    if selection == message.id {
+                        // White card, thin theme-coloured outline: clear contrast without a heavy colour block.
+                        RoundedRectangle(cornerRadius: 6, style: .continuous)
+                            .fill(Color.white)
+                            .overlay(RoundedRectangle(cornerRadius: 6, style: .continuous).fill(selectionAccent.opacity(0.06)))
+                            .overlay(RoundedRectangle(cornerRadius: 6, style: .continuous)
+                                .strokeBorder(selectionAccent.opacity(0.8), lineWidth: 1))
+                            .shadow(color: selectionAccent.opacity(0.18), radius: 4, y: 1)
+                    }
+                }
                 .contentShape(Rectangle())
                 .onTapGesture { selection = message.id }
         } else {
@@ -186,7 +203,7 @@ struct MailList: View {
         } else if folder != .spam {
             Button { onSnooze(m) } label: { Label("Later", systemImage: "clock.fill") }
                 .tint(Palette.snooze)
-            Button { model.perform(.spam, on: m) } label: { Label("Spam", systemImage: "xmark.shield.fill") }
+            Button { model.perform(.spam, on: m) } label: { Label("Spam", systemImage: "flag.fill") }
                 .tint(Palette.list)
         } else {
             Button(role: .destructive) { model.perform(.trash, on: m) } label: { Label("Trash", systemImage: "trash.fill") }
@@ -221,7 +238,7 @@ struct MailList: View {
         if m.folder == .spam {
             Button { model.perform(.notSpam, on: m) } label: { Label("Not Spam", systemImage: "tray") }
         } else {
-            Button { model.perform(.spam, on: m) } label: { Label("Spam — block sender", systemImage: "xmark.shield") }
+            Button { model.perform(.spam, on: m) } label: { Label("Spam — block sender", systemImage: "flag") }
         }
         Button(role: .destructive) { model.perform(.trash, on: m) } label: { Label("Delete", systemImage: "trash") }
         if folder != .trash {
@@ -263,7 +280,7 @@ struct CategoryBar: View {
                 .padding(.top, 8)
                 .padding(.bottom, 10)
                 .overlay(alignment: .bottom) {
-                    Rectangle().fill(selected ? Palette.ink : .clear).frame(height: 2)
+                    (selected ? AnyView(AccentFill(radius: 1)) : AnyView(Color.clear)).frame(height: 2)
                 }
                 .frame(minHeight: 44)
                 .contentShape(Rectangle())

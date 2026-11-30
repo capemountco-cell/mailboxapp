@@ -157,10 +157,108 @@ enum BackgroundTheme: String, CaseIterable, Identifiable {
         }
     }
 
+    /// The outline and faint tint of the email you're on in the list: a clear colour from the theme.
+    /// Porcelain is grey, so it borrows the app's teal; the others use their own colour.
+    var selection: UInt32 {
+        switch self {
+        case .porcelain: return 0x2E6B6A
+        case .sage:      return 0x3F7A47
+        case .sky:       return 0x2D7480
+        case .slate:     return 0x3E6A9E
+        case .amber:     return 0xB87318
+        case .crimson:   return 0xB34A3F
+        }
+    }
+
     /// What actually shows: a paid theme falls back to Porcelain without Premium (the choice is kept for when it returns).
     static func effective(_ raw: String, premium: Bool) -> BackgroundTheme {
         let chosen = BackgroundTheme(rawValue: raw) ?? .porcelain
         return chosen.isPremium && !premium ? .porcelain : chosen
+    }
+}
+
+/// The one Send button used everywhere: same size in every state, so nothing jumps.
+/// Empty: quiet and clearly unavailable. Ready: the theme's deep colour. Sending: same colour with "Sending…".
+struct SendButton: View {
+    let enabled: Bool
+    let sending: Bool
+    let action: () -> Void
+    @AppStorage(BackgroundTheme.storageKey) private var themeRaw = BackgroundTheme.porcelain.rawValue
+    @AppStorage("mailboxPremium") private var premium = false
+
+    var body: some View {
+        let live = enabled || sending
+        // The theme's own deep colour (slate on Porcelain, deep green on Sage…), not black.
+        let accent = Color(hex: BackgroundTheme.effective(themeRaw, premium: premium).focus)
+        Button(action: action) {
+            HStack(spacing: 7) {
+                if sending {
+                    ProgressView().controlSize(.mini).tint(.white)
+                    Text("Sending…")
+                } else {
+                    Text("Send")
+                    KeyCap("⌘↩", dark: live)
+                }
+            }
+            .font(.system(size: 13.5, weight: .semibold))
+            .foregroundStyle(live ? Color.white : Palette.ink3)
+            .padding(.horizontal, 14)
+            .frame(minWidth: 96)
+            .frame(height: 34)
+            .background(live ? accent : Palette.ink.opacity(0.06),
+                        in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+            .contentShape(Rectangle())
+            .animation(.easeOut(duration: 0.15), value: live)
+        }
+        .buttonStyle(PressableStyle())
+        .disabled(!enabled || sending)
+        .keyboardShortcut(.return, modifiers: .command)
+        .help("Send (⌘↩)")
+        .accessibilityLabel(sending ? "Sending" : "Send")
+    }
+}
+
+/// A small square icon button with a soft hover, for secondary actions inside a box.
+struct QuietIconButton: View {
+    let symbol: String
+    let help: String
+    let action: () -> Void
+    @State private var hovering = false
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: symbol)
+                .font(.system(size: 12, weight: .semibold))
+                .foregroundStyle(Palette.ink2)
+                .frame(width: 34, height: 34)
+                .background(hovering ? Palette.ink.opacity(0.06) : .clear,
+                            in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .onHover { hovering = $0 }
+        .help(help)
+        .accessibilityLabel(help)
+    }
+}
+
+/// The fill for every active or primary button (Write, Archive, Upgrade, the place you're in…):
+/// the theme's own deep colour — slate on Porcelain, green on Sage — never black or blue.
+struct AccentFill: View {
+    var radius: CGFloat = 8
+    @AppStorage(BackgroundTheme.storageKey) private var themeRaw = BackgroundTheme.porcelain.rawValue
+    @AppStorage("mailboxPremium") private var premium = false
+    var body: some View {
+        RoundedRectangle(cornerRadius: radius, style: .continuous)
+            .fill(Color(hex: BackgroundTheme.effective(themeRaw, premium: premium).focus))
+    }
+}
+
+struct AccentCircle: View {
+    @AppStorage(BackgroundTheme.storageKey) private var themeRaw = BackgroundTheme.porcelain.rawValue
+    @AppStorage("mailboxPremium") private var premium = false
+    var body: some View {
+        Circle().fill(Color(hex: BackgroundTheme.effective(themeRaw, premium: premium).focus))
     }
 }
 
@@ -431,12 +529,16 @@ extension View {
 struct UsageRing: View {
     let fraction: CGFloat
     var size: CGFloat = 16
+    @AppStorage(BackgroundTheme.storageKey) private var themeRaw = BackgroundTheme.porcelain.rawValue
+    @AppStorage("mailboxPremium") private var premium = false
 
     var body: some View {
+        // Blends with the theme: a soft track and a fill in the theme's own deep colour.
+        let theme = BackgroundTheme.effective(themeRaw, premium: premium)
         ZStack {
-            Circle().stroke(Palette.ink.opacity(0.18), lineWidth: 2.5)
+            Circle().stroke(Color(hex: theme.focus).opacity(0.18), lineWidth: 2.5)
             Circle().trim(from: 0, to: max(0.02, min(1, fraction)))
-                .stroke(fraction >= 0.9 ? Palette.snoozeInk : Color(hex: 0x2F7CF6),
+                .stroke(fraction >= 0.9 ? Palette.snoozeInk : Color(hex: theme.focus),
                         style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
                 .rotationEffect(.degrees(-90))
         }
@@ -481,7 +583,7 @@ extension MailFolder {
         case .later: return "clock.fill"
         case .noise: return "tray.2.fill"
         case .archive: return "checkmark.circle.fill"
-        case .spam: return "xmark.shield.fill"
+        case .spam: return "flag.fill"
         case .trash: return "trash.fill"
         case .sent: return "paperplane.fill"
         }
@@ -494,7 +596,7 @@ extension MailFolder {
         case .later: return "clock"
         case .noise: return "square.stack.3d.up"
         case .archive: return "archivebox"
-        case .spam: return "xmark.shield"
+        case .spam: return "flag"
         case .trash: return "trash"
         case .sent: return "paperplane"
         }
@@ -506,7 +608,7 @@ extension MailFolder {
         case .later: return "clock.fill"
         case .noise: return "square.stack.3d.up.fill"
         case .archive: return "archivebox.fill"
-        case .spam: return "xmark.shield.fill"
+        case .spam: return "flag.fill"
         case .trash: return "trash.fill"
         case .sent: return "paperplane.fill"
         }
@@ -530,7 +632,7 @@ extension MailCategory {
         case .everyday: return "bubble.left.and.bubble.right.fill"
         case .newsletter: return "newspaper.fill"
         case .receipt: return "bag.fill"
-        case .spam: return "xmark.shield.fill"
+        case .spam: return "flag.fill"
         }
     }
 }
@@ -686,7 +788,7 @@ struct Chip: View {
             .padding(.horizontal, 16)
             .frame(minHeight: 40)
             .foregroundStyle(selected ? Palette.cream : Palette.ink)
-            .background(selected ? Palette.ink : Palette.raised, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+            .background { if selected { AccentFill(radius: 8) } else { RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Palette.raised) } }
             .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(selected ? .clear : Palette.hairlineStrong, lineWidth: 1))
             .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
         }
@@ -841,7 +943,7 @@ struct ProblemBanner: View {
                 Button(action: fix) {
                     Text("Fix").font(.system(size: 13, weight: .semibold)).foregroundStyle(.white)
                         .padding(.horizontal, 12).frame(height: 32)
-                        .background(Palette.ink, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+                        .background(AccentFill(radius: 6))
                 }
                 .buttonStyle(PressableStyle())
             } else {
