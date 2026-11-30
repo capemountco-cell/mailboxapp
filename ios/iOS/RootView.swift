@@ -14,6 +14,7 @@ struct RootView: View {
     @State private var showMore = false
     @State private var showPlans = false
     @State private var searching = false
+    @State private var showAddAccount = false
     @FocusState private var searchFocused: Bool
     @Namespace private var placesNS
 
@@ -74,6 +75,7 @@ struct RootView: View {
         .sheet(isPresented: $showSettings) { NavigationStack { SettingsView().toolbar { doneButton } } }
         .sheet(isPresented: $model.showNotificationPrimer) { NotificationPrimer() }
         .sheet(isPresented: $showPlans) { PlansSheet() }
+        .sheet(isPresented: $showAddAccount) { AddAccountView() }
         .sheet(isPresented: $showMore) {
             MoreSheet(current: folder, onPick: { f in
                 showMore = false
@@ -134,22 +136,23 @@ struct RootView: View {
                 Spacer()
                 // BlackBerry-style centred title band: place, then account · how many new.
                 // With more than one account, tap it to switch accounts.
-                if model.accounts.count > 1 {
-                    Menu {
+                // Tap the title to switch accounts or add another one.
+                Menu {
+                    if model.accounts.count > 1 {
                         Picker("Show", selection: Binding(get: { model.shownAccount?.id ?? "" },
                                                           set: { model.accountFilter = $0.isEmpty ? nil : $0 })) {
-                            Text(accountLine("All accounts", model.newCount(account: nil))).tag("")
-                            ForEach(model.accounts) { a in
-                                Text(accountLine(a.email, model.newCount(account: a.id))).tag(a.id)
-                            }
+                            Text("All accounts").tag("")
+                            ForEach(model.accounts) { a in Text(a.email).tag(a.id) }
                         }
-                    } label: {
-                        titleBand(chevron: true)
+                    } else if let a = model.accounts.first {
+                        Label(a.email, systemImage: "checkmark")
                     }
-                    .accessibilityHint("Switches accounts")
-                } else {
-                    titleBand(chevron: false)
+                    Divider()
+                    Button { showAddAccount = true } label: { Label("Add an account…", systemImage: "plus") }
+                } label: {
+                    titleBand
                 }
+                .accessibilityHint("Switch accounts or add one")
                 Spacer()
                 Button { draft = ComposeDraft(accountID: model.shownAccount?.id) } label: {
                     Image(systemName: "square.and.pencil")
@@ -167,16 +170,16 @@ struct RootView: View {
         .padding(.bottom, 6)
     }
 
-    private func titleBand(chevron: Bool) -> some View {
+    private var titleBand: some View {
         VStack(spacing: 1) {
             HStack(spacing: 5) {
                 Text(folder.title).font(.system(size: 17, weight: .bold)).foregroundStyle(Palette.ink)
-                if chevron {
-                    Image(systemName: "chevron.down").font(.system(size: 10, weight: .bold)).foregroundStyle(Palette.ink)
-                }
                 if model.isSyncing { ProgressView().controlSize(.mini) }
             }
-            Text(bandSubtitle)
+            HStack(spacing: 4) {
+                Text(bandSubtitle)
+                Image(systemName: "chevron.down").font(.system(size: 9, weight: .bold))
+            }
                 .font(.system(size: 11.5))
                 .foregroundStyle(Palette.ink2)
                 .lineLimit(1)
@@ -186,15 +189,9 @@ struct RootView: View {
         .accessibilityElement(children: .combine)
     }
 
-    private func accountLine(_ title: String, _ n: Int) -> String {
-        n > 0 ? "\(title) · \(n) new" : title
-    }
-
+    /// Just which account is showing; the down arrow says it opens the account menu.
     private var bandSubtitle: String {
-        let unread = model.count(folder)
-        let email = model.shownAccount?.email ?? (model.accounts.count == 1 ? (model.accounts.first?.email ?? "") : "All accounts")
-        if folder == .later { return "\(model.count(.later, unreadOnly: false)) waiting" }
-        return unread > 0 ? "\(email) · \(unread) new" : email
+        model.shownAccount?.email ?? (model.accounts.count == 1 ? (model.accounts.first?.email ?? "Add an account") : "All accounts")
     }
 
     private var currentIDs: [String] {
