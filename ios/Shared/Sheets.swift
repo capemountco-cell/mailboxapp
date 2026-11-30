@@ -157,7 +157,9 @@ struct ComposeDraft: Identifiable {
         to = d.to
         cc = d.cc
         subject = d.subject
-        (body, quoted) = ComposeDraft.split(d.body)
+        let parts = ComposeDraft.split(d.body)
+        body = parts.body
+        quoted = parts.quoted
         inReplyTo = d.inReplyTo
         references = d.references
         accountID = d.accountID
@@ -326,7 +328,9 @@ struct ComposeView: View {
             .sheet(isPresented: $showVersions) {
                 DraftVersionsView(versions: versions) { v in
                     draft.subject = v.subject
-                    (draft.body, draft.quoted) = ComposeDraft.split(v.body)
+                    let parts = ComposeDraft.split(v.body)
+                    draft.body = parts.body
+                    draft.quoted = parts.quoted
                     showVersions = false
                 }
             }
