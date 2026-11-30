@@ -773,7 +773,8 @@ function Pricing() {
         <h2 className={`${H2} max-w-[480px]`}>A plan for every inbox</h2>
         <p className="max-w-[560px] text-[16.5px] leading-relaxed text-[#4A5557]">
           Start free, forever. Premium adds unlimited accounts and summaries, describe-it search,
-          the file finder, quick replies and Send later — on every iPhone and Mac you own.
+          the file finder, quick replies, Send later and six background themes — on every iPhone and
+          Mac you own.
         </p>
       </div>
       <div
@@ -827,6 +828,7 @@ function Pricing() {
             "Unlimited accounts and summaries",
             "Describe-it search and file finder",
             "Quick replies and Send later",
+            "Six background themes",
           ]}
         />
         <PlanCard
@@ -857,7 +859,7 @@ const FAQS: [string, string][] = [
   ],
   [
     "What does Premium add?",
-    "Unlimited accounts and smart summaries, describe-it search, the file finder, quick replies and Send later. Free stays free forever.",
+    "Unlimited accounts and smart summaries, describe-it search, the file finder, quick replies, Send later and five extra background themes. Free stays free forever.",
   ],
   ["Can I use it on my iPhone and my Mac?", "Yes. One plan covers every iPhone and Mac you own."],
   [
@@ -974,6 +976,90 @@ function CtaAndFooter() {
   );
 }
 
+const THEMES: [string, string, string, boolean][] = [
+  ["Porcelain", "#F8F8F6", "#E8ECEB", false],
+  ["Sage", "#EDF3EC", "#D5E3D5", true],
+  ["Sky", "#EFF6F8", "#D3E8E8", true],
+  ["Slate", "#F1F3F5", "#DCE1E5", true],
+  ["Amber", "#FBF4E9", "#F1DDBD", true],
+  ["Crimson", "#FBF0EF", "#EBC7C3", true],
+];
+
+const MORE: [string, string][] = [
+  [
+    "One line per email",
+    "A dense list with the time, sender and subject on one line under centred day bands — far more mail on screen than a typical email app.",
+  ],
+  [
+    "Rules that run themselves",
+    "When an email is from someone or its subject says something, move it, mark it read, mute it or always notify you. Make one from any email in two taps.",
+  ],
+  [
+    "Clear a whole day at once",
+    "Press and hold a date to mark everything on or before it as read, archive it or delete it.",
+  ],
+  [
+    "One-key shortcuts on Mac",
+    "N next, P previous, R reply, F forward, E archive, L later, C write, S search. Off while you type.",
+  ],
+  [
+    "Every account, one place",
+    "See all your accounts together with a small colour dot for each, or switch to one with a tap.",
+  ],
+  [
+    "Summaries when you want them",
+    "Each email can show a one-line summary — tucked away until you tap to open it.",
+  ],
+];
+
+function MoreFeatures() {
+  return (
+    <section className="mx-auto flex max-w-[1280px] flex-col gap-12 px-5 pt-28 sm:px-6 sm:pt-32">
+      <div className="flex flex-wrap items-end justify-between gap-6">
+        <h2 className={`${H2} max-w-[560px]`}>Made for getting through it fast</h2>
+        <p className="max-w-[480px] text-[16.5px] leading-relaxed text-[#4A5557]">
+          Small things that add up to an inbox you finish, on iPhone and Mac.
+        </p>
+      </div>
+      <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+        {MORE.map(([title, body]) => (
+          <article key={title} className={`flex flex-col gap-2 rounded-[14px] p-6 ${GLASS}`}>
+            <h3 className="text-[17px] font-medium">{title}</h3>
+            <p className="text-[15px] leading-relaxed text-[#4A5557]">{body}</p>
+          </article>
+        ))}
+      </div>
+      <div className={`flex flex-wrap items-center gap-8 rounded-[14px] p-6 sm:p-8 ${GLASS}`}>
+        <div className="flex max-w-[360px] flex-col gap-2">
+          <span className="self-start rounded-full bg-[#111617] px-2.5 py-0.5 text-[11.5px] font-semibold text-white">
+            Premium
+          </span>
+          <h3 className="text-[22px] font-medium tracking-[-0.01em]">Six soft backgrounds</h3>
+          <p className="text-[15px] leading-relaxed text-[#4A5557]">
+            Porcelain comes free. Premium adds Sage, Sky, Slate, Amber and Crimson — the same calm
+            light from the corner, in your colour.
+          </p>
+        </div>
+        <ul className="grid flex-1 grid-cols-3 gap-3 sm:grid-cols-6">
+          {THEMES.map(([name, from, to, paid]) => (
+            <li key={name} className="flex flex-col items-center gap-2">
+              <span
+                className="h-16 w-full rounded-[10px] border border-[#C9D2D1]"
+                style={{ background: `linear-gradient(200deg, ${from}, ${to})` }}
+                aria-hidden="true"
+              />
+              <span className="text-[13px] text-[#3C4749]">
+                {name}
+                {paid ? "" : " · free"}
+              </span>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </section>
+  );
+}
+
 function Index() {
   return (
     <div className={`min-h-screen font-sans text-[#111617] ${PAGE_BG}`}>
@@ -1001,6 +1087,7 @@ function Index() {
         </section>
         <Features />
         <IphoneSection />
+        <MoreFeatures />
         <PrivacyBand />
         <Pricing />
         <Faq />
