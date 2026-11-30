@@ -241,15 +241,15 @@ struct CategoryBar: View {
 
     /// Quiet text tabs with an underline (same as the Mac), instead of heavy chips.
     var body: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 22) {
-                tab("All", selected: category == nil) { category = nil }
-                ForEach([MailCategory.important, .alert, .everyday], id: \.self) { c in
-                    tab(c.shortTitle, selected: category == c) { category = (category == c ? nil : c) }
-                }
+        // Four short tabs, centred (they always fit on one line).
+        HStack(spacing: 26) {
+            tab("All", selected: category == nil) { category = nil }
+            ForEach([MailCategory.important, .alert, .everyday], id: \.self) { c in
+                tab(c.shortTitle, selected: category == c) { category = (category == c ? nil : c) }
             }
-            .padding(.horizontal, Metrics.gutter)
         }
+        .frame(maxWidth: .infinity)
+        .padding(.horizontal, Metrics.gutter)
         .overlay(alignment: .bottom) { Rectangle().fill(Palette.hairline).frame(height: 1) }
         .sensoryFeedback(.selection, trigger: category)
     }

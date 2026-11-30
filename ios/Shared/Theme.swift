@@ -193,7 +193,8 @@ extension MailCategory {
     /// Short label for chips.
     var shortTitle: String {
         switch self {
-        case .alert: return "Money"
+        case .alert: return "Alerts"
+        case .everyday: return "Other"
         default: return title
         }
     }

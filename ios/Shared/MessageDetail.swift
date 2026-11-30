@@ -402,7 +402,7 @@ struct MessageDetail: View {
     private func label(for m: MailMessage) -> (String, Color)? {
         if m.folder == .later, let until = m.snoozedUntil { return ("Back \(Formatters.wake(until))", Palette.snoozeInk) }
         switch m.category {
-        case .alert: return ("Money", Palette.color(for: .alert))
+        case .alert: return ("Alert", Palette.color(for: .alert))
         case .important: return ("Important", Color(hex: 0xA8331F))
         default: return nil
         }

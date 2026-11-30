@@ -37,7 +37,7 @@ enum ListFilter: Hashable, CaseIterable {
         case .all: return "All"
         case .unread: return "Unread"
         case .important: return "Important"
-        case .money: return "Money"
+        case .money: return "Alerts"
         case .files: return "Files"
         }
     }
