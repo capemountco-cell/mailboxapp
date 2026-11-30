@@ -140,3 +140,57 @@ enum IPAFinder {
             }
     }
 }
+
+/// Gets the newest iPhone app from the buyer's Mailbox page. The website opens
+/// `sideload://open?k=<download key>`; the key is kept so each later visit (a weekly renew)
+/// fetches the latest version again, with nothing to download by hand.
+@MainActor
+final class IPADownloader: ObservableObject {
+    enum State: Equatable { case idle, downloading, ready, failed(String) }
+
+    @Published var state: State = .idle
+    private var key: String {
+        get { UserDefaults.standard.string(forKey: "mailboxKey") ?? "" }
+        set { UserDefaults.standard.set(newValue, forKey: "mailboxKey") }
+    }
+
+    var hasKey: Bool { !key.isEmpty }
+
+    /// Handles a link from the website. Returns true when it was ours.
+    func handle(_ url: URL) -> Bool {
+        guard url.scheme == "sideload",
+              let k = URLComponents(url: url, resolvingAgainstBaseURL: false)?
+                .queryItems?.first(where: { $0.name == "k" })?.value,
+              !k.isEmpty else { return false }
+        key = k
+        return true
+    }
+
+    /// Downloads Mailbox.ipa into Sideload's own folder and returns where it is.
+    func fetch() async -> URL? {
+        guard hasKey,
+              let url = URL(string: "https://mailbox.omniiii.com/api/ipa?k=\(key.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? "")")
+        else { return nil }
+        state = .downloading
+        do {
+            let (tmp, response) = try await URLSession.shared.download(from: url)
+            let http = response as? HTTPURLResponse
+            let type = http?.value(forHTTPHeaderField: "content-type") ?? ""
+            guard http?.statusCode == 200, !type.contains("text/html") else {
+                state = .failed("Couldn't get the iPhone app. Open Sideload again from your Mailbox downloads page.")
+                return nil
+            }
+            let dir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+                .appendingPathComponent("Sideload", isDirectory: true)
+            try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+            let dest = dir.appendingPathComponent("Mailbox.ipa")
+            try? FileManager.default.removeItem(at: dest)
+            try FileManager.default.moveItem(at: tmp, to: dest)
+            state = .ready
+            return dest
+        } catch {
+            state = .failed("Couldn't get the iPhone app. Check your internet connection and try again.")
+            return nil
+        }
+    }
+}

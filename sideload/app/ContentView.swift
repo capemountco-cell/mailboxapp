@@ -5,6 +5,7 @@ import UniformTypeIdentifiers
 /// One window: your Apple ID, the Mailbox file, and one button.
 struct ContentView: View {
     @StateObject private var installer = Installer()
+    @StateObject private var downloader = IPADownloader()
     @AppStorage("appleID") private var appleID = ""
     @State private var password = ""
     @State private var ipa: URL? = IPAFinder.newestInDownloads()
@@ -36,6 +37,11 @@ struct ContentView: View {
         .background(Color(red: 0.965, green: 0.96, blue: 0.95))
         .onAppear {
             if !appleID.isEmpty, let saved = PasswordStore.load(appleID) { password = saved }
+            // Opened before from the Mailbox page: fetch the newest iPhone app again.
+            if downloader.hasKey { Task { await getLatest() } }
+        }
+        .onOpenURL { url in
+            if downloader.handle(url) { Task { await getLatest() } }
         }
         .onDrop(of: [.fileURL], isTargeted: $dropping) { providers in
             _ = providers.first?.loadObject(ofClass: URL.self) { url, _ in
@@ -87,12 +93,26 @@ struct ContentView: View {
     private var fileRow: some View {
         HStack(spacing: 10) {
             Image(systemName: "doc.fill").foregroundStyle(muted)
-            if let ipa {
+            if downloader.state == .downloading {
+                ProgressView().controlSize(.small)
+                Text("Getting the newest iPhone app…").font(.system(size: 12.5)).foregroundStyle(muted)
+                Spacer()
+            } else if case .failed(let message) = downloader.state, ipa == nil {
+                Text(message).font(.system(size: 12.5)).foregroundStyle(muted)
+                    .fixedSize(horizontal: false, vertical: true)
+                Spacer()
+                Button("Try again") { Task { await getLatest() } }.font(.system(size: 13))
+            } else if let ipa, downloader.state == .ready {
+                Text("Mailbox for iPhone · newest version").font(.system(size: 13, weight: .medium)).foregroundStyle(ink).lineLimit(1)
+                Spacer()
+                Button("Change…") { chooseFile() }.buttonStyle(.link).font(.system(size: 13))
+                    .help(ipa.path)
+            } else if let ipa {
                 Text(ipa.lastPathComponent).font(.system(size: 13, weight: .medium)).foregroundStyle(ink).lineLimit(1)
                 Spacer()
                 Button("Change…") { chooseFile() }.buttonStyle(.link).font(.system(size: 13))
             } else {
-                Text("Download the iPhone app from your Mailbox page, or drop Mailbox.ipa here.")
+                Text("Press Open in Sideload on your Mailbox page, or drop Mailbox.ipa here.")
                     .font(.system(size: 12.5)).foregroundStyle(muted)
                     .fixedSize(horizontal: false, vertical: true)
                 Spacer()
@@ -193,6 +213,10 @@ struct ContentView: View {
         guard digits.count == 6 else { return }
         installer.submit(code: digits)
         code = ""
+    }
+
+    private func getLatest() async {
+        if let url = await downloader.fetch() { ipa = url }
     }
 
     private func chooseFile() {
