@@ -904,7 +904,7 @@ function PrivacyBand() {
         <path d="M10.5 18.5h3" />
       </svg>,
       "Smart sorting is your choice",
-      "It sends the sender, subject and a short preview to sort and summarise. Never stored; off any time in Settings.",
+      "Off until you turn it on in Settings. Then it sends the sender, subject and a short preview to sort and summarise. Never stored.",
     ],
     [
       <svg key="s" {...s}>
@@ -944,8 +944,8 @@ function PrivacyBand() {
           <h2 className={`${H2} max-w-[560px]`}>Private by design, not by promise</h2>
           <p className="max-w-[440px] text-[16.5px] leading-relaxed text-white/65">
             Your mail and your password stay on your device, never on our servers. Smart sorting
-            sends a short preview of new emails to sort and summarise them — not stored, and you
-            can turn it off.
+            is off until you turn it on; then it sends a short preview of new emails to sort and
+            summarise them, never stored.
           </p>
         </div>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-4">
@@ -1183,7 +1183,7 @@ function Pricing() {
 const FAQS: [string, string][] = [
   [
     "Is my email stored on your servers?",
-    "No. Mailbox connects straight from your device to your email provider and keeps your mail on your device. With Smart sorting on (you can turn it off in Settings), the sender, subject and a short preview of each new email (up to about 600 characters) are sent to Mailbox's server to sort it, write its one-line summary and suggest replies. That text is processed for the answer and not stored.",
+    "No. Mailbox connects straight from your device to your email provider and keeps your mail on your device. Smart sorting is off until you turn it on in Settings. When it's on, the sender, subject and a short preview of each new email (up to about 600 characters) are sent to Mailbox's server to sort it, write its one-line summary and suggest replies. That text is processed for the answer and not stored.",
   ],
   [
     "How do I get the iPhone app?",
