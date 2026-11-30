@@ -242,7 +242,7 @@ struct RootView: View {
     /// three places — Later · Inbox · Noise — with Inbox in the middle. Swipe left or right on
     /// the bar to move to the next place.
     private var tabBar: some View {
-        VStack(spacing: 8) {
+        VStack(spacing: 14) {
             HStack(spacing: 10) {
                 HStack(spacing: 10) {
                     Image(systemName: "magnifyingglass")
@@ -291,8 +291,8 @@ struct RootView: View {
             }
         }
         .padding(.horizontal, 12)
-        .padding(.top, 10)
-        .padding(.bottom, 4)
+        .padding(.top, 14)
+        .padding(.bottom, 12)
         // Docked edge to edge and under the home line, with no corners of its own:
         // the phone's rounded screen shapes it, so the curves never fight.
         .frame(maxWidth: .infinity)
