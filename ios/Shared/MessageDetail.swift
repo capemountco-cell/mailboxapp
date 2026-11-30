@@ -55,6 +55,10 @@ struct MessageDetail: View {
         model.markRead(message)
         let loaded = await model.body(for: message)
         body_ = loaded
+        // Have the next two emails ready, so moving down is instant.
+        if let i = neighbors.firstIndex(of: message.id) {
+            model.prefetch(ids: Array(neighbors.dropFirst(i + 1).prefix(2)))
+        }
         if message.folder != .spam {
             replies = await model.quickReplies(for: message, body: loaded.plainText)
         }
