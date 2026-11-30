@@ -6,7 +6,7 @@ struct SideloadApp: App {
     var body: some Scene {
         Window("Sideload", id: "main") {
             ContentView()
-                .frame(width: 340)
+                .frame(width: 440)
                 .fixedSize(horizontal: false, vertical: true)
         }
         .windowResizability(.contentSize)

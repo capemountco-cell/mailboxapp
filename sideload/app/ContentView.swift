@@ -19,20 +19,20 @@ struct ContentView: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: 18) {
             header
             steps
             fileRow
             installButton
             result
-            Text("Your Apple ID is only sent to Apple. Free Apple IDs work; apps last 7 days, so open Sideload each week to renew.")
-                .font(.system(size: 10.5))
+            Text("Your Apple ID is only sent to Apple. A free Apple ID works; apps last 7 days, so open Sideload again each week to renew.")
+                .font(.system(size: 11.5))
                 .foregroundStyle(muted)
                 .fixedSize(horizontal: false, vertical: true)
         }
-        .padding(.horizontal, 18)
-        .padding(.top, 30)
-        .padding(.bottom, 16)
+        .padding(.horizontal, 28)
+        .padding(.top, 34)
+        .padding(.bottom, 24)
         .background(Color(red: 0.965, green: 0.96, blue: 0.95))
         .onAppear {
             if !appleID.isEmpty, let saved = PasswordStore.load(appleID) { password = saved }
@@ -52,33 +52,33 @@ struct ContentView: View {
     }
 
     private var header: some View {
-        HStack(spacing: 10) {
+        HStack(spacing: 14) {
             Image(nsImage: NSApp.applicationIconImage)
                 .resizable()
-                .frame(width: 36, height: 36)
+                .frame(width: 52, height: 52)
             VStack(alignment: .leading, spacing: 2) {
-                Text("Sideload").font(.system(size: 17, weight: .bold)).foregroundStyle(ink)
-                Text("Put Mailbox on your iPhone").font(.system(size: 12)).foregroundStyle(muted)
+                Text("Sideload").font(.system(size: 24, weight: .bold)).foregroundStyle(ink)
+                Text("Put Mailbox on your iPhone").font(.system(size: 14)).foregroundStyle(muted)
             }
         }
     }
 
     private var steps: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Label("First time: plug in your iPhone with a cable and unlock it. After that, Wi-Fi works too.", systemImage: "cable.connector")
-                .font(.system(size: 12))
+        VStack(alignment: .leading, spacing: 12) {
+            Label("Plug in your iPhone with a cable and unlock it.", systemImage: "cable.connector")
+                .font(.system(size: 13.5))
                 .foregroundStyle(ink)
-                .fixedSize(horizontal: false, vertical: true)
-            VStack(spacing: 6) {
+            VStack(spacing: 8) {
                 TextField("Apple ID email", text: $appleID)
                     .textContentType(.username)
                 SecureField("Apple ID password", text: $password)
                     .textContentType(.password)
             }
             .textFieldStyle(.roundedBorder)
+            .controlSize(.large)
             .disabled(installer.phase == .working)
             Text("Note: any Apple ID works. It doesn't have to be the one you use on your Mac or iPhone.")
-                .font(.system(size: 11))
+                .font(.system(size: 11.5))
                 .foregroundStyle(muted)
                 .fixedSize(horizontal: false, vertical: true)
         }
@@ -88,20 +88,20 @@ struct ContentView: View {
         HStack(spacing: 10) {
             Image(systemName: "doc.fill").foregroundStyle(muted)
             if let ipa {
-                Text(ipa.lastPathComponent).font(.system(size: 12, weight: .medium)).foregroundStyle(ink).lineLimit(1)
+                Text(ipa.lastPathComponent).font(.system(size: 13, weight: .medium)).foregroundStyle(ink).lineLimit(1)
                 Spacer()
                 Button("Change…") { chooseFile() }.buttonStyle(.link).font(.system(size: 13))
             } else {
-                Text("Drop Mailbox.ipa here, or download it from your Mailbox page.")
-                    .font(.system(size: 11.5)).foregroundStyle(muted)
+                Text("Download the iPhone app from your Mailbox page, or drop Mailbox.ipa here.")
+                    .font(.system(size: 12.5)).foregroundStyle(muted)
                     .fixedSize(horizontal: false, vertical: true)
                 Spacer()
                 Button("Choose…") { chooseFile() }.font(.system(size: 13))
             }
         }
-        .padding(9)
-        .background(RoundedRectangle(cornerRadius: 8).fill(dropping ? Color.black.opacity(0.06) : Color.white))
-        .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(Color.black.opacity(0.1)))
+        .padding(12)
+        .background(RoundedRectangle(cornerRadius: 9).fill(dropping ? Color.black.opacity(0.06) : Color.white))
+        .overlay(RoundedRectangle(cornerRadius: 9).strokeBorder(Color.black.opacity(0.1)))
     }
 
     private var installButton: some View {
@@ -113,11 +113,11 @@ struct ContentView: View {
             HStack(spacing: 10) {
                 if installer.phase == .working { ProgressView().controlSize(.small).tint(.white) }
                 Text(installer.phase == .working ? "Installing…" : "Install Mailbox")
-                    .font(.system(size: 13, weight: .semibold))
+                    .font(.system(size: 15, weight: .semibold))
             }
             .foregroundStyle(.white)
-            .frame(maxWidth: .infinity, minHeight: 34)
-            .background(RoundedRectangle(cornerRadius: 8).fill(ink.opacity(canInstall || installer.phase == .working ? 1 : 0.35)))
+            .frame(maxWidth: .infinity, minHeight: 46)
+            .background(RoundedRectangle(cornerRadius: 10).fill(ink.opacity(canInstall || installer.phase == .working ? 1 : 0.35)))
         }
         .buttonStyle(.plain)
         .disabled(!canInstall)
