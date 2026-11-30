@@ -567,6 +567,13 @@ struct SettingsView: View {
                 section("Appearance") {
                     VStack(alignment: .leading, spacing: 10) {
                         VStack(alignment: .leading, spacing: 4) {
+                            Text("Background").font(.system(.body, weight: .semibold)).foregroundStyle(Palette.ink)
+                            Text(model.isPremium ? "Pick the colour behind your mail." : "Porcelain is included. The other five come with Premium.")
+                                .font(.system(.footnote)).foregroundStyle(Palette.ink2)
+                        }
+                        ThemePicker(onLocked: { showPlans = true })
+                        Divider().overlay(Palette.hairline).padding(.vertical, 6)
+                        VStack(alignment: .leading, spacing: 4) {
                             Text("Sender initials").font(.system(.body, weight: .semibold)).foregroundStyle(Palette.ink)
                             Text("Coloured circles beside senders in the list.")
                                 .font(.system(.footnote)).foregroundStyle(Palette.ink2)

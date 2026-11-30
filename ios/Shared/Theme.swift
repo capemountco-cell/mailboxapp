@@ -99,15 +99,114 @@ enum Palette {
 }
 
 /// Soft teal light coming in from the top right, at an angle, over a pale grey-white base.
+/// Background themes. Porcelain is free; the rest come with Premium.
+enum BackgroundTheme: String, CaseIterable, Identifiable {
+    case porcelain, sage, sky, slate, amber, crimson
+
+    static let storageKey = "mailboxTheme"
+    var id: String { rawValue }
+    var title: String { rawValue.capitalized }
+    var isPremium: Bool { self != .porcelain }
+
+    /// The theme's two gradient stops (first → second).
+    var stops: (UInt32, UInt32) {
+        switch self {
+        case .porcelain: return (0xF8F8F6, 0xE8ECEB)
+        case .sage:      return (0xEDF3EC, 0xD5E3D5)
+        case .sky:       return (0xEFF6F8, 0xD3E8E8)
+        case .slate:     return (0xF1F3F5, 0xDCE1E5)
+        case .amber:     return (0xFBF4E9, 0xF1DDBD)
+        case .crimson:   return (0xFBF0EF, 0xEBC7C3)
+        }
+    }
+
+    /// The soft light from the top corner, a deeper shade of the same colour (covers part of the screen only).
+    var glow: UInt32 {
+        switch self {
+        case .porcelain: return 0xB4C2BF
+        case .sage:      return 0xA3C4A3
+        case .sky:       return 0x93C6C8
+        case .slate:     return 0xA9B4BF
+        case .amber:     return 0xE6C08A
+        case .crimson:   return 0xDDA49E
+        }
+    }
+
+    /// What actually shows: a paid theme falls back to Porcelain without Premium (the choice is kept for when it returns).
+    static func effective(_ raw: String, premium: Bool) -> BackgroundTheme {
+        let chosen = BackgroundTheme(rawValue: raw) ?? .porcelain
+        return chosen.isPremium && !premium ? .porcelain : chosen
+    }
+}
+
 struct AppBackground: View {
+    @AppStorage(BackgroundTheme.storageKey) private var themeRaw = BackgroundTheme.porcelain.rawValue
+    @AppStorage("mailboxPremium") private var premium = false
+
     var body: some View {
+        let theme = BackgroundTheme.effective(themeRaw, premium: premium)
         ZStack {
-            LinearGradient(colors: [Color(hex: 0xE1ECEB), Color(hex: 0xF0F4F3), Color(hex: 0xF6F7F7)],
+            // Same angle and corner light as before; only the colours follow the theme.
+            LinearGradient(colors: [Color(hex: theme.stops.0), Color(hex: theme.stops.1)],
                            startPoint: UnitPoint(x: 0.9, y: 0), endPoint: UnitPoint(x: 0.2, y: 1))
-            RadialGradient(colors: [Color(hex: 0x80B2AE).opacity(0.5), Color(hex: 0x80B2AE).opacity(0)],
+            RadialGradient(colors: [Color(hex: theme.glow).opacity(0.45), Color(hex: theme.glow).opacity(0)],
                            center: .topTrailing, startRadius: 0, endRadius: 620)
         }
         .ignoresSafeArea()
+        .animation(.easeInOut(duration: 0.3), value: theme)
+    }
+}
+
+/// Settings › Appearance: six swatches; the five paid ones show a lock and open Plans without Premium.
+struct ThemePicker: View {
+    @Environment(MailboxModel.self) private var model
+    @AppStorage(BackgroundTheme.storageKey) private var themeRaw = BackgroundTheme.porcelain.rawValue
+    var onLocked: () -> Void
+
+    private let columns = [GridItem(.adaptive(minimum: 92), spacing: 10)]
+
+    var body: some View {
+        let current = BackgroundTheme.effective(themeRaw, premium: model.isPremium)
+        LazyVGrid(columns: columns, spacing: 10) {
+            ForEach(BackgroundTheme.allCases) { t in
+                let locked = t.isPremium && !model.isPremium
+                Button {
+                    if locked { onLocked() } else { themeRaw = t.rawValue }
+                } label: {
+                    VStack(spacing: 6) {
+                        ZStack(alignment: .topTrailing) {
+                            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                .fill(LinearGradient(colors: [Color(hex: t.stops.0), Color(hex: t.stops.1)],
+                                                     startPoint: UnitPoint(x: 0.9, y: 0), endPoint: UnitPoint(x: 0.2, y: 1)))
+                                .overlay(RadialGradient(colors: [Color(hex: t.glow).opacity(0.5), .clear],
+                                                        center: .topTrailing, startRadius: 0, endRadius: 60)
+                                    .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous)))
+                                .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                    .strokeBorder(current == t ? Palette.ink : Palette.hairline, lineWidth: current == t ? 2 : 1))
+                                .frame(height: 56)
+                            if locked {
+                                Image(systemName: "lock.fill")
+                                    .font(.system(size: 10, weight: .bold))
+                                    .foregroundStyle(Palette.ink2)
+                                    .padding(6)
+                            } else if current == t {
+                                Image(systemName: "checkmark.circle.fill")
+                                    .font(.system(size: 14))
+                                    .foregroundStyle(Palette.ink)
+                                    .padding(5)
+                            }
+                        }
+                        Text(t.title)
+                            .font(.system(size: 13, weight: current == t ? .semibold : .regular))
+                            .foregroundStyle(locked ? Palette.ink2 : Palette.ink)
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(locked ? "\(t.title), Premium" : t.title)
+                .accessibilityAddTraits(current == t ? .isSelected : [])
+            }
+        }
     }
 }
 
