@@ -15,14 +15,8 @@ struct MailList: View {
     var onSearch: (String) -> Void = { _ in }
     @State private var makeRule: MailMessage?
 
-    /// iPhone uses the BlackBerry-style dense list by default; the Mac keeps its own rows.
-    private var compact: Bool {
-        #if os(iOS)
-        return compactSetting
-        #else
-        return false
-        #endif
-    }
+    /// BlackBerry-style dense one-line list (default on iPhone and Mac; Settings › Appearance).
+    private var compact: Bool { compactSetting }
 
     /// Rows grouped by day ("Today", "Yesterday", "Earlier this week", then month).
     private var groups: [(title: String, items: [MailMessage])] {
@@ -75,6 +69,7 @@ struct MailList: View {
             .environment(\.defaultMinListHeaderHeight, 24)
         #else
         List { rows }
+            .environment(\.defaultMinListRowHeight, compact ? 26 : 44)
         #endif
     }
 
@@ -110,7 +105,8 @@ struct MailList: View {
                 row(message)
                     .tag(message.id)
                     #if os(macOS)
-                    .listRowInsets(EdgeInsets(top: 1, leading: 10, bottom: 1, trailing: 10))
+                    .listRowInsets(compact ? EdgeInsets(top: 0, leading: 6, bottom: 0, trailing: 6)
+                                           : EdgeInsets(top: 1, leading: 10, bottom: 1, trailing: 10))
                     .listRowBackground(Color.clear)
                     .listRowSeparator(.hidden)
                     #else
@@ -133,9 +129,18 @@ struct MailList: View {
             if compact { CompactRow(message: message) } else { MessageRow(message: message) }
         }
         #else
-        MacMessageRow(message: message, selected: selection == message.id,
-                      onArchive: { archiveFromRow(message) }, onLater: { onSnooze(message) })
-            .onTapGesture { selection = message.id }
+        if compact {
+            CompactRow(message: message)
+                .padding(.horizontal, 8)
+                .background(selection == message.id ? Palette.blue.opacity(0.12) : Color.clear,
+                            in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+                .contentShape(Rectangle())
+                .onTapGesture { selection = message.id }
+        } else {
+            MacMessageRow(message: message, selected: selection == message.id,
+                          onArchive: { archiveFromRow(message) }, onLater: { onSnooze(message) })
+                .onTapGesture { selection = message.id }
+        }
         #endif
     }
 

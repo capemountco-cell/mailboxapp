@@ -13,6 +13,13 @@ enum CompactList { static let key = "compactList" }
 
 /// BlackBerry-style dense row: time · sender · subject on one line, with small status marks.
 struct CompactRow: View {
+    #if os(macOS)
+    static let senderWidth: CGFloat = 120
+    static let rowHeight: CGFloat = 28
+    #else
+    static let senderWidth: CGFloat = 90
+    static let rowHeight: CGFloat = 34
+    #endif
     let message: MailMessage
 
     private var timeText: String {
@@ -48,7 +55,7 @@ struct CompactRow: View {
             Text(message.folder == .sent ? "To: " + (message.to.first?.displayName ?? "") : message.from.displayName)
                 .font(.system(size: 13.5, weight: message.isRead ? .regular : .bold))
                 .foregroundStyle(message.isRead ? Color(hex: 0x3C4749) : Palette.ink)
-                .frame(width: 90, alignment: .leading)
+                .frame(width: CompactRow.senderWidth, alignment: .leading)
                 .lineLimit(1)
             Text(message.subject.isEmpty ? "(no subject)" : message.subject)
                 .font(.system(size: 13.5, weight: message.isRead ? .regular : .semibold))
@@ -63,7 +70,7 @@ struct CompactRow: View {
                     .accessibilityLabel("Important")
             }
         }
-        .frame(minHeight: 34)
+        .frame(minHeight: CompactRow.rowHeight)
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
         .accessibilityLabel("\(statusLabel). \(message.from.displayName). \(message.subject).")

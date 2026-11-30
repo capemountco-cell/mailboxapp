@@ -106,6 +106,7 @@ struct MacRootView: View {
             }
         }
         .background(AppBackground())
+        .background { blackBerryKeys }
         .onExitCommand { if showMore { withAnimation { showMore = false } } }
         .sheet(isPresented: $showPlans) { PlansSheet().environment(model) }
         .background(WindowDragEnabler())
@@ -133,6 +134,34 @@ struct MacRootView: View {
             model.loadDrafts()
             if draft == nil, let recovered = model.draftToRecover() { draft = recovered }
         }
+    }
+
+    // MARK: BlackBerry one-key shortcuts
+
+    /// N next · P previous · T top · B bottom · C write · S search. Off while typing in search.
+    @ViewBuilder private var blackBerryKeys: some View {
+        let on = !searchFocused && draft == nil
+        ZStack {
+            Button("") { step(1) }.modifier(SingleKeyShortcut(key: "n", enabled: on))
+            Button("") { step(-1) }.modifier(SingleKeyShortcut(key: "p", enabled: on))
+            Button("") { selection = visibleMessages.first?.id }.modifier(SingleKeyShortcut(key: "t", enabled: on))
+            Button("") { selection = visibleMessages.last?.id }.modifier(SingleKeyShortcut(key: "b", enabled: on))
+            Button("") { draft = ComposeDraft() }.modifier(SingleKeyShortcut(key: "c", enabled: on))
+            Button("") { searchFocused = true }.modifier(SingleKeyShortcut(key: "s", enabled: on))
+        }
+        .frame(width: 0, height: 0)
+        .opacity(0)
+        .accessibilityHidden(true)
+    }
+
+    /// Move the open email up or down the list (opens the first one if none is open).
+    private func step(_ delta: Int) {
+        let list = visibleMessages
+        guard !list.isEmpty else { return }
+        guard let current = selection, let i = list.firstIndex(where: { $0.id == current }) else {
+            selection = list.first?.id; return
+        }
+        selection = list[max(0, min(list.count - 1, i + delta))].id
     }
 
     // MARK: Top band
@@ -436,7 +465,8 @@ struct MacRootView: View {
                     NoiseView(search: search, onOpen: { selection = $0.id }, onShowSpam: { place = .folder(.spam) })
                 } else {
                     MailList(messages: visibleMessages, folder: place.folder, selection: $selection,
-                             onSnooze: { snoozing = $0 }, onArchived: advance)
+                             onSnooze: { snoozing = $0 }, onArchived: advance,
+                             onSearch: { search = $0; searchFocused = false })
                 }
             }
             .frame(maxHeight: .infinity)
@@ -577,7 +607,8 @@ struct MacRootView: View {
     @ViewBuilder private var detailColumn: some View {
         if let selection {
             MessageDetail(messageID: selection, onSnooze: { snoozing = $0 }, onReply: reply,
-                          onClose: advance, shortcutsEnabled: !searchFocused)
+                          onClose: advance, shortcutsEnabled: !searchFocused,
+                          neighbors: visibleMessages.map(\.id), onNavigate: { self.selection = $0 })
                 .id(selection)
         } else {
             VStack(spacing: 14) {

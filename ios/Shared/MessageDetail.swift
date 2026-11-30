@@ -101,9 +101,28 @@ struct MessageDetail: View {
                     .modifier(SingleKeyShortcut(key: "l", enabled: shortcutsEnabled))
                 macButton("Reply", key: "R", symbol: "arrowshape.turn.up.left", tint: Palette.ink) { onReply(m, nil) }
                     .modifier(SingleKeyShortcut(key: "r", enabled: shortcutsEnabled))
+                macButton("Forward", key: "F", symbol: "arrowshape.turn.up.right", tint: Palette.ink) { forward(m) }
+                    .modifier(SingleKeyShortcut(key: "f", enabled: shortcutsEnabled))
+                // BlackBerry: U flips opened / unopened.
+                Button("") { model.markRead(m, !m.isRead) }
+                    .modifier(SingleKeyShortcut(key: "u", enabled: shortcutsEnabled))
+                    .frame(width: 0, height: 0).opacity(0).accessibilityHidden(true)
                 iconButton(m.isFlagged ? "star.fill" : "star", tint: m.isFlagged ? Palette.snoozeInk : Palette.ink,
                            help: m.isFlagged ? "Unstar" : "Star") { model.toggleFlag(m) }
                 Spacer(minLength: 8)
+                if let i = neighbors.firstIndex(of: m.id), neighbors.count > 1 {
+                    Text("\(i + 1) of \(neighbors.count)")
+                        .font(.system(size: 12.5).monospacedDigit())
+                        .foregroundStyle(Palette.ink2)
+                    iconButton("chevron.up", tint: Palette.ink, help: "Previous email (P)") {
+                        if i > 0 { onNavigate(neighbors[i - 1]) }
+                    }
+                    .disabled(i == 0)
+                    iconButton("chevron.down", tint: Palette.ink, help: "Next email (N)") {
+                        if i + 1 < neighbors.count { onNavigate(neighbors[i + 1]) }
+                    }
+                    .disabled(i + 1 >= neighbors.count)
+                }
                 moreMenu(m)
                 Rectangle().fill(Palette.hairline).frame(width: 1, height: 22).padding(.horizontal, 4)
                 // Risky actions live alone at the far end.
@@ -131,7 +150,7 @@ struct MessageDetail: View {
                             .background(tag.1.opacity(0.12), in: Capsule())
                             .padding(.bottom, 14)
                     }
-                    header(m)
+                    labelledHeader(m)
                     VStack(alignment: .leading, spacing: 16) {
                         if m.folder == .spam { spamCard(m) }
                         if m.isNewSender { screenerCard(m) }
