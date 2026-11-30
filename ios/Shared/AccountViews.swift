@@ -468,6 +468,7 @@ struct SettingsView: View {
     @AppStorage("showOriginalDesign") private var showOriginalDesign = false
     @AppStorage(OfflineLine.key) private var showOffline = false
     @State private var showPlans = false
+    @State private var plansPreview: BackgroundTheme?
     @State private var showAdd = false
     @State private var confirmRemove: MailAccount?
 
@@ -475,6 +476,14 @@ struct SettingsView: View {
         @Bindable var model = model
         ScrollView {
             VStack(alignment: .leading, spacing: 28) {
+                section("Theme") {
+                    VStack(alignment: .leading, spacing: 10) {
+                        Text(model.isPremium ? "Pick the colour behind your mail." : "Porcelain is included. The other five come with Premium.")
+                            .font(.system(.footnote)).foregroundStyle(Palette.ink2)
+                        ThemePicker(onLocked: { plansPreview = $0; showPlans = true })
+                    }
+                }
+
                 section("Accounts") {
                     ForEach(model.accounts) { account in
                         HStack(spacing: 14) {
@@ -569,13 +578,6 @@ struct SettingsView: View {
                 section("Appearance") {
                     VStack(alignment: .leading, spacing: 10) {
                         VStack(alignment: .leading, spacing: 4) {
-                            Text("Background").font(.system(.body, weight: .semibold)).foregroundStyle(Palette.ink)
-                            Text(model.isPremium ? "Pick the colour behind your mail." : "Porcelain is included. The other five come with Premium.")
-                                .font(.system(.footnote)).foregroundStyle(Palette.ink2)
-                        }
-                        ThemePicker(onLocked: { showPlans = true })
-                        Divider().overlay(Palette.hairline).padding(.vertical, 6)
-                        VStack(alignment: .leading, spacing: 4) {
                             Text("Sender initials").font(.system(.body, weight: .semibold)).foregroundStyle(Palette.ink)
                             Text("Coloured circles beside senders in the list.")
                                 .font(.system(.footnote)).foregroundStyle(Palette.ink2)
@@ -653,7 +655,9 @@ struct SettingsView: View {
         }
         .background(Palette.chrome)
         .navigationTitle("Settings")
-        .sheet(isPresented: $showPlans) { PlansSheet().environment(model).dismissOnOutsideClick() }
+        .sheet(isPresented: $showPlans, onDismiss: { plansPreview = nil }) {
+            PlansSheet(previewTheme: plansPreview).environment(model).dismissOnOutsideClick()
+        }
         .sheet(isPresented: $showAdd) { AddAccountView().dismissOnOutsideClick() }
         .confirmationDialog("Remove this account from Mailbox?", isPresented: Binding(
             get: { confirmRemove != nil }, set: { if !$0 { confirmRemove = nil } }), titleVisibility: .visible) {
