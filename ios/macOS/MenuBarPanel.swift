@@ -17,7 +17,11 @@ struct MenuBarPanel: View {
         VStack(alignment: .leading, spacing: 12) {
             // Header: the same calm look as the app — mark, name, date.
             HStack(spacing: 8) {
-                Text("Mailbox").font(.system(size: 14, weight: .semibold)).foregroundStyle(Palette.ink)
+                // The Mailbox wordmark.
+                Image("mb-wordmark").renderingMode(.template).resizable().scaledToFit()
+                    .frame(height: 13)
+                    .foregroundStyle(Palette.ink)
+                    .accessibilityLabel("Mailbox")
                 Spacer()
                 Text(Date().formatted(.dateTime.weekday(.wide).month(.abbreviated).day()))
                     .font(.system(size: 12, weight: .medium)).foregroundStyle(Palette.ink2)

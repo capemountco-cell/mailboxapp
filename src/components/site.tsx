@@ -29,11 +29,14 @@ export function Logo({ light = false }: { light?: boolean }) {
         height={28}
         className="h-7 w-7 rounded-[7px] ring-1 ring-black/10"
       />
-      <span
-        className={`text-[17px] font-semibold tracking-[-0.02em] ${light ? "text-white" : "text-[#111617]"}`}
-      >
-        Mailbox
-      </span>
+      {/* The Mailbox wordmark (black SVG; inverted to white on dark backgrounds). */}
+      <img
+        src="/wordmark.svg"
+        alt="Mailbox"
+        width={80}
+        height={18}
+        className={`h-[16px] w-auto ${light ? "invert" : ""}`}
+      />
     </span>
   );
 }

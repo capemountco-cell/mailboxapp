@@ -1224,12 +1224,11 @@ function CtaAndFooter() {
             </div>
           </div>
         </div>
+        {/* The wordmark, big and fading out — the SVG is used as a mask over a soft gradient. */}
         <span
           aria-hidden
-          className="bg-gradient-to-b from-white/25 to-white/0 bg-clip-text text-center font-display text-[clamp(64px,24vw,300px)] font-semibold leading-[0.8] tracking-[-0.05em] text-transparent"
-        >
-          mailbox
-        </span>
+          className="mx-auto block aspect-[2035/448] w-full max-w-[1100px] bg-gradient-to-b from-white/25 to-white/0 [mask-image:url(/wordmark.svg)] [mask-position:center] [mask-repeat:no-repeat] [mask-size:contain] [-webkit-mask-image:url(/wordmark.svg)] [-webkit-mask-position:center] [-webkit-mask-repeat:no-repeat] [-webkit-mask-size:contain]"
+        />
         <div className="flex flex-wrap justify-between gap-3 text-[13.5px] text-white/80">
           <span>© 2026 Mailbox. No ads. No selling your data.</span>
           <a href="/privacy" className="hover:text-white">
