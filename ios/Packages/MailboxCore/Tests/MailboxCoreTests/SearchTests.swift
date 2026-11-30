@@ -114,6 +114,26 @@ final class SearchTests: XCTestCase {
         XCTAssertTrue(SearchEngine.search(q, in: mail).messages.contains { $0.id == "lease" })
     }
 
+    func testEveryWordMustMatch() {
+        let more = mail + [
+            msg("tiktokbill", from: "collection@tiktok.com", "collection", "TikTok Inc. - Statement of account",
+                "TikTok statement of account for Flipagram Labs", date: day(11, 4),
+                attachments: [AttachmentInfo(filename: "Statement of Account-Flipagram Labs-TikTok.xlsx", mimeType: "application/vnd.ms-excel", size: 23_000, section: "2")]),
+            msg("tiktoknews", from: "taylor@tiktok.com", "Taylor from TikTok", "Your next customer can message or call",
+                "New buttons for your profile", date: day(11, 20)),
+            msg("otherbill", from: "billing@lovable.dev", "Lovable Labs", "Your receipt", "Invoice ILAIDVYD-0028",
+                date: day(11, 3), attachments: [AttachmentInfo(filename: "Invoice-ILAIDVYD-0028.pdf", mimeType: "application/pdf", size: 40_000, section: "2")]),
+        ]
+        let q = QueryParser.parse("bill tied to tiktok", now: now, calendar: cal)
+        XCTAssertEqual(q.keywords, ["bill", "tiktok"])
+        let r = SearchEngine.search(q, in: more)
+        XCTAssertEqual(r.messages.map(\.id), ["tiktokbill"], "a bill AND TikTok, not every bill or every TikTok email")
+        XCTAssertFalse(r.isLoose)
+        XCTAssertEqual(r.attachments.map(\.attachment.filename), ["Statement of Account-Flipagram Labs-TikTok.xlsx"])
+        let none = SearchEngine.search(QueryParser.parse("bill tied to spotify", now: now, calendar: cal), in: more)
+        XCTAssertTrue(none.isLoose, "nothing has both words, so it falls back and says so")
+    }
+
     func testSpamIsLeftOutUnlessAsked() {
         let r = SearchEngine.search(QueryParser.parse("lease", now: now, calendar: cal), in: mail)
         XCTAssertFalse(r.messages.contains { $0.id == "junk" })

@@ -540,7 +540,7 @@ final class MailboxModel {
             // Put it back where it was and explain gently.
             update(original.id) { $0 = original }
             if case MailError.authenticationFailed = error {
-                syncProblem = SyncProblem(title: "Sign in again to keep getting mail", detail: account(for: original)?.email, fixInSettings: true)
+                syncProblem = SyncProblem(title: "Sign in again to keep getting mail", detail: account.email, fixInSettings: true)
             } else {
                 syncProblem = SyncProblem(title: "Couldn’t reach your mail, so we put that back", detail: "Try again in a moment.", fixInSettings: false)
             }
