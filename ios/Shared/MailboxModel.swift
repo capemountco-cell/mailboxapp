@@ -1226,3 +1226,8 @@ enum SpamWholeSender {
     static let key = "spamWholeSender"
     static var isOn: Bool { UserDefaults.standard.object(forKey: key) as? Bool ?? true }
 }
+
+extension MailboxModel {
+    /// Free includes one email account; adding another opens the plans instead.
+    var canAddAccount: Bool { isPremium || accounts.isEmpty }
+}

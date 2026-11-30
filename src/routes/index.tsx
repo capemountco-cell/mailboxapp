@@ -335,9 +335,9 @@ function PhoneRow({
 function Hero() {
   return (
     // The sky runs up under the sticky header so the top of the page is one band of colour.
-    <section className={`-mt-[130px] pt-[130px] sm:-mt-[84px] sm:pt-[84px] ${NIGHT}`}>
+    <section className={`-mt-[84px] pt-[84px] ${NIGHT}`}>
       <div className="mx-auto flex max-w-[1240px] flex-col px-5 sm:px-6">
-        <div className="flex flex-wrap items-end justify-between gap-x-10 gap-y-8 pb-16 pt-20 text-white sm:pt-24">
+        <div className="flex flex-wrap items-end justify-between gap-x-10 gap-y-8 pb-12 pt-10 text-white sm:pb-16 sm:pt-24">
           <div className="flex min-w-0 max-w-[640px] flex-[1_1_440px] flex-col gap-[22px]">
             <a
               href="#features"
@@ -354,16 +354,16 @@ function Hero() {
               Junk stays out, important mail comes first, and everything else waits until you’re
               ready. For iPhone and Mac, with Gmail, iCloud, Yahoo and more.
             </p>
-            <div className="flex flex-wrap gap-2.5">
+            <div className="grid grid-cols-1 gap-2.5 sm:flex sm:flex-wrap">
               <a
                 href="#get"
-                className="inline-flex h-[52px] items-center rounded-md bg-white px-6 text-base font-medium text-[#111617] hover:bg-white/90"
+                className="inline-flex h-[52px] items-center justify-center rounded-md bg-white px-6 text-base font-medium text-[#111617] hover:bg-white/90"
               >
                 Get Mailbox free
               </a>
               <a
                 href="#features"
-                className="inline-flex h-[52px] items-center rounded-md border border-white/25 px-6 text-base font-medium text-white hover:bg-white/10"
+                className="inline-flex h-[52px] items-center justify-center rounded-md border border-white/25 px-6 text-base font-medium text-white hover:bg-white/10"
               >
                 See how it works
               </a>
@@ -396,12 +396,12 @@ function FeatureCard({
     <article
       className={`flex flex-col overflow-hidden rounded-lg md:flex-row md:items-stretch ${GLASS} ${tint}`}
     >
-      <div className="flex flex-col justify-center gap-3 p-8 md:w-[38%] md:p-12">
+      <div className="flex flex-col justify-center gap-3 p-6 sm:p-8 md:w-[38%] md:p-12">
         {icon}
-        <h3 className="text-[24px] font-medium tracking-[-0.02em]">{title}</h3>
+        <h3 className="text-[22px] font-medium tracking-[-0.02em] sm:text-[24px]">{title}</h3>
         <p className="text-[16px] leading-relaxed text-[#4A5557]">{body}</p>
       </div>
-      <div className="flex min-h-[340px] flex-1 items-end justify-center border-t border-[#E7E3DC] bg-[#F3F1EC] px-8 pt-10 font-sans text-[#17171A] md:border-l md:border-t-0 md:px-14 md:pt-12">
+      <div className="flex flex-1 items-end justify-center border-t border-[#E7E3DC] bg-[#F3F1EC] px-4 pt-6 sm:px-8 sm:pt-10 md:min-h-[340px] font-sans text-[#17171A] md:border-l md:border-t-0 md:px-14 md:pt-12">
         <div className="w-full max-w-[460px]">{children}</div>
       </div>
     </article>
@@ -531,7 +531,7 @@ function Features() {
           body="Mark one email as spam and every email from that sender leaves your inbox, and anything new they send goes straight to Spam. Changed your mind? Undo brings them all back."
           tint=""
         >
-          <div className="relative flex flex-col rounded-t-[14px] bg-white pb-16 pt-3 shadow-[0_12px_40px_rgba(16,40,40,0.10)]">
+          <div className="relative flex flex-col rounded-t-[14px] bg-white pb-20 pt-3 sm:pb-16 shadow-[0_12px_40px_rgba(16,40,40,0.10)]">
             {(
               [
                 ["9:12 AM", "Starbucks", "Ready for Friendsgiving?", true],
@@ -549,7 +549,7 @@ function Features() {
                 <span className="min-w-0 flex-1 truncate">{subj}</span>
               </div>
             ))}
-            <div className="absolute bottom-4 left-1/2 flex -translate-x-1/2 items-center gap-4 whitespace-nowrap rounded-[10px] border border-[#C9D2D1] bg-white px-3.5 py-2 shadow-[0_4px_14px_rgba(0,0,0,0.10)]">
+            <div className="absolute bottom-4 left-3 right-3 flex items-center justify-between gap-3 rounded-[10px] sm:left-1/2 sm:right-auto sm:-translate-x-1/2 sm:justify-start sm:gap-4 sm:whitespace-nowrap border border-[#C9D2D1] bg-white px-3.5 py-2 shadow-[0_4px_14px_rgba(0,0,0,0.10)]">
               <span className="text-[12px] font-medium">Marked 20 emails from Starbucks as spam</span>
               <span className="text-[12px] font-semibold" style={{ color: TEAL }}>
                 Undo
@@ -646,8 +646,8 @@ function IphoneSection() {
     strokeLinecap: "round" as const,
   };
   return (
-    <section id="iphone" className="mt-32 scroll-mt-6 overflow-hidden sm:mt-36">
-      <div className="mx-auto flex max-w-[1280px] flex-wrap items-center gap-14 px-5 pt-20 sm:px-6">
+    <section id="iphone" className="mt-20 scroll-mt-6 overflow-hidden sm:mt-36">
+      <div className="mx-auto flex max-w-[1280px] flex-wrap items-center gap-10 px-5 pt-10 sm:gap-14 sm:px-6 sm:pt-20">
         <div className="flex flex-[1_1_440px] flex-col gap-[22px] pb-4 lg:pb-20">
           <h2 className="font-display text-[clamp(28px,3vw,42px)] font-normal leading-[1.45] tracking-[-0.02em]">
             Spam
@@ -742,14 +742,14 @@ function PrivacyBand() {
       id="privacy"
       className="scroll-mt-6 bg-[#111617] text-white"
     >
-      <div className="mx-auto flex max-w-[1280px] flex-col gap-[72px] px-5 py-24 sm:px-6">
+      <div className="mx-auto flex max-w-[1280px] flex-col gap-14 px-5 py-20 sm:gap-[72px] sm:px-6 sm:py-24">
         <div className="flex flex-wrap items-center justify-between gap-10">
           <h2 className={`${H2} max-w-[520px]`}>Private by design, not by promise</h2>
-          <div className="flex flex-wrap gap-5">
+          <div className="grid w-full grid-cols-2 gap-5 sm:flex sm:w-auto sm:flex-wrap">
             {badges.map(([icon, label]) => (
               <span
                 key={label}
-                className="flex w-[108px] flex-col items-center gap-2.5 text-center"
+                className="flex flex-col items-center gap-2.5 text-center sm:w-[108px]"
               >
                 <span className="flex h-[76px] w-[76px] items-center justify-center rounded-2xl border border-white/25">
                   {icon}
@@ -759,10 +759,10 @@ function PrivacyBand() {
             ))}
           </div>
         </div>
-        <div className="grid gap-8 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid grid-cols-2 gap-x-4 gap-y-8 lg:grid-cols-4">
           {facts.map(([n, l]) => (
-            <div key={l} className="flex flex-col gap-1.5 border-l border-white/20 pl-6">
-              <span className="font-display text-[56px] font-light tracking-[-0.03em]">{n}</span>
+            <div key={l} className="flex flex-col gap-1.5 border-l border-white/20 pl-4 sm:pl-6">
+              <span className="font-display text-[44px] font-light tracking-[-0.03em] sm:text-[56px]">{n}</span>
               <span className="text-[15px] text-[#A8B0B2]">{l}</span>
             </div>
           ))}
@@ -843,7 +843,7 @@ function Pricing() {
   return (
     <section
       id="pricing"
-      className="mx-auto flex max-w-[1280px] scroll-mt-6 flex-col gap-10 px-5 pt-28 sm:px-6 sm:pt-32"
+      className="mx-auto flex max-w-[1280px] scroll-mt-6 flex-col gap-10 px-5 pt-20 sm:px-6 sm:pt-32"
     >
       <div className="flex flex-wrap justify-between gap-6">
         <h2 className={`${H2} max-w-[480px]`}>A plan for every inbox</h2>
@@ -949,7 +949,7 @@ function Faq() {
   return (
     <section
       id="faq"
-      className="mx-auto flex max-w-[1280px] scroll-mt-6 flex-wrap gap-12 px-5 pt-28 sm:px-6 sm:pt-32"
+      className="mx-auto flex max-w-[1280px] scroll-mt-6 flex-wrap gap-12 px-5 pt-20 sm:px-6 sm:pt-32"
     >
       <div className="flex flex-[1_1_360px] flex-col gap-3.5">
         <h2 className={H2}>Questions before you switch</h2>
@@ -990,15 +990,21 @@ function CtaAndFooter() {
   return (
     <section
       id="get"
-      className="mt-28 scroll-mt-6 bg-[#0E1011] text-white sm:mt-32"
+      className="mt-20 scroll-mt-6 bg-[#0E1011] text-white sm:mt-32"
     >
-      <div className="mx-auto flex max-w-[900px] flex-col items-center gap-[22px] px-6 pb-36 pt-28 text-center">
+      <div className="mx-auto flex max-w-[900px] flex-col items-center gap-[22px] px-6 pb-24 pt-20 text-center sm:pb-36 sm:pt-28">
         <h2 className="font-display text-[clamp(36px,4.4vw,62px)] font-normal leading-[1.1] tracking-[-0.03em] text-white">
           Your inbox is waiting to be quiet
         </h2>
         <p className="text-lg leading-relaxed text-white/80">
           Free to start on iPhone and Mac. Premium free for 3 days.
         </p>
+        <a
+          href="#pricing"
+          className="mt-2 inline-flex h-[52px] w-full items-center justify-center rounded-md bg-white px-7 text-base font-medium text-[#111617] hover:bg-white/90 sm:w-auto"
+        >
+          Get Mailbox free
+        </a>
         <p className="text-[15px] text-white/60">
           Mailbox is in early access for iPhone (iOS 17+) and Mac (macOS 14+).
         </p>
@@ -1037,7 +1043,7 @@ function CtaAndFooter() {
         </div>
         <span
           aria-hidden
-          className="bg-gradient-to-b from-white/25 to-white/0 bg-clip-text text-center font-display text-[clamp(110px,20vw,300px)] font-semibold leading-[0.8] tracking-[-0.05em] text-transparent"
+          className="bg-gradient-to-b from-white/25 to-white/0 bg-clip-text text-center font-display text-[clamp(64px,24vw,300px)] font-semibold leading-[0.8] tracking-[-0.05em] text-transparent"
         >
           mailbox
         </span>
@@ -1098,16 +1104,16 @@ const MORE: [string, string][] = [
 
 function MoreFeatures() {
   return (
-    <section className="mx-auto flex max-w-[1280px] flex-col gap-12 px-5 pt-28 sm:px-6 sm:pt-32">
+    <section className="mx-auto flex max-w-[1280px] flex-col gap-12 px-5 pt-20 sm:px-6 sm:pt-32">
       <div className="flex flex-wrap items-end justify-between gap-6">
         <h2 className={`${H2} max-w-[560px]`}>Made for getting through it fast</h2>
         <p className="max-w-[480px] text-[16.5px] leading-relaxed text-[#4A5557]">
           Small things that add up to an inbox you finish, on iPhone and Mac.
         </p>
       </div>
-      <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+      <div className="grid gap-3 sm:grid-cols-2 sm:gap-5 lg:grid-cols-3">
         {MORE.map(([title, body]) => (
-          <article key={title} className={`flex flex-col gap-2 rounded-[14px] p-6 ${GLASS}`}>
+          <article key={title} className={`flex flex-col gap-1.5 rounded-[14px] p-5 sm:gap-2 sm:p-6 ${GLASS}`}>
             <h3 className="text-[17px] font-medium">{title}</h3>
             <p className="text-[15px] leading-relaxed text-[#4A5557]">{body}</p>
           </article>
@@ -1150,8 +1156,8 @@ function Index() {
       <SiteHeader />
       <main>
         <Hero />
-        <section className="mx-auto flex max-w-[1280px] flex-wrap items-center gap-x-14 gap-y-6 px-5 pt-44 sm:px-6 sm:pt-52">
-          <div className="flex w-full flex-wrap gap-x-8 gap-y-3 pb-6">
+        <section className="mx-auto flex max-w-[1280px] flex-wrap items-center gap-x-14 gap-y-6 px-5 pt-36 sm:px-6 sm:pt-52">
+          <div className="grid w-full grid-cols-1 gap-y-3 pb-6 sm:flex sm:flex-wrap sm:gap-x-8">
             {[
               ["Free to start", "No card needed"],
               ["Private by design", "Mail stays on your device"],
@@ -1166,7 +1172,7 @@ function Index() {
           <span className="max-w-[240px] text-lg leading-snug">
             Works with the email you already have
           </span>
-          <div className="flex flex-1 flex-wrap justify-between gap-x-10 gap-y-5 text-[20px] font-medium tracking-[-0.01em] text-[#3C4749]">
+          <div className="grid w-full grid-cols-2 gap-x-6 gap-y-4 text-[18px] sm:w-auto sm:flex-1 font-medium tracking-[-0.01em] text-[#3C4749] sm:flex sm:flex-wrap sm:justify-between sm:gap-x-10 sm:gap-y-5 sm:text-[20px]">
             {(
               [
                 ["Gmail", "#EA4335"],
@@ -1184,7 +1190,7 @@ function Index() {
             ))}
           </div>
         </section>
-        <section className="mx-auto max-w-[900px] px-6 py-28 text-center sm:py-[120px]">
+        <section className="mx-auto max-w-[900px] px-6 py-20 text-center sm:py-[120px]">
           <p className="text-[clamp(26px,3vw,40px)] font-normal leading-[1.3] tracking-[-0.02em]">
             Most email isn’t for you.{" "}
             <span className="text-[#8A9497]">Mailbox reads the signals, keeps the</span>{" "}
