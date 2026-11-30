@@ -400,10 +400,6 @@ struct MacRootView: View {
                     .foregroundStyle(.white)
                     .frame(width: 26, height: 26)
                     .background(model.shownAccount.map { AccountColor.of($0) } ?? Palette.ink, in: Circle())
-                Text(accountTitle)
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(Palette.ink)
-                    .lineLimit(1)
                 if !model.isPremium {
                     UsageRing(fraction: usageFraction)
                 }
@@ -417,7 +413,8 @@ struct MacRootView: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(PressableStyle(scale: 0.98))
-        .help(model.isPremium ? "Accounts and plan" : "Accounts and plan · \(usedSummaries) of \(model.freeSummaryLimit) free summaries used")
+        .help(model.isPremium ? "\(accountTitle) · Accounts and plan" : "\(accountTitle) · \(usedSummaries) of \(model.freeSummaryLimit) free summaries used")
+        .accessibilityLabel("\(accountTitle). Accounts and plan")
         .popover(isPresented: $showAccountPanel, arrowEdge: .bottom) { accountPanel }
     }
 
