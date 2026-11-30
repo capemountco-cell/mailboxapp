@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useState, type ReactNode } from "react";
+import { Children, isValidElement, useEffect, useState, type ReactElement, type ReactNode } from "react";
 
 import { GLASS, Logo, NIGHT, PAGE_BG, SiteHeader } from "@/components/site";
 
@@ -269,7 +269,7 @@ function PhoneFrame({
     <div
       role="img"
       aria-label={label}
-      className="h-[560px] w-[272px] shrink-0 rounded-t-[46px] border border-[#E4E6E6] bg-white px-2.5 pt-2.5 shadow-[0_30px_80px_-28px_rgba(10,40,90,0.32)]"
+      className="h-[470px] w-[250px] shrink-0 rounded-t-[42px] border border-[#E4E6E6] bg-white px-2.5 pt-2.5 shadow-[0_30px_80px_-28px_rgba(10,40,90,0.32)]"
     >
       <div className="flex h-full flex-col overflow-hidden rounded-t-[38px] bg-[linear-gradient(200deg,#F8F8F6,#E8ECEB)] font-sans text-[#111617]">
         <div className="flex items-center justify-between px-3.5 pb-2 pt-[38px]">
@@ -486,6 +486,76 @@ function Hero() {
   );
 }
 
+/** The five features as one screen-sized showcase: titles on the left, the matching app
+ *  preview on the right. It moves on by itself and stops once someone picks one. */
+function FeatureTabs({ children }: { children: ReactNode }) {
+  const items = Children.toArray(children).filter(isValidElement) as ReactElement<{
+    icon: ReactNode;
+    title: string;
+    body: string;
+    children: ReactNode;
+  }>[];
+  const [active, setActive] = useState(0);
+  const [held, setHeld] = useState(false);
+  useEffect(() => {
+    if (held) return;
+    const t = setInterval(() => setActive((i) => (i + 1) % items.length), 6000);
+    return () => clearInterval(t);
+  }, [held, items.length]);
+  return (
+    <div className={`grid overflow-hidden rounded-[18px] md:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] ${GLASS}`}>
+      <div role="tablist" aria-label="Features" className="flex flex-col p-3 sm:p-4">
+        {items.map((it, i) => {
+          const on = i === active;
+          return (
+            <button
+              key={it.props.title}
+              role="tab"
+              aria-selected={on}
+              onClick={() => {
+                setActive(i);
+                setHeld(true);
+              }}
+              className={`relative flex flex-col gap-1.5 rounded-[12px] px-4 py-3.5 text-left transition-colors sm:px-5 ${on ? "bg-white shadow-[0_6px_24px_rgba(16,40,40,0.08)]" : "hover:bg-white/50"}`}
+            >
+              <span className="flex items-center gap-3">
+                <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-[9px] transition-opacity [&_svg]:h-[18px] [&_svg]:w-[18px] ${on ? "bg-[#2E6B6A]/10 opacity-100" : "opacity-60"}`}>
+                  {it.props.icon}
+                </span>
+                <span className={`text-[16.5px] font-medium tracking-[-0.01em] ${on ? "text-[#111617]" : "text-[#4A5557]"}`}>
+                  {it.props.title}
+                </span>
+              </span>
+              <span
+                className={`grid pl-11 text-[14.5px] leading-relaxed text-[#4A5557] transition-[grid-template-rows,opacity] duration-300 ${on ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"}`}
+              >
+                <span className="overflow-hidden">{it.props.body}</span>
+              </span>
+              {on && !held && (
+                <span className="absolute inset-x-5 bottom-1.5 h-[2px] overflow-hidden rounded-full bg-[#111617]/[0.06]">
+                  <span key={active} className="block h-full origin-left animate-[featureprogress_6s_linear_forwards] bg-[#2E6B6A]/60" />
+                </span>
+              )}
+            </button>
+          );
+        })}
+      </div>
+      <div className="relative flex min-h-[340px] items-end justify-center border-t border-[#E7E3DC] bg-[#F3F1EC] px-4 pt-8 font-sans text-[#17171A] sm:px-8 md:min-h-[400px] md:border-l md:border-t-0 md:px-12 md:pt-12">
+        {items.map((it, i) => (
+          <div
+            key={it.props.title}
+            aria-hidden={i !== active}
+            className={`absolute inset-x-4 bottom-0 mx-auto max-w-[460px] origin-bottom transition-[opacity,translate,transform] duration-500 md:scale-[1.18] sm:inset-x-8 md:inset-x-12 ${i === active ? "translate-y-0 opacity-100" : "pointer-events-none translate-y-3 opacity-0"}`}
+          >
+            {it.props.children}
+          </div>
+        ))}
+      </div>
+      <style>{`@keyframes featureprogress{from{transform:scaleX(0)}to{transform:scaleX(1)}}`}</style>
+    </div>
+  );
+}
+
 function FeatureCard({
   icon,
   title,
@@ -532,13 +602,13 @@ function Features() {
   return (
     <section
       id="features"
-      className="mx-auto flex max-w-[1280px] scroll-mt-6 flex-col gap-14 px-5 sm:px-6"
+      className="mx-auto flex max-w-[1280px] scroll-mt-6 flex-col gap-10 px-5 py-16 sm:px-6 sm:py-20"
     >
       <div className="flex flex-wrap items-start justify-between gap-6">
-        <h2 className={`${H2} max-w-[600px] text-[clamp(32px,3.4vw,48px)] leading-[1.15]`}>
+        <h2 className={`${H2} max-w-[640px] text-[clamp(30px,3vw,44px)] leading-[1.15]`}>
           Everything your inbox used to drown in, sorted in one place
         </h2>
-        <div className="flex max-w-[500px] flex-col gap-[18px]">
+        <div className="flex max-w-[420px] flex-col gap-4">
           <p className="text-[17px] leading-relaxed text-[#4A5557]">
             Every email lands where it belongs the moment it arrives. You decide what’s left — and
             it learns from you.
@@ -551,7 +621,7 @@ function Features() {
           </a>
         </div>
       </div>
-      <div className="flex flex-col gap-5">
+      <FeatureTabs>
         <FeatureCard
           icon={
             <svg {...iconProps}>
@@ -726,7 +796,7 @@ function Features() {
             </span>
           </div>
         </FeatureCard>
-      </div>
+      </FeatureTabs>
     </section>
   );
 }
@@ -759,10 +829,10 @@ function IphoneSection() {
     [<LaterScreen key="l" />, "#4A5560", "The rest waits for you", "Swipe left, pick a time, and it’s back at the top of your Inbox right when you said."],
   ];
   return (
-    <section id="iphone" className="mt-20 scroll-mt-6 overflow-hidden sm:mt-36">
-      <div className="mx-auto flex max-w-[1280px] flex-col gap-12 px-5 pt-10 sm:px-6 sm:pt-20">
-        <div className="flex flex-wrap items-end justify-between gap-6">
-          <h2 className="font-display text-[clamp(28px,3vw,42px)] font-normal leading-[1.45] tracking-[-0.02em]">
+    <section id="iphone" className="scroll-mt-6 overflow-hidden py-14 sm:py-16">
+      <div className="mx-auto flex max-w-[1280px] flex-col gap-10 px-5 sm:px-6">
+        <div className="flex flex-col items-center gap-3 text-center">
+          <h2 className="font-display text-[clamp(26px,2.6vw,36px)] font-normal leading-[1.4] tracking-[-0.02em] text-balance">
             Spam
             <InlineIcon from="#2B3B3D" to="#111617">
               <svg {...g}>
@@ -771,7 +841,6 @@ function IphoneSection() {
               </svg>
             </InlineIcon>
             kept out.
-            <br />
             Important
             <InlineIcon from="#3C6F6D" to="#2E6B6A">
               <svg width="20" height="20" viewBox="0 0 24 24" fill="#fff">
@@ -779,7 +848,6 @@ function IphoneSection() {
               </svg>
             </InlineIcon>
             up top.
-            <br />
             The rest
             <InlineIcon from="#5B6669" to="#3C4749">
               <svg {...g}>
@@ -789,7 +857,7 @@ function IphoneSection() {
             </InlineIcon>
             waits for you.
           </h2>
-          <p className="max-w-[420px] text-[17px] leading-relaxed text-[#4A5557]">
+          <p className="max-w-[680px] text-[16.5px] leading-relaxed text-[#4A5557]">
             On iPhone, search lives in the bar under your thumb, and Later · Inbox · Noise are one
             swipe apart.
           </p>
@@ -797,8 +865,8 @@ function IphoneSection() {
         {/* Three phones side by side; on a phone screen they scroll sideways. */}
         <div className="-mx-5 flex snap-x snap-mandatory gap-5 overflow-x-auto px-5 pb-2 sm:mx-0 sm:px-0 lg:grid lg:grid-cols-3 lg:overflow-visible">
           {screens.map(([phone, colour, title, body]) => (
-            <figure key={title} className="flex w-[272px] shrink-0 snap-center flex-col items-center gap-5 lg:w-auto">
-              <figcaption className="flex w-full max-w-[300px] flex-col items-center gap-1.5 text-center lg:min-h-[84px]">
+            <figure key={title} className="flex w-[250px] shrink-0 snap-center flex-col items-center gap-5 lg:w-auto">
+              <figcaption className="flex w-full max-w-[300px] flex-col items-center gap-1.5 text-center lg:min-h-[76px]">
                 <span className="flex items-center gap-2 text-[17px] font-medium">
                   <span aria-hidden className="h-2.5 w-2.5 rounded-full" style={{ background: colour }} />
                   {title}
@@ -868,7 +936,7 @@ function PrivacyBand() {
   ];
   return (
     <section id="privacy" className="scroll-mt-6 bg-[#111617] text-white">
-      <div className="mx-auto flex max-w-[1280px] flex-col gap-12 px-5 py-20 sm:gap-16 sm:px-6 sm:py-28">
+      <div className="mx-auto flex max-w-[1280px] flex-col gap-10 px-5 py-20 sm:gap-12 sm:px-6 sm:py-24">
         <div className="flex flex-wrap items-end justify-between gap-6">
           <h2 className={`${H2} max-w-[560px]`}>Private by design, not by promise</h2>
           <p className="max-w-[440px] text-[16.5px] leading-relaxed text-white/65">
@@ -927,28 +995,28 @@ function PlanCard({
 }) {
   return (
     <div
-      className={`overflow-hidden rounded-lg border ${featured ? "border-[#111617] bg-white shadow-[0_30px_80px_-24px_rgba(10,40,90,0.22)]" : "border-[#E4E6E6] bg-white"}`}
+      className={`overflow-hidden rounded-[14px] border ${featured ? "border-[#4A5560] bg-white shadow-[0_30px_80px_-24px_rgba(10,40,90,0.22)]" : "border-[#E4E6E6] bg-white"}`}
     >
       <div
-        className={`px-[22px] py-[18px] text-lg font-medium ${featured ? "border-b border-[#111617]/[0.06] text-[#111617]" : "border-b border-[#111617]/[0.06]"}`}
+        className="flex flex-col gap-1 px-[22px] pb-0 pt-5"
       >
-        {name}
+        <span className="text-lg font-medium">{name}</span>
+        <p className="text-[14.5px] leading-snug text-[#4A5557] md:min-h-[2.75em]">{blurb}</p>
       </div>
-      <div className="flex flex-col gap-[18px] px-[22px] pb-[26px] pt-5">
-        <p className="text-[15px] leading-normal text-[#4A5557]">{blurb}</p>
-        <div className="flex flex-col gap-3.5 rounded-md p-[18px] bg-[#F6F6F5]">
-          <span className="font-display text-[32px] font-medium">
+      <div className="flex flex-col gap-4 px-[22px] pb-6 pt-4">
+        <div className="flex flex-col gap-3">
+          <span className="font-display text-[34px] font-medium leading-none">
             {price}
             <span className="text-sm font-normal text-[#5B6669]"> {unit}</span>
           </span>
           <a
             href="#get"
-            className={`flex h-11 items-center justify-center rounded-[10px] text-[14.5px] font-medium ${featured ? "bg-[#111617] text-white hover:bg-[#263032]" : "border border-[#D5DCDC] bg-white/70 hover:bg-white"}`}
+            className={`flex h-11 items-center justify-center rounded-[10px] text-[14.5px] font-medium ${featured ? "bg-[#4A5560] text-white hover:bg-[#3E4852]" : "border border-[#D5DCDC] bg-white/70 hover:bg-white"}`}
           >
             {cta}
           </a>
         </div>
-        <ul className="flex flex-col gap-3 text-[14.5px]">
+        <ul className="flex flex-col gap-2.5 border-t border-[#111617]/[0.06] pt-4 text-[14.5px]">
           {features.map((f) => (
             <li key={f} className="flex gap-2.5">
               <svg
@@ -979,20 +1047,19 @@ function Pricing() {
   return (
     <section
       id="pricing"
-      className="mx-auto flex max-w-[1280px] scroll-mt-6 flex-col gap-10 px-5 pt-20 sm:px-6 sm:pt-32"
+      className="mx-auto flex max-w-[1280px] scroll-mt-6 flex-col gap-8 px-5 py-20 sm:px-6 sm:py-24"
     >
-      <div className="flex flex-wrap justify-between gap-6">
-        <h2 className={`${H2} max-w-[480px]`}>A plan for every inbox</h2>
-        <p className="max-w-[560px] text-[16.5px] leading-relaxed text-[#4A5557]">
-          Start free, forever. Premium adds unlimited accounts and summaries, describe-it search,
-          the file finder, quick replies, Send later and six background themes — on every iPhone and
-          Mac you own.
-        </p>
-      </div>
+      <div className="flex flex-wrap items-end justify-between gap-6">
+        <div className="flex max-w-[620px] flex-col gap-3">
+          <h2 className={H2}>A plan for every inbox</h2>
+          <p className="text-[16px] leading-relaxed text-[#4A5557]">
+            Start free, forever. Premium unlocks everything — on every iPhone and Mac you own.
+          </p>
+        </div>
       <div
         role="tablist"
         aria-label="Billing"
-        className="relative flex self-center rounded-xl border border-[#D5DCDC] p-1"
+        className="relative flex rounded-xl border border-[#D5DCDC] bg-white/60 p-1"
       >
         {(
           [
@@ -1005,14 +1072,15 @@ function Pricing() {
             role="tab"
             aria-selected={yearly === y}
             onClick={() => setYearly(y)}
-            className={`h-10 rounded-[9px] px-[18px] text-sm font-medium ${yearly === y ? "bg-[#111617] text-white" : "text-[#5B6669]"}`}
+            className={`h-10 rounded-[9px] px-[18px] text-sm font-medium ${yearly === y ? "bg-[#4A5560] text-white" : "text-[#5B6669]"}`}
           >
             {label}
           </button>
         ))}
-        <span className="absolute -right-3.5 -top-3 flex h-[22px] items-center rounded-full bg-[#111617] px-2 text-[11px] font-semibold text-white">
+        <span className="absolute -right-3.5 -top-3 flex h-[22px] items-center rounded-full bg-[#4A5560] px-2 text-[11px] font-semibold text-white">
           Save 16%
         </span>
+      </div>
       </div>
       <div className="grid items-start gap-5 md:grid-cols-3">
         <PlanCard
@@ -1085,7 +1153,7 @@ function Faq() {
   return (
     <section
       id="faq"
-      className="mx-auto flex max-w-[1280px] scroll-mt-6 flex-wrap gap-10 px-5 pt-20 sm:gap-12 sm:px-6 sm:pt-32"
+      className="mx-auto flex max-w-[1280px] scroll-mt-6 flex-wrap gap-10 px-5 py-16 sm:gap-12 sm:px-6 sm:py-24"
     >
       <div className="flex flex-[1_1_360px] flex-col gap-4 self-start lg:sticky lg:top-8">
         <h2 className={H2}>Questions before you switch</h2>
@@ -1302,25 +1370,27 @@ const MORE_ICONS: Record<string, string> = {
 
 function MoreFeatures() {
   return (
-    <section className="mx-auto flex max-w-[1280px] flex-col gap-12 px-5 pt-20 sm:px-6 sm:pt-32">
+    <section id="more" className="mx-auto flex max-w-[1280px] scroll-mt-6 flex-col gap-8 px-5 py-14 sm:px-6 sm:py-16">
       <div className="flex flex-wrap items-end justify-between gap-6">
-        <h2 className={`${H2} max-w-[620px]`}>Made for getting through it fast</h2>
+        <h2 className={H2}>Made for getting through it fast</h2>
         <p className="max-w-[480px] text-[16.5px] leading-relaxed text-[#4A5557]">
           Small things that add up to an inbox you finish, on iPhone and Mac.
         </p>
       </div>
-      <div className="grid gap-3 sm:grid-cols-2 sm:gap-5 lg:grid-cols-3">
+      <div className="grid gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3">
         {MORE.map(([title, body]) => (
-          <article key={title} className={`flex flex-col gap-3 rounded-[14px] p-5 sm:p-6 ${GLASS}`}>
-            <span className="flex h-10 w-10 items-center justify-center rounded-[10px] bg-[#4A5560]/[0.08] text-[#4A5560]">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-                <path d={MORE_ICONS[title] ?? "M5 12h14"} />
-              </svg>
+          <article key={title} className={`flex flex-col gap-2 rounded-[14px] px-5 py-4 ${GLASS}`}>
+            <span className="flex items-center gap-3">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[9px] bg-[#4A5560]/[0.08] text-[#4A5560]">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                  <path d={MORE_ICONS[title] ?? "M5 12h14"} />
+                </svg>
+              </span>
+              <h3 className="text-[16.5px] font-medium">{title}</h3>
             </span>
-            <h3 className="text-[17px] font-medium">{title}</h3>
             {title === "One-key shortcuts on Mac" ? (
               <div className="flex flex-col gap-2.5">
-                <p className="text-[15px] leading-relaxed text-[#4A5557]">
+                <p className="text-[14.5px] leading-relaxed text-[#4A5557]">
                   Every action has a key, shown right on its button.
                 </p>
                 <div className="flex flex-wrap gap-1.5">
@@ -1333,18 +1403,18 @@ function MoreFeatures() {
                 </div>
               </div>
             ) : (
-              <p className="text-[15px] leading-relaxed text-[#4A5557]">{body}</p>
+              <p className="text-[14.5px] leading-relaxed text-[#4A5557]">{body}</p>
             )}
           </article>
         ))}
       </div>
-      <div className={`flex flex-wrap items-center gap-8 rounded-[14px] p-6 sm:p-8 ${GLASS}`}>
-        <div className="flex max-w-[360px] flex-col gap-2">
+      <div className={`flex flex-wrap items-center gap-6 rounded-[14px] px-5 py-5 sm:px-6 lg:flex-nowrap lg:gap-10 ${GLASS}`}>
+        <div className="flex max-w-[380px] flex-col gap-1.5 lg:shrink-0">
           <span className="self-start rounded-full bg-[#111617] px-2.5 py-0.5 text-[11.5px] font-semibold text-white">
             Premium
           </span>
-          <h3 className="text-[22px] font-medium tracking-[-0.01em]">Six soft backgrounds</h3>
-          <p className="text-[15px] leading-relaxed text-[#4A5557]">
+          <h3 className="text-[19px] font-medium tracking-[-0.01em]">Six soft backgrounds</h3>
+          <p className="text-[14.5px] leading-relaxed text-[#4A5557]">
             Porcelain comes free. Premium adds Sage, Sky, Slate, Amber and Crimson — the same calm
             light from the corner, in your colour.
           </p>
@@ -1353,7 +1423,7 @@ function MoreFeatures() {
           {THEMES.map(([name, from, to, paid]) => (
             <li key={name} className="flex flex-col items-center gap-2">
               <span
-                className="h-16 w-full rounded-[10px] border border-[#C9D2D1]"
+                className="h-12 w-full rounded-[10px] border border-[#C9D2D1]"
                 style={{ background: `linear-gradient(200deg, ${from}, ${to})` }}
                 aria-hidden="true"
               />
@@ -1369,7 +1439,38 @@ function MoreFeatures() {
   );
 }
 
+/** In-page links (Features, Pricing, Get Mailbox…) glide so the section sits in the
+ *  middle of the screen; a section taller than the screen lines up with the top instead. */
+function useCentredSectionLinks() {
+  useEffect(() => {
+    const go = (id: string, smooth: boolean) => {
+      const el = document.getElementById(id);
+      if (!el) return false;
+      const r = el.getBoundingClientRect();
+      const top = r.height < window.innerHeight
+        ? window.scrollY + r.top - (window.innerHeight - r.height) / 2
+        : window.scrollY + r.top - 12;
+      window.scrollTo({ top: Math.max(0, top), behavior: smooth ? "smooth" : "auto" });
+      return true;
+    };
+    const onClick = (e: MouseEvent) => {
+      const a = (e.target as HTMLElement | null)?.closest?.("a");
+      const href = a?.getAttribute("href") ?? "";
+      const m = href.match(/^\/?#([\w-]+)$/);
+      if (!m || (href.startsWith("/") && window.location.pathname !== "/")) return;
+      if (go(m[1], true)) {
+        e.preventDefault();
+        history.replaceState(null, "", `#${m[1]}`);
+      }
+    };
+    document.addEventListener("click", onClick);
+    if (window.location.hash) setTimeout(() => go(window.location.hash.slice(1), false), 50);
+    return () => document.removeEventListener("click", onClick);
+  }, []);
+}
+
 function Index() {
+  useCentredSectionLinks();
   return (
     <div className={`min-h-screen font-sans text-[#111617] ${PAGE_BG}`}>
       <SiteHeader />
