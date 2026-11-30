@@ -872,7 +872,7 @@ struct SummaryToggle: View {
                         .foregroundStyle(Palette.blue)
                     Spacer()
                     Button {
-                        withAnimation(.spring(response: 0.35, dampingFraction: 0.9)) { open = false }
+                        withAnimation(.easeOut(duration: 0.2)) { open = false }
                     } label: {
                         HStack(spacing: 4) {
                             Text("Hide")
@@ -891,18 +891,22 @@ struct SummaryToggle: View {
                     .lineSpacing(3)
                     .foregroundStyle(Palette.ink)
                     .fixedSize(horizontal: false, vertical: true)
-                    .textSelection(.enabled)
             }
             .padding(.horizontal, 14)
             .padding(.top, 6)
             .padding(.bottom, 14)
             .frame(maxWidth: .infinity, alignment: .leading)
             .overlay(RoundedRectangle(cornerRadius: 7, style: .continuous).strokeBorder(outline, lineWidth: 1))
+            // Clicking anywhere on the open summary closes it, not just "Hide".
+            .contentShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
+            .onTapGesture { withAnimation(.easeOut(duration: 0.2)) { open = false } }
+            .accessibilityAddTraits(.isButton)
+            .accessibilityHint("Closes the summary")
             .transition(.asymmetric(insertion: .opacity.combined(with: .scale(scale: 0.97, anchor: .topLeading)),
                                     removal: .opacity))
         } else {
             Button {
-                withAnimation(.spring(response: 0.4, dampingFraction: 0.85)) { open = true }
+                withAnimation(.easeOut(duration: 0.24)) { open = true }
             } label: {
                 HStack(spacing: 7) {
                     Image(systemName: "text.alignleft").font(.system(size: 13, weight: .semibold))
