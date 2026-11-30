@@ -669,6 +669,8 @@ struct SettingsView: View {
                     }
                 }
 
+                section("Notifications") { NotificationSettingsRow() }
+
                 ruleSection("Always in Inbox", senders: model.inboxSenders, empty: "Senders you say yes to appear here.")
                 ruleSection("Always in Noise", senders: model.noiseSenders, empty: "Senders you send to Noise or unsubscribe from appear here.")
                 ruleSection("Blocked", senders: model.blockedSenders, empty: "No one yet. Blocked senders go straight to Spam.")
