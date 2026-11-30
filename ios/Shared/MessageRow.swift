@@ -346,6 +346,8 @@ struct UndoToast: View {
 
 struct EmptyState: View {
     let folder: MailFolder
+    /// The inbox tab that's open (Important, Alerts, Other); nil means All.
+    var category: MailCategory? = nil
 
     var body: some View {
         VStack(spacing: 18) {
@@ -367,6 +369,13 @@ struct EmptyState: View {
     }
 
     private var symbol: String {
+        if folder == .inbox, let category {
+            switch category {
+            case .important: return "star"
+            case .alert: return "creditcard"
+            default: return "bubble.left.and.bubble.right"
+            }
+        }
         switch folder {
         case .inbox: return "sun.max.fill"
         case .later: return "clock.fill"
@@ -378,6 +387,13 @@ struct EmptyState: View {
     }
 
     private var title: String {
+        if folder == .inbox, let category {
+            switch category {
+            case .important: return "Nothing important right now."
+            case .alert: return "No alerts."
+            default: return "Nothing else for now."
+            }
+        }
         switch folder {
         case .inbox: return "All caught up."
         case .later: return "Nothing snoozed."
@@ -389,6 +405,13 @@ struct EmptyState: View {
     }
 
     private var subtitle: String {
+        if folder == .inbox, let category {
+            switch category {
+            case .important: return "Emails that need a reply or come from people you know best show up here first."
+            case .alert: return "Bank, payment and security emails land here: charges, bills due and new sign-ins."
+            default: return "Everyday emails from people, nothing urgent, show up here."
+            }
+        }
         switch folder {
         case .inbox: return "Only people and money-or-security alerts make it here. Everything else waits in Noise."
         case .later: return "Swipe left on any email to bring it back when you’re ready."

@@ -62,7 +62,8 @@ struct RootView: View {
                                          onSearch: { text in
                                              search = text
                                              withAnimation(.easeOut(duration: 0.2)) { searching = true }
-                                         })
+                                         },
+                                         category: folder == .inbox ? category : nil)
                             }
                         }
                         .id(folder)
