@@ -10,8 +10,8 @@ export const TEAL = "#2E6B6A";
  * fade away so the eye goes to the one feature. The content inside is drawn at the app's real
  * sizes (390pt wide) and scaled down, so it matches what people actually see.
  */
-export function PhoneSlice({ label, height = 380, children }: { label: string; height?: number; children: ReactNode }) {
-  const W = 360; // shown width; the screen inside is 390pt wide, scaled to fit
+export function PhoneSlice({ label, height = 380, width = 360, children }: { label: string; height?: number; width?: number; children: ReactNode }) {
+  const W = width; // shown width; the screen inside is 390pt wide, scaled to fit
   const inner = W - 20;
   const scale = inner / 390;
   return (

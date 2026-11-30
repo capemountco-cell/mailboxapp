@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import { AppBand, AppRow, PhoneSlice } from "@/components/phone";
 import { GLASS, NIGHT, PAGE_BG, SiteFooter, SiteHeader } from "@/components/site";
@@ -257,7 +257,7 @@ function IphoneCard({ downloadKey, checking }: { downloadKey: string; checking: 
   return (
     <article className={`relative flex flex-col gap-8 overflow-hidden rounded-[14px] p-6 sm:col-span-2 sm:p-8 md:flex-row md:items-center md:gap-10 ${GLASS}`}>
       <div className="order-2 flex justify-center md:order-1">
-        <PhoneSlice label="Mailbox on iPhone: the Inbox" height={330}>
+        <PhoneSlice label="Mailbox on iPhone: the Inbox" height={300} width={300}>
           <div className="pt-[52px]">
             <AppBand>Today</AppBand>
             <AppRow time="9:41 AM" from="DocuSign" subject="Lease renewal, please sign" />
@@ -283,31 +283,25 @@ function IphoneCard({ downloadKey, checking }: { downloadKey: string; checking: 
             iPhone app for you, so there’s no file to find.
           </p>
         </div>
-        <ol className="flex flex-col gap-3">
-          <li className="flex flex-wrap items-center gap-3">
-            <Step n={1} />
-            <span className="min-w-0 flex-1 text-[15px] text-[#2A3335]">Get Sideload for your Mac</span>
-            <a href="/sideload" className="inline-flex h-11 items-center gap-2 rounded-[10px] border border-[#D5DCDC] bg-white px-4 text-[14.5px] font-medium hover:bg-[#F6F7F7]">
+        <ol className="flex flex-col gap-4">
+          <StepRow n={1} text="Get Sideload for your Mac">
+            <a href="/sideload" className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-[10px] border border-[#D5DCDC] bg-white px-4 text-[14.5px] font-medium hover:bg-[#F6F7F7] sm:w-auto">
               <img src="/sideload-icon.png" alt="" width={20} height={20} className="h-5 w-5 rounded-[5px]" />
               Download Sideload
             </a>
-          </li>
-          <li className="flex flex-wrap items-center gap-3">
-            <Step n={2} />
-            <span className="min-w-0 flex-1 text-[15px] text-[#2A3335]">Open it with your iPhone app ready to install</span>
+          </StepRow>
+          <StepRow n={2} text="Open it with your iPhone app ready to install">
             {downloadKey ? (
-              <a href={`sideload://open?k=${k}`} className="inline-flex h-11 items-center rounded-[10px] bg-[#111617] px-5 text-[14.5px] font-medium text-white hover:bg-[#263032]">
+              <a href={`sideload://open?k=${k}`} className="inline-flex h-11 w-full items-center justify-center rounded-[10px] bg-[#111617] px-5 text-[14.5px] font-medium text-white hover:bg-[#263032] sm:w-auto">
                 Open in Sideload
               </a>
             ) : (
               <span className="text-[13.5px] text-[#5B6669]">{checking ? "Getting it ready…" : "Use the link from your purchase"}</span>
             )}
-          </li>
-          <li className="flex flex-wrap items-center gap-3">
-            <Step n={3} />
-            <span className="min-w-0 flex-1 text-[15px] text-[#2A3335]">Plug in your iPhone and press Install Mailbox</span>
-          </li>
+          </StepRow>
+          <StepRow n={3} text="Plug in your iPhone and press Install Mailbox" />
         </ol>
+        <p className="text-[13.5px] text-[#5B6669] sm:hidden">Sideload runs on a Mac: open this page there to use these buttons.</p>
         {downloadKey && (
           <p className="text-[13.5px] text-[#5B6669]">
             Prefer AltStore or Sideloadly?{" "}
@@ -321,10 +315,16 @@ function IphoneCard({ downloadKey, checking }: { downloadKey: string; checking: 
   );
 }
 
-function Step({ n }: { n: number }) {
+/** One step: number, words, and its button. On a phone the button sits under the words at full
+ *  width; on wider screens it sits on the right. */
+function StepRow({ n, text, children }: { n: number; text: string; children?: ReactNode }) {
   return (
-    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-[#C9D2D1] bg-white text-[13px] font-semibold text-[#111617]">
-      {n}
-    </span>
+    <li className="grid grid-cols-[28px_minmax(0,1fr)] items-start gap-x-3 gap-y-2.5 sm:flex sm:items-center">
+      <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-[#C9D2D1] bg-white text-[13px] font-semibold text-[#111617]">
+        {n}
+      </span>
+      <span className="pt-[3px] text-[15px] leading-snug text-[#2A3335] sm:min-w-0 sm:flex-1 sm:pt-0">{text}</span>
+      {children && <div className="col-start-2 sm:shrink-0">{children}</div>}
+    </li>
   );
 }
