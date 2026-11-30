@@ -330,7 +330,7 @@ struct UndoToast: View {
         switch action.kind {
         case .archive: return "checkmark.circle.fill"
         case .trash: return "trash.fill"
-        case .spam: return "xmark.shield.fill"
+        case .spam: return "flag.fill"
         case .notSpam, .toInbox, .unsnooze: return "tray.fill"
         case .toNoise: return "tray.2.fill"
         case .snooze: return "clock.fill"
@@ -386,7 +386,7 @@ struct EmptyState: View {
         case .later: return "clock.fill"
         case .noise: return "tray.2"
         case .archive: return "checkmark"
-        case .spam: return "shield.lefthalf.filled"
+        case .spam: return "flag.fill"
         default: return folder.symbol
         }
     }

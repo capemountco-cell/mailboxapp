@@ -301,27 +301,27 @@ struct MacRootView: View {
     private var morePanel: some View {
         // Three columns spread across the width: places · sorted views · your plan.
         HStack(alignment: .top, spacing: 48) {
-            VStack(alignment: .leading, spacing: 6) {
+            VStack(alignment: .leading, spacing: 14) {
                 Text("Folders").font(.system(size: 12, weight: .medium)).foregroundStyle(Palette.ink2)
-                    .padding(.bottom, 4).staggered(0)
+                    .padding(.bottom, 2).staggered(0)
                 bigLink(.drafts, count: model.drafts.count).staggered(1)
                 bigLink(.folder(.spam), count: model.count(.spam)).staggered(2)
                 bigLink(.folder(.trash), count: 0).staggered(3)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: 14) {
                 Text("Sorted for you").font(.system(size: 12, weight: .medium)).foregroundStyle(Palette.ink2)
-                    .padding(.bottom, 4).staggered(1)
+                    .padding(.bottom, 2).staggered(1)
                 bigLink(.category(.important), count: model.count(.inbox, category: .important)).staggered(2)
                 bigLink(.category(.alert), count: model.count(.inbox, category: .alert)).staggered(3)
                 bigLink(.category(.everyday), count: model.count(.inbox, category: .everyday)).staggered(4)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            VStack(alignment: .leading, spacing: 12) {
+            VStack(alignment: .leading, spacing: 14) {
                 Text("Your plan").font(.system(size: 12, weight: .medium)).foregroundStyle(Palette.ink2)
                     .padding(.bottom, 2).staggered(2)
                 planCard.staggered(3)
-                HStack(spacing: 18) {
+                HStack(spacing: 28) {
                     SettingsLink { Text("Settings").font(.system(size: 14, weight: .medium)).foregroundStyle(Palette.ink) }
                         .buttonStyle(.plain)
                     Button { showMore = false; showAddAccount = true } label: {
@@ -329,13 +329,14 @@ struct MacRootView: View {
                     }
                     .buttonStyle(.plain)
                 }
+                .padding(.top, 4)
                 .staggered(4)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .padding(.horizontal, 64)
-        .padding(.top, 24)
-        .padding(.bottom, 32)
+        .padding(.top, 28)
+        .padding(.bottom, 36)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Self.menuWhite)
         .overlay(alignment: .bottom) { Rectangle().fill(Palette.hairline).frame(height: 1) }
@@ -349,6 +350,7 @@ struct MacRootView: View {
                 if count > 0 { Text("\(count)").font(.system(size: 14).monospacedDigit()).foregroundStyle(Palette.ink2) }
             }
             .foregroundStyle(place == item ? Palette.blue : Palette.ink)
+            .frame(height: 30, alignment: .leading)
             .contentShape(Rectangle())
         }
         .buttonStyle(PressableStyle(scale: 0.98))

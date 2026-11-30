@@ -563,7 +563,7 @@ extension MailFolder {
         case .later: return "clock.fill"
         case .noise: return "tray.2.fill"
         case .archive: return "checkmark.circle.fill"
-        case .spam: return "xmark.shield.fill"
+        case .spam: return "flag.fill"
         case .trash: return "trash.fill"
         case .sent: return "paperplane.fill"
         }
@@ -576,7 +576,7 @@ extension MailFolder {
         case .later: return "clock"
         case .noise: return "square.stack.3d.up"
         case .archive: return "archivebox"
-        case .spam: return "xmark.shield"
+        case .spam: return "flag"
         case .trash: return "trash"
         case .sent: return "paperplane"
         }
@@ -588,7 +588,7 @@ extension MailFolder {
         case .later: return "clock.fill"
         case .noise: return "square.stack.3d.up.fill"
         case .archive: return "archivebox.fill"
-        case .spam: return "xmark.shield.fill"
+        case .spam: return "flag.fill"
         case .trash: return "trash.fill"
         case .sent: return "paperplane.fill"
         }
@@ -612,7 +612,7 @@ extension MailCategory {
         case .everyday: return "bubble.left.and.bubble.right.fill"
         case .newsletter: return "newspaper.fill"
         case .receipt: return "bag.fill"
-        case .spam: return "xmark.shield.fill"
+        case .spam: return "flag.fill"
         }
     }
 }

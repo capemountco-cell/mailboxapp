@@ -258,7 +258,7 @@ struct MessageDetail: View {
                 moreMenu(m)
                 Rectangle().fill(Palette.hairline).frame(width: 1, height: 22).padding(.horizontal, 4)
                 // Risky actions live alone at the far end.
-                iconButton(m.folder == .spam ? "checkmark.shield" : "xmark.shield", tint: Palette.ink,
+                iconButton(m.folder == .spam ? "flag.slash" : "flag", tint: Palette.ink,
                            help: m.folder == .spam ? "Not spam" : "Mark as spam") {
                     model.perform(m.folder == .spam ? .notSpam : .spam, on: m); close()
                 }

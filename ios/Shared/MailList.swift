@@ -203,7 +203,7 @@ struct MailList: View {
         } else if folder != .spam {
             Button { onSnooze(m) } label: { Label("Later", systemImage: "clock.fill") }
                 .tint(Palette.snooze)
-            Button { model.perform(.spam, on: m) } label: { Label("Spam", systemImage: "xmark.shield.fill") }
+            Button { model.perform(.spam, on: m) } label: { Label("Spam", systemImage: "flag.fill") }
                 .tint(Palette.list)
         } else {
             Button(role: .destructive) { model.perform(.trash, on: m) } label: { Label("Trash", systemImage: "trash.fill") }
@@ -238,7 +238,7 @@ struct MailList: View {
         if m.folder == .spam {
             Button { model.perform(.notSpam, on: m) } label: { Label("Not Spam", systemImage: "tray") }
         } else {
-            Button { model.perform(.spam, on: m) } label: { Label("Spam — block sender", systemImage: "xmark.shield") }
+            Button { model.perform(.spam, on: m) } label: { Label("Spam — block sender", systemImage: "flag") }
         }
         Button(role: .destructive) { model.perform(.trash, on: m) } label: { Label("Delete", systemImage: "trash") }
         if folder != .trash {
