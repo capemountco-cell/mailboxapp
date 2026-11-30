@@ -717,27 +717,93 @@ struct SearchField: View {
     }
 }
 
+/// Something the person has to act on. Connection blips never become one of these.
+struct SyncProblem: Equatable {
+    var title: String
+    var detail: String?
+    var fixInSettings: Bool
+}
+
+/// A calm white card, shown only when there's something to do.
 struct ProblemBanner: View {
-    let text: String
+    let problem: SyncProblem
+    let fix: () -> Void
     let dismiss: () -> Void
 
     var body: some View {
-        HStack(alignment: .top, spacing: 10) {
-            Image(systemName: "wifi.exclamationmark").foregroundStyle(Palette.snooze)
-            Text(text).font(.system(.footnote, weight: .medium)).foregroundStyle(Palette.ink)
-                .fixedSize(horizontal: false, vertical: true)
-            Spacer()
-            Button(action: dismiss) {
-                Image(systemName: "xmark").font(.system(size: 12, weight: .bold)).foregroundStyle(Palette.ink2)
-                    .frame(width: 44, height: 44)
+        HStack(spacing: 12) {
+            Image(systemName: problem.fixInSettings ? "lock" : "arrow.uturn.backward")
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(Color(hex: 0x9A5418))
+                .frame(width: 30, height: 30)
+                .background(Color(hex: 0xFBEFE3), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+            VStack(alignment: .leading, spacing: 1) {
+                Text(problem.title).font(.system(size: 13.5, weight: .semibold)).foregroundStyle(Palette.ink)
+                    .fixedSize(horizontal: false, vertical: true)
+                if let detail = problem.detail {
+                    Text(detail).font(.system(size: 12)).foregroundStyle(Palette.ink2).lineLimit(1)
+                }
             }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Dismiss")
+            Spacer(minLength: 4)
+            if problem.fixInSettings {
+                Button(action: fix) {
+                    Text("Fix").font(.system(size: 13, weight: .semibold)).foregroundStyle(.white)
+                        .padding(.horizontal, 12).frame(height: 32)
+                        .background(Palette.ink, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+                }
+                .buttonStyle(PressableStyle())
+            } else {
+                Button(action: dismiss) {
+                    Image(systemName: "xmark").font(.system(size: 11, weight: .bold)).foregroundStyle(Palette.ink2)
+                        .frame(width: 32, height: 32)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Dismiss")
+            }
         }
-        .padding(.leading, 14)
-        .background(Palette.snooze.opacity(0.14), in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+        .padding(.vertical, 10).padding(.leading, 12).padding(.trailing, 10)
+        .background(.white, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 7, style: .continuous).stroke(Palette.hairline, lineWidth: 1))
+        .shadow(color: Color(hex: 0x102828).opacity(0.06), radius: 6, y: 3)
         .padding(.horizontal, Metrics.gutter)
         .padding(.bottom, 8)
+        .transition(.move(edge: .top).combined(with: .opacity))
+    }
+}
+
+/// One quiet grey line when the server has been out of reach for a while. Tap to check again.
+struct OfflineLine: View {
+    @Environment(MailboxModel.self) private var model
+
+    var body: some View {
+        Button { Task { await model.refresh() } } label: {
+            HStack(spacing: 6) {
+                Image(systemName: "wifi.slash").font(.system(size: 11, weight: .semibold))
+                Text(label).font(.system(size: 12.5, weight: .medium))
+                if model.isSyncing {
+                    ProgressView().controlSize(.mini)
+                } else {
+                    Image(systemName: "arrow.clockwise").font(.system(size: 11, weight: .bold)).foregroundStyle(Palette.blue)
+                }
+            }
+            .foregroundStyle(Palette.ink2)
+            .frame(height: 28)
+            .padding(.horizontal, 10)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("\(label). Check again")
+        .frame(maxWidth: .infinity)
+        .padding(.bottom, 4)
+        .transition(.opacity)
+    }
+
+    private var label: String {
+        guard let last = model.lastSync else { return "Offline · trying again" }
+        let when = Calendar.current.isDateInToday(last)
+            ? last.formatted(date: .omitted, time: .shortened)
+            : last.formatted(.dateTime.month(.abbreviated).day().hour().minute())
+        return "Offline · last checked \(when)"
     }
 }
 

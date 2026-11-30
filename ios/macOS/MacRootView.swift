@@ -57,6 +57,7 @@ enum ListFilter: Hashable, CaseIterable {
 /// one short move away (Fitts's law). Below, one sheet: the list and the open email.
 struct MacRootView: View {
     @Environment(MailboxModel.self) private var model
+    @Environment(\.openSettings) private var openSettings
     @State private var place: SidebarItem = .folder(.inbox)
     @State private var filter: ListFilter = .all
     @State private var selection: String?
@@ -583,8 +584,12 @@ struct MacRootView: View {
             .padding(.top, 20)
             .padding(.bottom, 4)
 
+            if model.isOffline {
+                OfflineLine()
+            }
             if let problem = model.syncProblem {
-                ProblemBanner(text: problem) { model.syncProblem = nil }
+                ProblemBanner(problem: problem, fix: { model.syncProblem = nil; openSettings() },
+                              dismiss: { withAnimation(.snappy) { model.syncProblem = nil } })
             }
             UsageBanner(onUpgrade: { showPlans = true })
                 .padding(.horizontal, 16)

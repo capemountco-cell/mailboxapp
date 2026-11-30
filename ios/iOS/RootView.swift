@@ -33,8 +33,12 @@ struct RootView: View {
                     CategoryBar(category: $category)
                 }
                 VStack(spacing: 0) {
+                    if model.isOffline {
+                        OfflineLine().padding(.top, 8)
+                    }
                     if let problem = model.syncProblem {
-                        ProblemBanner(text: problem) { model.syncProblem = nil }
+                        ProblemBanner(problem: problem, fix: { model.syncProblem = nil; showSettings = true },
+                                      dismiss: { withAnimation(.snappy) { model.syncProblem = nil } })
                             .padding(.top, 12)
                     }
                     UsageBanner(onUpgrade: { showPlans = true })

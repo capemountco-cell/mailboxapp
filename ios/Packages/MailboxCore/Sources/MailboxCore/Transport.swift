@@ -11,7 +11,7 @@ public enum MailError: Error, LocalizedError, Equatable, Sendable {
 
     public var errorDescription: String? {
         switch self {
-        case .connectionFailed(let why): return "Couldn’t reach the mail server. \(why)"
+        case .connectionFailed: return "Couldn’t reach the mail server. Check your connection and try again."
         case .connectionClosed: return "The mail server closed the connection."
         case .timeout: return "The mail server took too long to answer."
         case .authenticationFailed:
@@ -111,8 +111,12 @@ public final class StreamTaskTransport: NSObject, MailTransport, @unchecked Send
         guard let task else { throw MailError.connectionClosed }
         try await withCheckedThrowingContinuation { (cont: CheckedContinuation<Void, Error>) in
             task.write(data, timeout: timeout) { error in
-                if let error { cont.resume(throwing: MailError.connectionFailed(error.localizedDescription)) }
-                else { cont.resume() }
+                if let error {
+                    let ns = error as NSError
+                    if ns.code == NSURLErrorTimedOut || (ns.domain == NSPOSIXErrorDomain && ns.code == Int(ETIMEDOUT)) {
+                        cont.resume(throwing: MailError.timeout)
+                    } else { cont.resume(throwing: MailError.connectionFailed(error.localizedDescription)) }
+                } else { cont.resume() }
             }
         }
     }
@@ -123,7 +127,9 @@ public final class StreamTaskTransport: NSObject, MailTransport, @unchecked Send
             task.readData(ofMinLength: 1, maxLength: 256 * 1024, timeout: timeout) { data, atEOF, error in
                 if let error {
                     let ns = error as NSError
-                    if ns.code == NSURLErrorTimedOut { cont.resume(throwing: MailError.timeout) }
+                    if ns.code == NSURLErrorTimedOut || (ns.domain == NSPOSIXErrorDomain && ns.code == Int(ETIMEDOUT)) {
+                        cont.resume(throwing: MailError.timeout)
+                    }
                     else { cont.resume(throwing: MailError.connectionFailed(error.localizedDescription)) }
                 } else if let data, !data.isEmpty {
                     cont.resume(returning: data)
