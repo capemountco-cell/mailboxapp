@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { Children, isValidElement, useEffect, useState, type ReactElement, type ReactNode } from "react";
+import { Children, isValidElement, useEffect, useLayoutEffect, useRef, useState, type ReactElement, type ReactNode } from "react";
 
 import { GLASS, Logo, NIGHT, PAGE_BG, SiteHeader } from "@/components/site";
 
@@ -81,6 +81,48 @@ function DayBand({ children, h = 24 }: { children: ReactNode; h?: number }) {
   );
 }
 
+/**
+ * The Mac window is always drawn at its desktop size, then scaled to fit. On a phone it shows
+ * one section of it, the open email with its summary, large enough to read, instead of the
+ * whole window in miniature or a cramped single column.
+ */
+const WINDOW_W = 1192;
+const WINDOW_H = 492;
+const READER_X = 400; // where the reading pane starts in the window
+function ScaledWindow() {
+  const box = useRef<HTMLDivElement>(null);
+  const [fit, setFit] = useState<{ scale: number; x: number; w: number } | null>(null);
+  useLayoutEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    const measure = () => {
+      const width = el.clientWidth;
+      const narrow = width < 720;
+      const w = narrow ? WINDOW_W - READER_X : WINDOW_W;
+      setFit({ scale: Math.min(1, width / w), x: narrow ? READER_X : 0, w });
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  const w = fit?.w ?? WINDOW_W;
+  return (
+    <div
+      ref={box}
+      className="relative -mb-16 w-full overflow-hidden rounded-[10px] border border-[#E4E6E6] bg-white shadow-[0_40px_100px_-30px_rgba(0,0,0,0.5)] sm:-mb-36"
+      style={{ aspectRatio: `${w} / ${WINDOW_H}` }}
+    >
+      <div
+        className={`absolute left-0 top-0 origin-top-left ${fit ? "" : "invisible"}`}
+        style={{ width: WINDOW_W, transform: `scale(${fit?.scale ?? 1}) translateX(${-(fit?.x ?? 0)}px)` }}
+      >
+        <MacWindow />
+      </div>
+    </div>
+  );
+}
+
 /** The current Mac app: top bar with Write and plain-word places, dense list, labelled reader. */
 function MacWindow() {
   return (
@@ -102,13 +144,13 @@ function MacWindow() {
           </span>
         </span>
         <span className="flex flex-1 items-center justify-center gap-1 text-[12.5px]">
-          <span className="hidden px-2.5 py-1.5 text-[#3C4749] sm:inline">Later</span>
+          <span className="px-2.5 py-1.5 text-[#3C4749]">Later</span>
           <span className="flex items-center gap-1.5 rounded-[7px] bg-[#4A5560] px-3 py-1.5 font-semibold text-white">
             Inbox
             <span className="rounded-[5px] bg-white/25 px-1.5 text-[10.5px] font-bold">13</span>
           </span>
-          <span className="hidden px-2.5 py-1.5 text-[#3C4749] sm:inline">Sent</span>
-          <span className="hidden px-2.5 py-1.5 text-[#3C4749] sm:inline">More ⌄</span>
+          <span className="px-2.5 py-1.5 text-[#3C4749]">Sent</span>
+          <span className="px-2.5 py-1.5 text-[#3C4749]">More ⌄</span>
         </span>
         <span className="flex items-center gap-1.5">
           <svg width="16" height="16" viewBox="0 0 20 20" aria-hidden>
@@ -121,7 +163,7 @@ function MacWindow() {
         </span>
       </div>
       <div className="flex h-[440px]">
-        <div className="flex w-full shrink-0 flex-col border-r border-[#C9D2D1] sm:w-[400px]">
+        <div className="flex w-[400px] shrink-0 flex-col border-r border-[#C9D2D1]">
           <div className="px-3 py-2.5">
             <span className="flex h-8 items-center gap-2 rounded-[5px] border border-[#C9D2D1] px-2.5 text-xs text-[#4A5557]">
               <SearchGlyph /> Describe an email or file…
@@ -139,7 +181,7 @@ function MacWindow() {
           <MacRow time="4:40 PM" from="QuiverAI" subject="Your payment went through" read />
           <MacRow time="11:10 AM" from="Lovable" subject="Your verification code" read />
         </div>
-        <div className="hidden min-w-0 flex-1 flex-col sm:flex">
+        <div className="flex min-w-0 flex-1 flex-col">
           <div className="flex h-[46px] items-center gap-1.5 border-b border-[#C9D2D1] px-4 text-xs">
             {[
               ["Archive", "E"],
@@ -534,9 +576,7 @@ function Hero() {
             </div>
           </div>
         </div>
-        <div className="-mb-28 overflow-hidden rounded-[10px] border border-[#E4E6E6] bg-white shadow-[0_40px_100px_-30px_rgba(0,0,0,0.5)] sm:-mb-36">
-          <MacWindow />
-        </div>
+        <ScaledWindow />
       </div>
     </section>
   );
@@ -1563,7 +1603,7 @@ const TRUST: [string, string, string][] = [
 /** One calm band under the hero: three promises, then the email services it works with. */
 function TrustAndProviders() {
   return (
-    <section className="mx-auto max-w-[1280px] px-5 pt-40 sm:px-6 sm:pt-56">
+    <section className="mx-auto max-w-[1280px] px-5 pt-28 sm:px-6 sm:pt-56">
       <div className={`flex flex-col overflow-hidden rounded-[20px] ${GLASS}`}>
         <ul className="grid grid-cols-3 divide-x divide-[#111617]/[0.07]">
           {TRUST.map(([t, sub, d]) => (
