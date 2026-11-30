@@ -24,6 +24,8 @@ struct CompactRow: View {
     /// The row you are on: a solid teal bar with white text (BlackBerry-style highlight), easy to see in any light.
     var selected = false
     @Environment(MailboxModel.self) private var model
+    /// Small icons at the end of a row (bank, bill due, package, sign, important). Off unless turned on in Settings.
+    @AppStorage("showRowIcons") private var showRowIcons = false
 
     private var timeText: String {
         if message.folder == .later, let until = message.snoozedUntil { return Formatters.wake(until) }
@@ -72,11 +74,11 @@ struct CompactRow: View {
             if let first = message.attachments?.first {
                 FileTypeBadge(kind: first.kind)
             }
-            if let icon = message.actionGlyph {
+            if showRowIcons, let icon = message.actionGlyph {
                 Glyph(icon.name, size: 15).foregroundStyle(selected ? .white : Palette.importantInk)
                     .accessibilityElement()
                     .accessibilityLabel(icon.label)
-            } else if message.category == .important && !message.isRead {
+            } else if showRowIcons && message.category == .important && !message.isRead {
                 Glyph("mb-important", size: 13).foregroundStyle(selected ? .white : Palette.importantInk)
                     .accessibilityElement()
                     .accessibilityLabel("Important")
