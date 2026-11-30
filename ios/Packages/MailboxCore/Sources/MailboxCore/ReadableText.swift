@@ -20,6 +20,9 @@ public enum ReadableText {
         case list([[Run]])
         case code(String)
         case divider
+        /// The small print at the bottom: legal links, social links, the sender's address.
+        /// Each item is one line; links that sat on their own lines are gathered onto one line.
+        case footer([[Run]])
     }
 
     public static func blocks(from raw: String) -> [Block] {
@@ -83,7 +86,73 @@ public enum ReadableText {
                 out.append(.paragraph(r))
             }
         }
-        return out
+        return gatherFooter(out)
+    }
+
+    // MARK: - Footer
+
+    private static let footerWords = [
+        "unsubscribe", "©", "(c)", "copyright", "all rights reserved", "privacy policy", "terms of service",
+        "email preferences", "inc", "incorporated", "llc", "ltd", "gmbh", "corporation",
+        "street", "ave", "avenue", "suite", "blvd", "usa", "you received this", "view in browser",
+        "twitter", "instagram", "facebook", "youtube", "linkedin", "tiktok",
+    ]
+
+    /// Footer lines are short and are either only links, or carry small-print words
+    /// (company name, address, unsubscribe, ©, social networks).
+    static func isFooterLike(_ block: Block) -> Bool {
+        let runs: [Run]
+        switch block {
+        case .paragraph(let r): runs = r
+        case .heading(let h): runs = [Run(h)]
+        case .divider: return true
+        default: return false
+        }
+        let text = runs.map(\.text).joined()
+        guard text.count <= 220, !text.hasSuffix("?") else { return false }
+        let plain = runs.filter { $0.url == nil }.map(\.text).joined()
+        let linkOnly = runs.contains { $0.url != nil }
+            && plain.allSatisfy { !($0.isLetter || $0.isNumber) }
+        if linkOnly { return true }
+        let words = Set(text.lowercased()
+            .split(whereSeparator: { !($0.isLetter || $0.isNumber || $0 == "©" || $0 == ".") })
+            .map { $0.trimmingCharacters(in: CharacterSet(charactersIn: ".")) })
+        let lower = text.lowercased()
+        return footerWords.contains { w in w.contains(" ") || w == "©" ? lower.contains(w) : words.contains(w) }
+    }
+
+    /// Moves the run of footer-like blocks at the end of an email into one `.footer` block.
+    static func gatherFooter(_ blocks: [Block]) -> [Block] {
+        var start = blocks.count
+        while start > 0, isFooterLike(blocks[start - 1]) { start -= 1 }
+        // Leave short emails alone, and never turn the whole email into a footer.
+        guard start < blocks.count, start > 0 else { return blocks }
+        var lines: [[Run]] = []
+        var pendingLinks: [Run] = []
+        func flushLinks() {
+            if !pendingLinks.isEmpty { lines.append(pendingLinks); pendingLinks = [] }
+        }
+        for block in blocks[start...] {
+            let runs: [Run]
+            switch block {
+            case .paragraph(let r): runs = r
+            case .heading(let h): runs = [Run(h)]
+            default: continue
+            }
+            let links = runs.filter { $0.url != nil }
+            let plain = runs.filter { $0.url == nil }.map(\.text).joined()
+            if !links.isEmpty, plain.allSatisfy({ !($0.isLetter || $0.isNumber) }) {
+                for l in links {
+                    if !pendingLinks.isEmpty { pendingLinks.append(Run("  ·  ")) }
+                    pendingLinks.append(l)
+                }
+            } else {
+                flushLinks()
+                lines.append(runs)
+            }
+        }
+        flushLinks()
+        return Array(blocks[..<start]) + (lines.isEmpty ? [] : [.footer(lines)])
     }
 
     // MARK: - Pieces
