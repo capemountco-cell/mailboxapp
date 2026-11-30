@@ -22,7 +22,7 @@ enum SidebarItem: Hashable {
     var title: String {
         switch self {
         case .folder(let f): return f.title
-        case .category(let c): return c.title
+        case .category(let c): return c.shortTitle
         case .drafts: return "Drafts"
         }
     }
@@ -91,10 +91,10 @@ struct MacRootView: View {
             .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(Palette.ink.opacity(0.12)))
             .shadow(color: Color(hex: 0x102828).opacity(0.14), radius: 30, y: 16)
             .padding([.horizontal, .bottom], 12)
-            .blur(radius: showMore ? 3 : 0)
+            .blur(radius: showMore ? 14 : 0)
             .overlay {
                 if showMore {
-                    Color.black.opacity(0.06)
+                    Color.white.opacity(0.25)
                         .padding([.horizontal, .bottom], 8)
                         .contentShape(Rectangle())
                         .onTapGesture { withAnimation(.easeOut(duration: 0.15)) { showMore = false } }
@@ -102,8 +102,7 @@ struct MacRootView: View {
             }
             if showMore {
                 morePanel
-                    .padding(.horizontal, 8)
-                    .transition(.move(edge: .top).combined(with: .opacity))
+                    .transition(.opacity)
             }
             }
         }
@@ -222,28 +221,22 @@ struct MacRootView: View {
         return Button { place = item } label: {
             HStack(spacing: 7) {
                 Text(item.title)
-                    .font(.system(size: 14.5, weight: selected ? .semibold : .medium))
-                    .foregroundStyle(selected ? Palette.ink : Color(hex: 0x4A4950))
+                    .font(.system(size: 14.5, weight: selected ? .semibold : .regular))
+                    .foregroundStyle(selected ? Palette.ink : Color(hex: 0x3C4749))
                 if count > 0 {
-                    if highlightCount {
-                        Text("\(count)")
-                            .font(.system(size: 11.5, weight: .bold))
-                            .foregroundStyle(.white)
-                            .padding(.horizontal, 6)
-                            .frame(minHeight: 18)
-                            .background(Palette.blue, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-                    } else {
-                        Text("\(count)").font(.system(size: 12)).foregroundStyle(Palette.ink2)
-                    }
+                    Text("\(count)")
+                        .font(.system(size: 12.5, weight: highlightCount ? .semibold : .regular).monospacedDigit())
+                        .foregroundStyle(highlightCount ? Palette.blue : Palette.ink2)
+                        .contentTransition(.numericText())
                 }
             }
-            .padding(.horizontal, 18)
+            // Plain words like apple.com's bar; the place you're in is darker with a short line under it.
+            .padding(.horizontal, 14)
             .frame(height: 42)
-            .background {
+            .overlay(alignment: .bottom) {
                 if selected {
-                    RoundedRectangle(cornerRadius: 6, style: .continuous).fill(Palette.paper)
-                        .overlay(RoundedRectangle(cornerRadius: 6, style: .continuous).strokeBorder(Palette.hairlineStrong))
-                        .shadow(color: .black.opacity(0.05), radius: 1, y: 1)
+                    Capsule().fill(Palette.ink).frame(width: 18, height: 2).offset(y: -4)
+                        .transition(.opacity)
                 }
             }
             .contentShape(Rectangle())
@@ -263,17 +256,16 @@ struct MacRootView: View {
         Button { withAnimation(.easeOut(duration: 0.18)) { showMore.toggle() } } label: {
             HStack(spacing: 6) {
                 Text(moreSelected ? place.title : "More")
-                    .font(.system(size: 14.5, weight: moreSelected ? .semibold : .medium))
-                    .foregroundStyle(moreSelected ? Palette.ink : Color(hex: 0x4A4950))
+                    .font(.system(size: 14.5, weight: moreSelected || showMore ? .semibold : .regular))
+                    .foregroundStyle(moreSelected || showMore ? Palette.ink : Color(hex: 0x3C4749))
                 Image(systemName: showMore ? "chevron.up" : "chevron.down").font(.system(size: 11, weight: .bold))
                     .foregroundStyle(Palette.ink2)
             }
-            .padding(.horizontal, 16)
+            .padding(.horizontal, 14)
             .frame(height: 42)
-            .background {
-                if moreSelected || showMore {
-                    RoundedRectangle(cornerRadius: 6, style: .continuous).fill(Palette.paper)
-                        .overlay(RoundedRectangle(cornerRadius: 6, style: .continuous).strokeBorder(Palette.hairlineStrong))
+            .overlay(alignment: .bottom) {
+                if moreSelected {
+                    Capsule().fill(Palette.ink).frame(width: 18, height: 2).offset(y: -4)
                 }
             }
             .overlay(alignment: .topTrailing) {
@@ -287,58 +279,56 @@ struct MacRootView: View {
     }
 
     /// One wide panel under the top band (like Mr Clean's menus): big rows, three columns.
+    /// Like apple.com's menu: the page blurs away and plain words arrive one after another.
+    /// Big links for places, a quieter column for the sorted views. No boxes or icons.
     private var morePanel: some View {
-        HStack(alignment: .top, spacing: 40) {
-            VStack(alignment: .leading, spacing: 2) {
-                panelHeader("Folders")
-                panelRow(.drafts, symbol: "pencil.line", tint: Palette.ink, count: model.drafts.count)
-                panelRow(.folder(.spam), symbol: "xmark.shield", tint: Palette.ink, count: model.count(.spam))
-                panelRow(.folder(.trash), symbol: "trash", tint: Palette.ink, count: 0)
+        HStack(alignment: .top, spacing: 64) {
+            VStack(alignment: .leading, spacing: 6) {
+                bigLink(.drafts, count: model.drafts.count).staggered(0)
+                bigLink(.folder(.spam), count: model.count(.spam)).staggered(1)
+                bigLink(.folder(.trash), count: 0).staggered(2)
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .staggered(0)
-            VStack(alignment: .leading, spacing: 2) {
-                panelHeader("Sorted for you")
-                panelRow(.category(.important), symbol: "star", tint: Palette.trash, count: model.count(.inbox, category: .important))
-                panelRow(.category(.alert), symbol: "creditcard", tint: Palette.archive, count: model.count(.inbox, category: .alert))
-                panelRow(.category(.everyday), symbol: "person.2", tint: Palette.blue, count: model.count(.inbox, category: .everyday))
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .staggered(1)
             VStack(alignment: .leading, spacing: 10) {
-                panelHeader("Your plan")
-                planCard
-                HStack(spacing: 8) {
-                    SettingsLink {
-                        Label("Settings", systemImage: "gearshape")
-                            .font(.system(size: 14, weight: .medium))
-                            .foregroundStyle(Palette.ink)
-                            .padding(.horizontal, 12)
-                            .frame(height: 40)
-                            .background(Palette.raised, in: RoundedRectangle(cornerRadius: 5, style: .continuous))
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    Button { showMore = false; showAddAccount = true } label: {
-                        Label("Add account", systemImage: "plus")
-                            .font(.system(size: 14, weight: .medium))
-                            .foregroundStyle(Palette.ink)
-                            .padding(.horizontal, 12)
-                            .frame(height: 40)
-                            .background(Palette.raised, in: RoundedRectangle(cornerRadius: 5, style: .continuous))
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                }
+                Text("Sorted for you").font(.system(size: 12, weight: .medium)).foregroundStyle(Palette.ink2)
+                    .staggered(1)
+                smallLink(.category(.important), count: model.count(.inbox, category: .important)).staggered(2)
+                smallLink(.category(.alert), count: model.count(.inbox, category: .alert)).staggered(3)
+                smallLink(.category(.everyday), count: model.count(.inbox, category: .everyday)).staggered(4)
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .staggered(2)
+            .padding(.top, 6)
+            Spacer(minLength: 0)
         }
-        .padding(.horizontal, 30)
-        .padding(.vertical, 26)
-        .background(Palette.paper, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 7, style: .continuous).strokeBorder(Palette.hairline))
-        .shadow(color: .black.opacity(0.10), radius: 20, y: 12)
+        .padding(.horizontal, 96)
+        .padding(.top, 26)
+        .padding(.bottom, 34)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(.regularMaterial)
+        .background(Color.white.opacity(0.55))
+        .overlay(alignment: .bottom) { Rectangle().fill(Palette.hairline).frame(height: 1) }
+    }
+
+    private func bigLink(_ item: SidebarItem, count: Int) -> some View {
+        Button { place = item; withAnimation(.easeOut(duration: 0.15)) { showMore = false } } label: {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Text(item.title).font(.system(size: 26, weight: .semibold)).tracking(-0.4)
+                if count > 0 { Text("\(count)").font(.system(size: 14).monospacedDigit()).foregroundStyle(Palette.ink2) }
+            }
+            .foregroundStyle(place == item ? Palette.blue : Palette.ink)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(PressableStyle(scale: 0.98))
+    }
+
+    private func smallLink(_ item: SidebarItem, count: Int) -> some View {
+        Button { place = item; withAnimation(.easeOut(duration: 0.15)) { showMore = false } } label: {
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                Text(item.title).font(.system(size: 15, weight: .medium))
+                if count > 0 { Text("\(count)").font(.system(size: 12.5).monospacedDigit()).foregroundStyle(Palette.ink2) }
+            }
+            .foregroundStyle(place == item ? Palette.blue : Palette.ink)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
     }
 
     private var planCard: some View {
