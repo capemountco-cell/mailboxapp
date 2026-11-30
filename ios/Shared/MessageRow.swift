@@ -21,11 +21,11 @@ struct CompactRow: View {
     static let rowHeight: CGFloat = 34
     #endif
     let message: MailMessage
-    /// The row you are on: a white card with a thin theme-coloured outline; the text keeps its normal colours.
+    /// The row you are on: a white card with a theme-coloured outline; the text keeps its normal colours.
     var selected = false
     @AppStorage(BackgroundTheme.storageKey) private var themeRaw = BackgroundTheme.porcelain.rawValue
     @AppStorage("mailboxPremium") private var premium = false
-    private var accent: Color { Color(hex: BackgroundTheme.effective(themeRaw, premium: premium).focus) }
+    private var accent: Color { Color(hex: BackgroundTheme.effective(themeRaw, premium: premium).selection) }
     @Environment(MailboxModel.self) private var model
     /// Small icons at the end of a row (bank, bill due, package, sign, important). Off unless turned on in Settings.
     @AppStorage("showRowIcons") private var showRowIcons = false

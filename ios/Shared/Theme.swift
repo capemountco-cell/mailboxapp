@@ -157,6 +157,19 @@ enum BackgroundTheme: String, CaseIterable, Identifiable {
         }
     }
 
+    /// The outline and faint tint of the email you're on in the list: a clear colour from the theme.
+    /// Porcelain is grey, so it borrows the app's teal; the others use their own colour.
+    var selection: UInt32 {
+        switch self {
+        case .porcelain: return 0x2E6B6A
+        case .sage:      return 0x3F7A47
+        case .sky:       return 0x2D7480
+        case .slate:     return 0x3E6A9E
+        case .amber:     return 0xB87318
+        case .crimson:   return 0xB34A3F
+        }
+    }
+
     /// What actually shows: a paid theme falls back to Porcelain without Premium (the choice is kept for when it returns).
     static func effective(_ raw: String, premium: Bool) -> BackgroundTheme {
         let chosen = BackgroundTheme(rawValue: raw) ?? .porcelain
