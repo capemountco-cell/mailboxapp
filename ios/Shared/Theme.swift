@@ -164,6 +164,67 @@ enum BackgroundTheme: String, CaseIterable, Identifiable {
     }
 }
 
+/// The one Send button used everywhere: same size in every state, so nothing jumps.
+/// Empty: quiet and clearly unavailable. Ready: solid black. Sending: black with "Sending…".
+struct SendButton: View {
+    let enabled: Bool
+    let sending: Bool
+    let action: () -> Void
+
+    var body: some View {
+        let live = enabled || sending
+        Button(action: action) {
+            HStack(spacing: 7) {
+                if sending {
+                    ProgressView().controlSize(.mini).tint(.white)
+                    Text("Sending…")
+                } else {
+                    Text("Send")
+                    KeyCap("⌘↩", dark: live)
+                }
+            }
+            .font(.system(size: 13.5, weight: .semibold))
+            .foregroundStyle(live ? Color.white : Palette.ink3)
+            .padding(.horizontal, 14)
+            .frame(minWidth: 96)
+            .frame(height: 34)
+            .background(live ? Palette.ink : Palette.ink.opacity(0.06),
+                        in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+            .contentShape(Rectangle())
+            .animation(.easeOut(duration: 0.15), value: live)
+        }
+        .buttonStyle(PressableStyle())
+        .disabled(!enabled || sending)
+        .keyboardShortcut(.return, modifiers: .command)
+        .help("Send (⌘↩)")
+        .accessibilityLabel(sending ? "Sending" : "Send")
+    }
+}
+
+/// A small square icon button with a soft hover, for secondary actions inside a box.
+struct QuietIconButton: View {
+    let symbol: String
+    let help: String
+    let action: () -> Void
+    @State private var hovering = false
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: symbol)
+                .font(.system(size: 12, weight: .semibold))
+                .foregroundStyle(Palette.ink2)
+                .frame(width: 34, height: 34)
+                .background(hovering ? Palette.ink.opacity(0.06) : .clear,
+                            in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .onHover { hovering = $0 }
+        .help(help)
+        .accessibilityLabel(help)
+    }
+}
+
 /// A keyboard shortcut shown on a button, in a small outlined key ("⌘K" style). Mac only.
 struct KeyCap: View {
     let key: String
@@ -431,12 +492,16 @@ extension View {
 struct UsageRing: View {
     let fraction: CGFloat
     var size: CGFloat = 16
+    @AppStorage(BackgroundTheme.storageKey) private var themeRaw = BackgroundTheme.porcelain.rawValue
+    @AppStorage("mailboxPremium") private var premium = false
 
     var body: some View {
+        // Blends with the theme: a soft track and a fill in the theme's own deep colour.
+        let theme = BackgroundTheme.effective(themeRaw, premium: premium)
         ZStack {
-            Circle().stroke(Palette.ink.opacity(0.18), lineWidth: 2.5)
+            Circle().stroke(Color(hex: theme.focus).opacity(0.18), lineWidth: 2.5)
             Circle().trim(from: 0, to: max(0.02, min(1, fraction)))
-                .stroke(fraction >= 0.9 ? Palette.snoozeInk : Color(hex: 0x2F7CF6),
+                .stroke(fraction >= 0.9 ? Palette.snoozeInk : Color(hex: theme.focus),
                         style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
                 .rotationEffect(.degrees(-90))
         }

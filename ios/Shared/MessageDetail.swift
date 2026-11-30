@@ -139,52 +139,41 @@ struct MessageDetail: View {
                                     }
                                 }
                             }
-                            // Type the reply right here. The expand icon opens the full reply window (Cc, subject, earlier message).
-                            HStack(alignment: .bottom, spacing: 8) {
+                            // Type the reply right here: the text on top, a tidy action row inside the box.
+                            // The expand icon opens the full reply window (Cc, subject, earlier message).
+                            VStack(alignment: .leading, spacing: 0) {
                                 TextField("Reply to \(m.from.displayName)…", text: $inlineReply, axis: .vertical)
                                     .textFieldStyle(.plain)
                                     .font(.system(size: 14.5))
                                     .foregroundStyle(Palette.ink)
                                     .lineLimit(1...8)
                                     .focused($inlineFocused)
-                                    .padding(.vertical, 10)
-                                    .padding(.leading, 4)
+                                    .padding(.horizontal, 14)
+                                    .padding(.top, 12)
+                                    .padding(.bottom, 4)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
                                     .onSubmit { Task { await sendInline(m) } }
-                                Button { onReply(m, inlineReply.isEmpty ? nil : inlineReply); inlineReply = "" } label: {
-                                    Image(systemName: "arrow.up.left.and.arrow.down.right")
-                                        .font(.system(size: 13, weight: .semibold))
-                                        .foregroundStyle(Palette.ink2)
-                                        .frame(width: 36, height: 36)
-                                        .contentShape(Rectangle())
-                                }
-                                .buttonStyle(.plain)
-                                .help("Open the full reply window (Cc, subject, earlier message)")
-                                .accessibilityLabel("Open full reply")
-                                Button { Task { await sendInline(m) } } label: {
-                                    Group {
-                                        if inlineSending { ProgressView().controlSize(.small).tint(.white) } else {
-                                            HStack(spacing: 7) { Text("Send"); KeyCap("⌘↩", dark: true) }
-                                        }
+                                HStack(spacing: 4) {
+                                    Spacer(minLength: 0)
+                                    QuietIconButton(symbol: "arrow.up.left.and.arrow.down.right",
+                                                    help: "Open the full reply window") {
+                                        onReply(m, inlineReply.isEmpty ? nil : inlineReply); inlineReply = ""
                                     }
-                                    .font(.system(size: 14, weight: .semibold))
-                                    .foregroundStyle(.white)
-                                    .padding(.horizontal, 16)
-                                    .frame(height: 36)
-                                    .background(Palette.ink.opacity(inlineReply.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? 0.35 : 1),
-                                                in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+                                    SendButton(enabled: !inlineReply.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+                                               sending: inlineSending) { Task { await sendInline(m) } }
                                 }
-                                .buttonStyle(PressableStyle())
-                                .disabled(inlineReply.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || inlineSending)
-                                .keyboardShortcut(.return, modifiers: .command)
-                                .help("Send (⌘↩)")
+                                .padding(8)
                             }
+                            .frame(maxWidth: .infinity)
+                            .background(Color.white, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                            .focusOutline(inlineFocused, radius: 8)
+                            .contentShape(Rectangle())
+                            .onTapGesture { inlineFocused = true }
                             if let inlineNote {
                                 Text(inlineNote).font(.system(size: 12.5, weight: .medium))
                                     .foregroundStyle(inlineNote.hasPrefix("Sent") ? Palette.blue : Palette.trash)
                             }
                         }
-                        .padding(12)
-                        .focusOutline(inlineFocused, radius: 7)
                         .padding(.top, 24)
                     }
                 }
