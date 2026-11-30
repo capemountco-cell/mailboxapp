@@ -43,13 +43,13 @@ export function SiteHeader({ tone = "dark" }: { tone?: "dark" | "light" }) {
   const link = onDark ? "text-white/75 hover:text-white" : "text-[#4A5557] hover:text-[#111617]";
   return (
     <div className="relative z-30 mx-auto max-w-[1240px] px-4 pt-4 sm:px-6">
-      <header className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-2.5">
+      <header className="flex items-center justify-between gap-4 py-2.5">
         <Link to="/" className="flex min-h-10 items-center" aria-label="Mailbox home">
           <Logo light={onDark} />
         </Link>
         <nav
           aria-label="Main"
-          className="order-3 flex w-full gap-6 pb-1 text-[14.5px] sm:order-none sm:w-auto sm:gap-7 sm:pb-0"
+          className="hidden gap-7 text-[14.5px] sm:flex"
         >
           <a href="/#features" className={link}>
             Features
@@ -66,7 +66,7 @@ export function SiteHeader({ tone = "dark" }: { tone?: "dark" | "light" }) {
         </nav>
         <a
           href="/#get"
-          className={`inline-flex h-10 items-center rounded-md px-[18px] text-sm font-medium ${onDark ? "bg-white text-[#111617] hover:bg-white/90" : "bg-[#111617] text-white hover:bg-[#263032]"}`}
+          className={`inline-flex h-10 items-center rounded-md px-4 text-sm font-medium sm:px-[18px] ${onDark ? "bg-white text-[#111617] hover:bg-white/90" : "bg-[#111617] text-white hover:bg-[#263032]"}`}
         >
           Get Mailbox
         </a>
