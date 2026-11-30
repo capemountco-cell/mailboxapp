@@ -192,13 +192,15 @@ struct MacRootView: View {
                         HStack(spacing: 8) {
                             Image(systemName: "square.and.pencil").font(.system(size: 14, weight: .semibold))
                             Text("Write")
-                            KeyCap("⌘N", dark: true)
+                            KeyCap("⌘N")
                         }
                         .font(.system(size: 14, weight: .semibold))
-                        .foregroundStyle(.white)
+                        .foregroundStyle(Palette.ink)
                         .padding(.horizontal, 14)
                         .frame(height: Self.barControlHeight)
-                        .background(AccentFill(radius: 8))
+                        // Outlined, not filled, so it doesn't compete with the Inbox pill in the middle.
+                        .background(Color.white.opacity(0.85), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                        .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(Palette.hairlineStrong, lineWidth: 1))
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(PressableStyle())

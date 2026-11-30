@@ -95,9 +95,9 @@ function MacWindow() {
           <span className="h-[11px] w-[11px] rounded-full bg-[#FEBC2E]" />
           <span className="h-[11px] w-[11px] rounded-full bg-[#28C840]" />
         </span>
-        <span className="ml-3 flex items-center gap-1.5 rounded-[5px] bg-[#4A5560] px-3 py-[6px] text-[12px] font-semibold text-white">
+        <span className="ml-3 flex items-center gap-1.5 rounded-[7px] border border-[#B8C2C1] bg-white px-3 py-[5px] text-[12px] font-semibold text-[#111617]">
           Write
-          <span className="flex h-[16px] min-w-[16px] items-center justify-center rounded-[4px] border border-white/30 bg-white/15 px-1 text-[9.5px] font-semibold text-white">
+          <span className="flex h-[16px] min-w-[16px] items-center justify-center rounded-[4px] border border-[#B8C2C1] px-1 text-[9.5px] font-semibold text-[#4A5557]">
             ⌘N
           </span>
         </span>
