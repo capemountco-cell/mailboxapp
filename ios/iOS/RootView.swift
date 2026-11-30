@@ -87,7 +87,8 @@ struct RootView: View {
                 showMore = false
                 Task { try? await Task.sleep(nanoseconds: 400_000_000); showSettings = true }
             })
-            .presentationDetents([.medium, .large])
+            // Tall enough to show everything at once; drag up for more room.
+            .presentationDetents([.height(MoreSheet.fittedHeight), .large])
         }
         .sheet(isPresented: $showDrafts) {
             NavigationStack {
@@ -363,8 +364,12 @@ struct MoreSheet: View {
     let onSettings: () -> Void
     @State private var showPlans = false
 
+    /// Header + plan card + six rows + divider, with room for the grabber and the home bar.
+    static let fittedHeight: CGFloat = 560
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
+        ScrollView {
+        VStack(alignment: .leading, spacing: 2) {
             Text(model.shownAccount?.email ?? (model.accounts.count > 1 ? "All accounts" : (model.accounts.first?.email ?? "Mailbox")))
                 .font(.system(size: 17, weight: .semibold))
                 .lineLimit(1)
@@ -398,10 +403,12 @@ struct MoreSheet: View {
             row("Trash", symbol: MailFolder.trash.symbolOutline, count: 0, selected: current == .trash) { onPick(.trash) }
             Divider().overlay(Palette.hairline).padding(.vertical, 6)
             row("Settings", symbol: "gearshape", count: 0, selected: false, action: onSettings)
-            Spacer(minLength: 0)
         }
         .padding(.horizontal, 12)
-        .padding(.top, 36)
+        .padding(.top, 28)
+        .padding(.bottom, 16)
+        }
+        .scrollBounceBehavior(.basedOnSize)
         .background(Palette.paper)
         .presentationDragIndicator(.visible)
         .sheet(isPresented: $showPlans) { PlansSheet() }
@@ -417,7 +424,7 @@ struct MoreSheet: View {
             }
             .foregroundStyle(Palette.ink)
             .padding(.horizontal, 12)
-            .frame(minHeight: 52)
+            .frame(minHeight: 48)
             .background(selected ? Palette.sunk : .clear, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
             .contentShape(Rectangle())
         }
