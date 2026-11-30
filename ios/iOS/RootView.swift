@@ -170,7 +170,9 @@ struct RootView: View {
                         Label(a.email, systemImage: "checkmark")
                     }
                     Divider()
-                    Button { showAddAccount = true } label: { Label("Add an account…", systemImage: "plus") }
+                    Button { if model.canAddAccount { showAddAccount = true } else { showPlans = true } } label: {
+                        Label(model.canAddAccount ? "Add an account…" : "Add an account… · Premium", systemImage: "plus")
+                    }
                 } label: {
                     titleBand
                 }

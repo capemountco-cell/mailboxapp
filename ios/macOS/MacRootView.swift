@@ -365,7 +365,7 @@ struct MacRootView: View {
                 HStack(spacing: 28) {
                     SettingsLink { Text("Settings").font(.system(size: 14, weight: .medium)).foregroundStyle(Palette.ink) }
                         .buttonStyle(.plain)
-                    Button { showMore = false; showAddAccount = true } label: {
+                    Button { showMore = false; if model.canAddAccount { showAddAccount = true } else { showPlans = true } } label: {
                         Text("Add account").font(.system(size: 14, weight: .medium)).foregroundStyle(Palette.ink)
                     }
                     .buttonStyle(.plain)
@@ -522,7 +522,10 @@ struct MacRootView: View {
             }
             .buttonStyle(.plain)
             Rectangle().fill(Palette.hairline).frame(height: 1).padding(.vertical, 6)
-            panelLink("Add an account…", symbol: "plus") { showAccountPanel = false; showAddAccount = true }
+            panelLink(model.canAddAccount ? "Add an account…" : "Add an account… · Premium", symbol: "plus") {
+                showAccountPanel = false
+                if model.canAddAccount { showAddAccount = true } else { showPlans = true }
+            }
             SettingsLink {
                 HStack(spacing: 10) {
                     Image(systemName: "gearshape").frame(width: 18)

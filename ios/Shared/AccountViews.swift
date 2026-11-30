@@ -505,8 +505,16 @@ struct SettingsView: View {
                                 .buttonStyle(.plain)
                         }
                     }
-                    Button { showAdd = true } label: { Label("Add another account", systemImage: "plus") }
-                        .buttonStyle(PillButtonStyle(kind: .secondary))
+                    // Free includes one account; another one opens the plans.
+                    Button { if model.canAddAccount { showAdd = true } else { showPlans = true } } label: {
+                        Label("Add another account", systemImage: "plus")
+                    }
+                    .buttonStyle(PillButtonStyle(kind: .secondary))
+                    if !model.canAddAccount {
+                        Text("Free includes one email account. Premium adds as many as you like.")
+                            .font(.system(.footnote)).foregroundStyle(Palette.ink2)
+                            .frame(maxWidth: .infinity, alignment: .center)
+                    }
                 }
 
                 section("Smart sorting") {
