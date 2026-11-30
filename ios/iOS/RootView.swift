@@ -85,12 +85,12 @@ struct RootView: View {
             }
             .sensoryFeedback(.success, trigger: model.toast?.id)
         }
-        .sheet(item: $snoozing) { SnoozePicker(message: $0) }
-        .sheet(item: $draft) { ComposeView(draft: $0) }
-        .sheet(isPresented: $showSettings) { NavigationStack { SettingsView().toolbar { doneButton } } }
-        .sheet(isPresented: $model.showNotificationPrimer) { NotificationPrimer() }
-        .sheet(isPresented: $showPlans) { PlansSheet() }
-        .sheet(isPresented: $showAddAccount) { AddAccountView() }
+        .sheet(item: $snoozing) { SnoozePicker(message: $0).dismissOnOutsideClick() }
+        .sheet(item: $draft) { ComposeView(draft: $0).dismissOnOutsideClick() }
+        .sheet(isPresented: $showSettings) { NavigationStack { SettingsView().toolbar { doneButton } }.dismissOnOutsideClick() }
+        .sheet(isPresented: $model.showNotificationPrimer) { NotificationPrimer().dismissOnOutsideClick() }
+        .sheet(isPresented: $showPlans) { PlansSheet().dismissOnOutsideClick() }
+        .sheet(isPresented: $showAddAccount) { AddAccountView().dismissOnOutsideClick() }
         .sheet(isPresented: $showMore) {
             MoreSheet(current: folder, onPick: { f in
                 showMore = false
@@ -265,8 +265,8 @@ struct RootView: View {
                 .padding(.leading, 16)
                 .padding(.trailing, search.isEmpty ? 16 : 4)
                 .frame(height: 48)
-                .background(searching ? Color.white : Palette.ink.opacity(0.05), in: Capsule())
-                .overlay(Capsule().strokeBorder(searching ? Palette.ink : .clear, lineWidth: 1.5))
+                .background(searching ? Color.white : Palette.ink.opacity(0.05), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(searching ? Palette.ink : .clear, lineWidth: 1.5))
                 if searching {
                     Button { endSearch() } label: {
                         Image(systemName: "xmark")
@@ -285,7 +285,7 @@ struct RootView: View {
             }
         }
         .padding(10)
-        .glass(12, opacity: 0.62)
+        .glass(8, opacity: 0.62)
         // Swipe left or right anywhere on the bar (search field included) to switch places.
         .contentShape(Rectangle())
         .simultaneousGesture(
@@ -348,7 +348,7 @@ struct RootView: View {
                             .foregroundStyle(.white)
                             .padding(.horizontal, 6)
                             .frame(minHeight: 18)
-                            .background(Palette.blue, in: Capsule())
+                            .background(Palette.blue, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
                     } else {
                         Text("\(min(n, 99))").font(.system(size: 13, weight: .medium))
                             .contentTransition(.numericText())
@@ -360,7 +360,7 @@ struct RootView: View {
             .frame(maxWidth: .infinity, minHeight: 40)
             .background {
                 if selected {
-                    Capsule().fill(Palette.ink).matchedGeometryEffect(id: "placePill", in: placesNS)
+                    RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Palette.ink).matchedGeometryEffect(id: "placePill", in: placesNS)
                 }
             }
             .contentShape(Rectangle())
@@ -414,7 +414,7 @@ struct MoreSheet: View {
                 }
                 .foregroundStyle(Palette.ink)
                 .padding(14)
-                .background(Palette.raised, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                .background(Palette.raised, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
                 .contentShape(Rectangle())
             }
             .buttonStyle(PressableStyle(scale: 0.98))
@@ -440,7 +440,7 @@ struct MoreSheet: View {
         }
         .scrollBounceBehavior(.basedOnSize)
         .background(AppBackground())
-        .sheet(isPresented: $showPlans) { PlansSheet() }
+        .sheet(isPresented: $showPlans) { PlansSheet().dismissOnOutsideClick() }
     }
 
     private func row(_ title: String, symbol: String, count: Int, selected: Bool, action: @escaping () -> Void) -> some View {
@@ -454,7 +454,7 @@ struct MoreSheet: View {
             .foregroundStyle(Palette.ink)
             .padding(.horizontal, 12)
             .frame(minHeight: 48)
-            .background(selected ? Palette.sunk : .clear, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+            .background(selected ? Palette.sunk : .clear, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -488,17 +488,17 @@ struct FolderSwitcher: View {
                     .frame(maxWidth: .infinity, minHeight: 46)
                     .background {
                         if selection == f {
-                            Capsule().fill(Palette.ink).matchedGeometryEffect(id: "pill", in: ns)
+                            RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Palette.ink).matchedGeometryEffect(id: "pill", in: ns)
                         }
                     }
-                    .contentShape(Capsule())
+                    .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
                 }
                 .buttonStyle(.plain)
                 .accessibilityAddTraits(selection == f ? .isSelected : [])
             }
         }
         .padding(4)
-        .background(Palette.track, in: Capsule())
+        .background(Palette.track, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
         .sensoryFeedback(.selection, trigger: selection)
     }
 

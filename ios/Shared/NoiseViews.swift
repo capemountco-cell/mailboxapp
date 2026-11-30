@@ -35,7 +35,7 @@ struct NoiseView: View {
                             .foregroundStyle(Palette.cream)
                             .padding(.horizontal, 16)
                             .frame(height: 40)
-                            .background(Palette.ink, in: Capsule())
+                            .background(Palette.ink, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
                     }
                     .buttonStyle(.plain)
                     .disabled(total == 0)
@@ -48,7 +48,7 @@ struct NoiseView: View {
                             .foregroundStyle(Palette.ink)
                             .padding(.horizontal, 16)
                             .frame(height: 40)
-                            .background(Palette.sunk, in: Capsule())
+                            .background(Palette.sunk, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
                     }
                     .buttonStyle(.plain)
                     Spacer()
@@ -72,7 +72,7 @@ struct NoiseView: View {
                         .foregroundStyle(Palette.ink)
                         .padding(12)
                         .frame(maxWidth: .infinity, alignment: .leading)
-                        .background(Palette.raised, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                        .background(Palette.raised, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
                         .padding(.horizontal, Metrics.gutter)
                         .padding(.top, 12)
                 }
@@ -185,9 +185,9 @@ struct SmallActionStyle: ButtonStyle {
             .minimumScaleFactor(0.85)
             .frame(maxWidth: .infinity, minHeight: 44)
             .foregroundStyle(kind == .dark ? Palette.cream : Palette.ink)
-            .background(kind == .dark ? Palette.ink : Palette.track, in: Capsule())
+            .background(kind == .dark ? Palette.ink : Palette.track, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
             .opacity(configuration.isPressed ? 0.8 : 1)
-            .contentShape(Capsule())
+            .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
     }
 }
 
@@ -245,8 +245,8 @@ struct ScreenerStrip: View {
                         }
                     }
                     .padding(12)
-                    .background(Palette.raised, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-                    .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(Palette.hairline))
+                    .background(Palette.raised, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: 7, style: .continuous).strokeBorder(Palette.hairline))
                 }
             }
             .padding(.horizontal, Metrics.gutter)

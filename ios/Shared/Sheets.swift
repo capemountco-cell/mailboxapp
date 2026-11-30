@@ -37,8 +37,8 @@ struct SnoozePicker: View {
                             }
                             .padding(16)
                             .frame(maxWidth: .infinity, minHeight: 112, alignment: .topLeading)
-                            .background(Palette.raised, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-                            .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                            .background(Palette.raised, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+                            .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
                         }
                         .buttonStyle(.plain)
                     }
@@ -50,8 +50,8 @@ struct SnoozePicker: View {
                         }
                         .padding(16)
                         .frame(maxWidth: .infinity, minHeight: 112, alignment: .topLeading)
-                        .background(Palette.raised, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-                        .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                        .background(Palette.raised, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+                        .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
                     }
                     .buttonStyle(.plain)
                 }
@@ -333,6 +333,7 @@ struct ComposeView: View {
                     draft.quoted = parts.quoted
                     showVersions = false
                 }
+                .dismissOnOutsideClick()
             }
             .confirmationDialog("Delete this draft?", isPresented: $confirmDiscard, titleVisibility: .visible) {
                 Button("Delete draft", role: .destructive) {
@@ -351,6 +352,7 @@ struct ComposeView: View {
                 dismiss()
             }
             .sheetSize(520)
+            .dismissOnOutsideClick()
         }
         #if os(macOS)
         .frame(minWidth: 560, minHeight: 520)
@@ -417,7 +419,7 @@ struct SaveStatus: View {
             .foregroundStyle(blank ? Palette.ink2 : Color(hex: 0x1F6B3B))
             .padding(.horizontal, 10)
             .frame(height: 28)
-            .background(blank ? Palette.sunk : Color(hex: 0xE3F0E6), in: Capsule())
+            .background(blank ? Palette.sunk : Color(hex: 0xE3F0E6), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
             .accessibilityElement(children: .combine)
         }
     }
@@ -455,7 +457,7 @@ struct RecoveredBanner: View {
         }
         .foregroundStyle(Palette.cream)
         .padding(14)
-        .background(Palette.ink, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .background(Palette.ink, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
         .shadow(color: .black.opacity(0.2), radius: 16, y: 8)
     }
 }
@@ -570,7 +572,7 @@ struct SendLaterPicker: View {
                     .font(.system(size: 12, weight: .semibold))
                     .foregroundStyle(Palette.snoozeInk)
                     .padding(.horizontal, 9).padding(.vertical, 3)
-                    .background(Palette.snoozeTint, in: Capsule())
+                    .background(Palette.snoozeTint, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
             }
             if picking {
                 DatePicker("Send at", selection: $custom, in: Date()..., displayedComponents: [.date, .hourAndMinute])
@@ -625,7 +627,7 @@ struct SendLaterPicker: View {
         }
         .padding(14)
         .frame(maxWidth: .infinity, minHeight: 104, alignment: .topLeading)
-        .background(Palette.raised, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .background(Palette.raised, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
         .contentShape(Rectangle())
     }
 }
@@ -675,6 +677,6 @@ struct QuotedFold: View {
                 .transition(.opacity)
             }
         }
-        .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(Palette.hairlineStrong))
+        .overlay(RoundedRectangle(cornerRadius: 7, style: .continuous).strokeBorder(Palette.hairlineStrong))
     }
 }

@@ -184,8 +184,8 @@ struct SearchResultsView: View {
                         .foregroundStyle(Palette.cream)
                         .padding(.horizontal, 10)
                         .frame(minHeight: 30)
-                        .background(Palette.ink, in: Capsule())
-                        .contentShape(Capsule())
+                        .background(Palette.ink, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                        .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel("Remove \(label)")
@@ -293,9 +293,9 @@ struct FileCard: View {
             }
             .padding(12)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Palette.raised, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(Palette.hairlineStrong))
-            .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .background(Palette.raised, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 7, style: .continuous).strokeBorder(Palette.hairlineStrong))
+            .contentShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
         }
         .buttonStyle(.plain)
         .accessibilityLabel("\(attachment.filename), from \(message.from.displayName)")

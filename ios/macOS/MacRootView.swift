@@ -67,6 +67,7 @@ struct MacRootView: View {
     @State private var showMore = false
     @State private var showAddAccount = false
     @State private var showPlans = false
+    @State private var showAccountPanel = false
     @FocusState private var searchFocused: Bool
 
     private let tabs: [MailFolder] = [.inbox, .later, .noise, .archive, .sent]
@@ -81,12 +82,13 @@ struct MacRootView: View {
                     .frame(minWidth: 380, idealWidth: 460, maxWidth: 520)
                 Rectangle().fill(Palette.hairline).frame(width: 1)
                 detailColumn
+                    .clipped()
                     .frame(minWidth: 440, maxWidth: .infinity)
             }
             .background(Color.white.opacity(0.6))
             .background(.ultraThinMaterial)
-            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Palette.ink.opacity(0.12)))
+            .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(Palette.ink.opacity(0.12)))
             .shadow(color: Color(hex: 0x102828).opacity(0.14), radius: 30, y: 16)
             .padding([.horizontal, .bottom], 12)
             .blur(radius: showMore ? 3 : 0)
@@ -108,7 +110,7 @@ struct MacRootView: View {
         .background(AppBackground())
         .background { blackBerryKeys }
         .onExitCommand { if showMore { withAnimation { showMore = false } } }
-        .sheet(isPresented: $showPlans) { PlansSheet().environment(model) }
+        .sheet(isPresented: $showPlans) { PlansSheet().environment(model).dismissOnOutsideClick() }
         .background(WindowDragEnabler())
         .ignoresSafeArea()
         .overlay(alignment: .bottom) {
@@ -119,10 +121,10 @@ struct MacRootView: View {
             }
         }
         .animation(.spring(response: 0.35, dampingFraction: 0.85), value: model.toast)
-        .sheet(item: $snoozing) { SnoozePicker(message: $0).environment(model) }
-        .sheet(item: $draft) { ComposeView(draft: $0).environment(model) }
-        .sheet(isPresented: $showAddAccount) { AddAccountView().environment(model) }
-        .sheet(isPresented: $model.showNotificationPrimer) { NotificationPrimer().environment(model) }
+        .sheet(item: $snoozing) { SnoozePicker(message: $0).environment(model).dismissOnOutsideClick() }
+        .sheet(item: $draft) { ComposeView(draft: $0).environment(model).dismissOnOutsideClick() }
+        .sheet(isPresented: $showAddAccount) { AddAccountView().environment(model).dismissOnOutsideClick() }
+        .sheet(isPresented: $model.showNotificationPrimer) { NotificationPrimer().environment(model).dismissOnOutsideClick() }
         .onReceive(NotificationCenter.default.publisher(for: .mailboxCompose)) { _ in draft = ComposeDraft(accountID: model.shownAccount?.id) }
         .onReceive(NotificationCenter.default.publisher(for: .mailboxShowNoise)) { _ in place = .folder(.noise) }
         .onChange(of: place) { _, _ in selection = nil; search = ""; filter = .all }
@@ -182,7 +184,7 @@ struct MacRootView: View {
                         .foregroundStyle(.white)
                         .padding(.horizontal, 16)
                         .frame(height: 38)
-                        .background(Palette.ink, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                        .background(Palette.ink, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(PressableStyle())
@@ -229,7 +231,7 @@ struct MacRootView: View {
                             .foregroundStyle(.white)
                             .padding(.horizontal, 6)
                             .frame(minHeight: 18)
-                            .background(Palette.blue, in: Capsule())
+                            .background(Palette.blue, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
                     } else {
                         Text("\(count)").font(.system(size: 12)).foregroundStyle(Palette.ink2)
                     }
@@ -239,8 +241,8 @@ struct MacRootView: View {
             .frame(height: 42)
             .background {
                 if selected {
-                    RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Palette.paper)
-                        .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(Palette.hairlineStrong))
+                    RoundedRectangle(cornerRadius: 6, style: .continuous).fill(Palette.paper)
+                        .overlay(RoundedRectangle(cornerRadius: 6, style: .continuous).strokeBorder(Palette.hairlineStrong))
                         .shadow(color: .black.opacity(0.05), radius: 1, y: 1)
                 }
             }
@@ -270,8 +272,8 @@ struct MacRootView: View {
             .frame(height: 42)
             .background {
                 if moreSelected || showMore {
-                    RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Palette.paper)
-                        .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(Palette.hairlineStrong))
+                    RoundedRectangle(cornerRadius: 6, style: .continuous).fill(Palette.paper)
+                        .overlay(RoundedRectangle(cornerRadius: 6, style: .continuous).strokeBorder(Palette.hairlineStrong))
                 }
             }
             .overlay(alignment: .topTrailing) {
@@ -313,7 +315,7 @@ struct MacRootView: View {
                             .foregroundStyle(Palette.ink)
                             .padding(.horizontal, 12)
                             .frame(height: 40)
-                            .background(Palette.raised, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+                            .background(Palette.raised, in: RoundedRectangle(cornerRadius: 5, style: .continuous))
                             .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
@@ -323,7 +325,7 @@ struct MacRootView: View {
                             .foregroundStyle(Palette.ink)
                             .padding(.horizontal, 12)
                             .frame(height: 40)
-                            .background(Palette.raised, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+                            .background(Palette.raised, in: RoundedRectangle(cornerRadius: 5, style: .continuous))
                             .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
@@ -334,8 +336,8 @@ struct MacRootView: View {
         }
         .padding(.horizontal, 30)
         .padding(.vertical, 26)
-        .background(Palette.paper, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(Palette.hairline))
+        .background(Palette.paper, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 7, style: .continuous).strokeBorder(Palette.hairline))
         .shadow(color: .black.opacity(0.10), radius: 20, y: 12)
     }
 
@@ -354,13 +356,13 @@ struct MacRootView: View {
                     .foregroundStyle(Palette.cream)
                     .frame(maxWidth: .infinity)
                     .frame(height: 40)
-                    .background(Palette.ink, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+                    .background(Palette.ink, in: RoundedRectangle(cornerRadius: 5, style: .continuous))
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
         }
         .padding(16)
-        .background(Palette.raised, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+        .background(Palette.raised, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
     }
 
     private func panelHeader(_ text: String) -> some View {
@@ -386,7 +388,7 @@ struct MacRootView: View {
             }
             .padding(.horizontal, 12)
             .frame(minHeight: 42)
-            .background(selected ? Palette.sunk : .clear, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+            .background(selected ? Palette.sunk : .clear, in: RoundedRectangle(cornerRadius: 5, style: .continuous))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -394,19 +396,7 @@ struct MacRootView: View {
 
     /// Switch between All accounts and one account at a time. The list, counts and new emails follow it.
     private var accountMenu: some View {
-        Menu {
-            if model.accounts.count > 1 {
-                Section("Show") {
-                    accountChoice(nil, title: "All accounts")
-                    ForEach(model.accounts) { a in accountChoice(a.id, title: a.email) }
-                }
-            } else if let a = model.accounts.first {
-                Text(a.email)
-            }
-            Divider()
-            Button("Add an account…") { showAddAccount = true }
-            SettingsLink { Text("Settings…") }
-        } label: {
+        Button { showAccountPanel.toggle() } label: {
             HStack(spacing: 8) {
                 Text(accountInitial)
                     .font(.system(size: 12, weight: .bold))
@@ -417,32 +407,121 @@ struct MacRootView: View {
                     .font(.system(size: 13, weight: .semibold))
                     .foregroundStyle(Palette.ink)
                     .lineLimit(1)
+                if !model.isPremium {
+                    UsageRing(fraction: usageFraction)
+                }
                 Image(systemName: "chevron.down").font(.system(size: 10, weight: .bold)).foregroundStyle(Palette.ink2)
             }
             .padding(.leading, 6)
             .padding(.trailing, 10)
             .frame(height: 38)
-            .background(Color.white.opacity(0.8), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(Palette.hairline))
+            .background(Color.white.opacity(0.8), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 6, style: .continuous).strokeBorder(Palette.hairline))
+            .contentShape(Rectangle())
         }
-        .menuStyle(.borderlessButton)
-        .menuIndicator(.hidden)
-        .fixedSize()
-        .help("Switch accounts")
+        .buttonStyle(PressableStyle(scale: 0.98))
+        .help(model.isPremium ? "Accounts and plan" : "Accounts and plan · \(usedSummaries) of \(model.freeSummaryLimit) free summaries used")
+        .popover(isPresented: $showAccountPanel, arrowEdge: .bottom) { accountPanel }
+    }
+
+    /// Accounts, plan usage, add an account and settings — one small panel.
+    private var accountPanel: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            if model.accounts.count > 1 {
+                accountChoice(nil, title: "All accounts")
+            }
+            ForEach(model.accounts) { a in accountChoice(a.id, title: a.email) }
+            Rectangle().fill(Palette.hairline).frame(height: 1).padding(.vertical, 6)
+            Button { showAccountPanel = false; showPlans = true } label: {
+                HStack(spacing: 10) {
+                    if model.isPremium {
+                        Image(systemName: "checkmark.seal").foregroundStyle(Palette.blue).frame(width: 18)
+                        Text("Premium").foregroundStyle(Palette.ink)
+                    } else {
+                        UsageRing(fraction: usageFraction, size: 18)
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text("Free plan").foregroundStyle(Palette.ink)
+                            Text("\(usedSummaries) of \(model.freeSummaryLimit) summaries this month")
+                                .font(.system(size: 11.5)).foregroundStyle(Palette.ink2)
+                        }
+                        Spacer(minLength: 8)
+                        Text("Upgrade").font(.system(size: 12.5, weight: .semibold)).foregroundStyle(Palette.blue)
+                    }
+                }
+                .font(.system(size: 13.5, weight: .medium))
+                .padding(.horizontal, 10)
+                .frame(minHeight: 40)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            Rectangle().fill(Palette.hairline).frame(height: 1).padding(.vertical, 6)
+            panelLink("Add an account…", symbol: "plus") { showAccountPanel = false; showAddAccount = true }
+            SettingsLink {
+                HStack(spacing: 10) {
+                    Image(systemName: "gearshape").frame(width: 18)
+                    Text("Settings…")
+                    Spacer()
+                }
+                .font(.system(size: 13.5, weight: .medium))
+                .foregroundStyle(Palette.ink)
+                .padding(.horizontal, 10)
+                .frame(minHeight: 34)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+        }
+        .padding(8)
+        .frame(width: 300)
+    }
+
+    private func panelLink(_ title: String, symbol: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: 10) {
+                Image(systemName: symbol).frame(width: 18)
+                Text(title)
+                Spacer()
+            }
+            .font(.system(size: 13.5, weight: .medium))
+            .foregroundStyle(Palette.ink)
+            .padding(.horizontal, 10)
+            .frame(minHeight: 34)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
     }
 
     private func accountChoice(_ id: String?, title: String) -> some View {
         let n = model.newCount(account: id)
+        let on = model.accountFilter == id || (id == nil && model.shownAccount == nil)
         return Button {
             model.accountFilter = id
             selection = nil
+            showAccountPanel = false
         } label: {
-            if model.accountFilter == id || (id == nil && model.shownAccount == nil) {
-                Label(n > 0 ? "\(title)   \(n) new" : title, systemImage: "checkmark")
-            } else {
-                Text(n > 0 ? "\(title)   \(n) new" : title)
+            HStack(spacing: 10) {
+                if let id, let a = model.accounts.first(where: { $0.id == id }) {
+                    Circle().fill(AccountColor.of(a)).frame(width: 8, height: 8).frame(width: 18)
+                } else {
+                    Image(systemName: "tray.2").frame(width: 18)
+                }
+                Text(title).lineLimit(1)
+                Spacer(minLength: 8)
+                if n > 0 { Text("\(n) new").font(.system(size: 12)).foregroundStyle(Palette.ink2) }
+                if on { Image(systemName: "checkmark").font(.system(size: 11, weight: .bold)).foregroundStyle(Palette.blue) }
             }
+            .font(.system(size: 13.5, weight: on ? .semibold : .medium))
+            .foregroundStyle(Palette.ink)
+            .padding(.horizontal, 10)
+            .frame(minHeight: 34)
+            .background(on ? Palette.blue.opacity(0.08) : .clear, in: RoundedRectangle(cornerRadius: 5, style: .continuous))
+            .contentShape(Rectangle())
         }
+        .buttonStyle(.plain)
+    }
+
+    private var usedSummaries: Int { min(model.summariesThisMonth, model.freeSummaryLimit) }
+    private var usageFraction: CGFloat {
+        model.freeSummaryLimit > 0 ? CGFloat(usedSummaries) / CGFloat(model.freeSummaryLimit) : 0
     }
 
     private var accountTitle: String {
@@ -515,7 +594,6 @@ struct MacRootView: View {
             }
             .frame(maxHeight: .infinity)
 
-            statusLine
         }
     }
 
@@ -534,7 +612,8 @@ struct MacRootView: View {
             }
             .padding(.horizontal, 12)
             .frame(height: 30)
-            .background(selected ? Color(hex: 0xEFEDE8) : .clear, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+            .background(selected ? Color.white.opacity(0.9) : .clear, in: RoundedRectangle(cornerRadius: 5, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 5, style: .continuous).strokeBorder(selected ? Palette.hairlineStrong : .clear))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -558,7 +637,7 @@ struct MacRootView: View {
                     .foregroundStyle(Palette.ink2)
                     .padding(.horizontal, 5)
                     .padding(.vertical, 1)
-                    .overlay(RoundedRectangle(cornerRadius: 5).strokeBorder(Palette.hairlineStrong))
+                    .overlay(RoundedRectangle(cornerRadius: 4).strokeBorder(Palette.hairlineStrong))
             } else {
                 Button { search = "" } label: {
                     Image(systemName: "xmark.circle.fill").foregroundStyle(Palette.ink3)
@@ -569,9 +648,9 @@ struct MacRootView: View {
         }
         .padding(.horizontal, 14)
         .frame(height: 40)
-        .background(Palette.raised, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 7, style: .continuous)
-            .strokeBorder(searchFocused ? Palette.ink : .clear, lineWidth: 1.5))
+        .background(Color.white.opacity(0.75), in: RoundedRectangle(cornerRadius: 5, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 5, style: .continuous)
+            .strokeBorder(searchFocused ? Palette.blue : Palette.hairline, lineWidth: 1))
         .background {
             Button("") { searchFocused = true }
                 .keyboardShortcut("k", modifiers: .command)
@@ -582,61 +661,6 @@ struct MacRootView: View {
 
     /// Like Claude's account row: initial, name · plan, a thin usage bar on Free.
     /// The whole row opens the plans. No spam / kept-out counts here.
-    private var statusLine: some View {
-        let used = min(model.summariesThisMonth, model.freeSummaryLimit)
-        let left = model.freeSummaryLimit - used
-        let name = model.accounts.first.map { a -> String in
-            let n = a.displayName.split(separator: " ").first.map(String.init) ?? a.email
-            return n.contains("@") ? String(n.split(separator: "@").first ?? "") : n
-        } ?? "You"
-        return Button { showPlans = true } label: {
-            HStack(spacing: 12) {
-                Text(String(name.prefix(1)).uppercased())
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(.white)
-                    .frame(width: 30, height: 30)
-                    .background(Palette.trash, in: Circle())
-                VStack(alignment: .leading, spacing: 6) {
-                    HStack(spacing: 4) {
-                        Text(name).font(.system(size: 14.5, weight: .medium)).foregroundStyle(Palette.ink)
-                        Text(model.isPremium ? "· Premium" : "· Free").font(.system(size: 14.5)).foregroundStyle(Palette.ink2)
-                        if left <= 5 && !model.isPremium {
-                            Text("· \(left) left").font(.system(size: 13, weight: .medium)).foregroundStyle(Palette.snoozeInk)
-                        }
-                    }
-                    .lineLimit(1)
-                    if !model.isPremium {
-                    HStack(spacing: 8) {
-                        GeometryReader { geo in
-                            ZStack(alignment: .leading) {
-                                Capsule().fill(Color(hex: 0xEEEBE6))
-                                Capsule().fill(left <= 5 ? Color(hex: 0xC98A00) : Palette.ink)
-                                    .frame(width: max(4, geo.size.width * Double(used) / Double(model.freeSummaryLimit)))
-                            }
-                        }
-                        .frame(height: 4)
-                        Text("\(used)/\(model.freeSummaryLimit)")
-                            .font(.system(size: 11.5))
-                            .foregroundStyle(Palette.ink2)
-                    }
-                    }
-                }
-                if model.isSyncing {
-                    ProgressView().controlSize(.small).help("Checking for mail")
-                }
-                Image(systemName: "chevron.up.chevron.down")
-                    .font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(Palette.ink2)
-            }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 12)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .overlay(alignment: .top) { Rectangle().fill(Palette.hairline).frame(height: 1) }
-        .help("Your plan — \(used) of \(model.freeSummaryLimit) smart summaries this month")
-        .accessibilityLabel(model.isPremium ? "Your plan: Premium. Opens plans." : "Your plan: Free, \(used) of \(model.freeSummaryLimit) smart summaries used. Opens plans.")
-    }
 
     /// After Archive (or Trash), open the next email so the pointer never has to go back to the list.
     private func advance() {

@@ -63,6 +63,7 @@ struct RulesView: View {
         .sheet(item: $editing) { rule in
             NavigationStack { RuleEditor(rule: rule, isNew: isNew) }
                 .environment(model)
+                .dismissOnOutsideClick()
         }
     }
 
@@ -246,6 +247,7 @@ struct MakeRuleSheet: View {
         .sheet(item: $editing) { rule in
             NavigationStack { RuleEditor(rule: rule, isNew: true) }
                 .environment(model)
+                .dismissOnOutsideClick()
                 .onDisappear { dismiss() }
         }
     }
@@ -262,8 +264,8 @@ struct MakeRuleSheet: View {
             .padding(.horizontal, 16)
             .padding(.vertical, 13)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(on ? Palette.ink : Color.white.opacity(0.75), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(on ? Color.clear : Palette.hairline))
+            .background(on ? Palette.ink : Color.white.opacity(0.75), in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 7, style: .continuous).strokeBorder(on ? Color.clear : Palette.hairline))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -282,8 +284,8 @@ struct MakeRuleSheet: View {
                 .font(.system(size: 14, weight: .semibold))
                 .foregroundStyle(Palette.ink)
                 .frame(maxWidth: .infinity, minHeight: 46)
-                .background(Color.white.opacity(0.75), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-                .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(Palette.hairline))
+                .background(Color.white.opacity(0.75), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 6, style: .continuous).strokeBorder(Palette.hairline))
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
