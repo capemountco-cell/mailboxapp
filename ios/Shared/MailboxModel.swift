@@ -45,6 +45,22 @@ final class MailboxModel {
 
     var accounts: [MailAccount] { snapshot.accounts }
     var hasAccounts: Bool { !snapshot.accounts.isEmpty }
+
+    /// Which account the lists show: nil = all accounts. Remembered between launches.
+    var accountFilter: String? = UserDefaults.standard.string(forKey: "mailboxAccountFilter") {
+        didSet { UserDefaults.standard.set(accountFilter, forKey: "mailboxAccountFilter") }
+    }
+    /// The account being shown, or nil for All accounts (also nil if that account was removed).
+    var shownAccount: MailAccount? {
+        guard let id = accountFilter else { return nil }
+        return snapshot.accounts.first { $0.id == id }
+    }
+    /// True when several accounts are mixed in one list (each email then gets a coloured dot).
+    var showsAccountDots: Bool { snapshot.accounts.count > 1 && shownAccount == nil }
+    private func inShownAccount(_ m: MailMessage) -> Bool {
+        guard let a = shownAccount else { return true }
+        return m.accountID == a.id
+    }
     var summary: InboxSummary { InboxSummary.make(from: snapshot.messages) }
     var smartSorting: Bool {
         get { snapshot.smartSorting }
@@ -133,7 +149,7 @@ final class MailboxModel {
     }
 
     func messages(in folder: MailFolder, category: MailCategory? = nil, search: String = "") -> [MailMessage] {
-        var list = snapshot.messages.filter { $0.folder == folder }
+        var list = snapshot.messages.filter { $0.folder == folder && inShownAccount($0) }
         if let category { list = list.filter { $0.category == category } }
         let q = search.trimmingCharacters(in: .whitespaces).lowercased()
         if !q.isEmpty {
@@ -150,12 +166,16 @@ final class MailboxModel {
 
     func count(_ folder: MailFolder, category: MailCategory? = nil, unreadOnly: Bool = true) -> Int {
         snapshot.messages.filter {
-            $0.folder == folder && (category == nil || $0.category == category) && (!unreadOnly || !$0.isRead)
+            $0.folder == folder && inShownAccount($0) && (category == nil || $0.category == category) && (!unreadOnly || !$0.isRead)
         }.count
     }
 
     func message(id: String) -> MailMessage? { snapshot.messages.first { $0.id == id } }
     func account(for message: MailMessage) -> MailAccount? { snapshot.accounts.first { $0.id == message.accountID } }
+    /// Unread Inbox emails for one account (nil = all), for the account switcher.
+    func newCount(account id: String?) -> Int {
+        snapshot.messages.filter { $0.folder == .inbox && !$0.isRead && (id == nil || $0.accountID == id) }.count
+    }
 
     // MARK: Persistence
 

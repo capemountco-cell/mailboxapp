@@ -476,3 +476,12 @@ struct ProblemBanner: View {
         .padding(.bottom, 8)
     }
 }
+
+
+/// A small, calm colour per account (by the account's colour index).
+enum AccountColor {
+    private static let tones: [UInt32] = [0x2E6B6A, 0xB0632A, 0x5B57A8, 0x9E3D5E, 0x3D6FA8, 0x6B7A2E]
+    static func of(_ account: MailAccount?) -> Color {
+        Color(hex: tones[abs(account?.colorIndex ?? 0) % tones.count])
+    }
+}

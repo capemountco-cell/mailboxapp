@@ -21,6 +21,7 @@ struct CompactRow: View {
     static let rowHeight: CGFloat = 34
     #endif
     let message: MailMessage
+    @Environment(MailboxModel.self) private var model
 
     private var timeText: String {
         if message.folder == .later, let until = message.snoozedUntil { return Formatters.wake(until) }
@@ -41,6 +42,10 @@ struct CompactRow: View {
 
     var body: some View {
         HStack(spacing: 8) {
+            if model.showsAccountDots {
+                Circle().fill(AccountColor.of(model.account(for: message))).frame(width: 6, height: 6)
+                    .accessibilityLabel(model.account(for: message)?.email ?? "")
+            }
             // BlackBerry-style status mark: closed envelope = unopened, open = read, check = sent.
             Image(systemName: statusSymbol)
                 .font(.system(size: 12, weight: message.isRead ? .regular : .semibold))

@@ -123,7 +123,7 @@ struct MacRootView: View {
         .sheet(item: $draft) { ComposeView(draft: $0).environment(model) }
         .sheet(isPresented: $showAddAccount) { AddAccountView().environment(model) }
         .sheet(isPresented: $model.showNotificationPrimer) { NotificationPrimer().environment(model) }
-        .onReceive(NotificationCenter.default.publisher(for: .mailboxCompose)) { _ in draft = ComposeDraft() }
+        .onReceive(NotificationCenter.default.publisher(for: .mailboxCompose)) { _ in draft = ComposeDraft(accountID: model.shownAccount?.id) }
         .onReceive(NotificationCenter.default.publisher(for: .mailboxShowNoise)) { _ in place = .folder(.noise) }
         .onChange(of: place) { _, _ in selection = nil; search = ""; filter = .all }
         .onChange(of: selection) { _, id in
@@ -146,7 +146,7 @@ struct MacRootView: View {
             Button("") { step(-1) }.modifier(SingleKeyShortcut(key: "p", enabled: on))
             Button("") { selection = visibleMessages.first?.id }.modifier(SingleKeyShortcut(key: "t", enabled: on))
             Button("") { selection = visibleMessages.last?.id }.modifier(SingleKeyShortcut(key: "b", enabled: on))
-            Button("") { draft = ComposeDraft() }.modifier(SingleKeyShortcut(key: "c", enabled: on))
+            Button("") { draft = ComposeDraft(accountID: model.shownAccount?.id) }.modifier(SingleKeyShortcut(key: "c", enabled: on))
             Button("") { searchFocused = true }.modifier(SingleKeyShortcut(key: "s", enabled: on))
         }
         .frame(width: 0, height: 0)
@@ -169,25 +169,28 @@ struct MacRootView: View {
     private var topBar: some View {
         ZStack {
             HStack(spacing: 0) {
-                HStack(spacing: 10) {
+                HStack(spacing: 12) {
                     Color.clear.frame(width: 70, height: 1) // window buttons
-                    AppMark(size: 28)
-                }
-                Spacer()
-                HStack(spacing: 8) {
-                    accountMenu
-                    Button { draft = ComposeDraft() } label: {
-                        Label("Compose", systemImage: "square.and.pencil")
-                            .font(.system(size: 14, weight: .semibold))
-                            .foregroundStyle(Palette.cream)
-                            .padding(.horizontal, 16)
-                            .frame(height: 40)
-                            .background(Palette.ink, in: RoundedRectangle(cornerRadius: 11, style: .continuous))
-                            .contentShape(Rectangle())
+                    // Write sits first, where the eye starts (also C or ⌘N).
+                    Button { draft = ComposeDraft(accountID: model.shownAccount?.id) } label: {
+                        HStack(spacing: 8) {
+                            Image(systemName: "square.and.pencil").font(.system(size: 14, weight: .semibold))
+                            Text("Write")
+                            Text("C").font(.system(size: 11)).foregroundStyle(Color(hex: 0xB9C2C3))
+                        }
+                        .font(.system(size: 14, weight: .semibold))
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 16)
+                        .frame(height: 38)
+                        .background(Palette.ink, in: RoundedRectangle(cornerRadius: 11, style: .continuous))
+                        .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
-                    .help("New email (⌘N)")
+                    .help("Write a new email (C or ⌘N)")
+                    .accessibilityLabel("Write a new email")
                 }
+                Spacer()
+                accountMenu
             }
             tabBar
         }
@@ -387,28 +390,67 @@ struct MacRootView: View {
         .buttonStyle(.plain)
     }
 
+    /// Switch between All accounts and one account at a time. The list, counts and new emails follow it.
     private var accountMenu: some View {
         Menu {
-            ForEach(model.accounts) { a in
+            if model.accounts.count > 1 {
+                Section("Show") {
+                    accountChoice(nil, title: "All accounts")
+                    ForEach(model.accounts) { a in accountChoice(a.id, title: a.email) }
+                }
+            } else if let a = model.accounts.first {
                 Text(a.email)
             }
             Divider()
             Button("Add an account…") { showAddAccount = true }
             SettingsLink { Text("Settings…") }
         } label: {
-            Text(String(model.accounts.first?.email.prefix(1).uppercased() ?? "M"))
-                .font(.system(size: 13, weight: .bold))
-                .foregroundStyle(Color(hex: 0x1F4FB8))
-                .frame(width: 28, height: 28)
-                .background(Color(hex: 0xE3EBFD), in: Circle())
-                .frame(width: 40, height: 40)
-                .background(Palette.paper, in: RoundedRectangle(cornerRadius: 11, style: .continuous))
-                .overlay(RoundedRectangle(cornerRadius: 11, style: .continuous).strokeBorder(Palette.hairlineStrong))
+            HStack(spacing: 8) {
+                Text(accountInitial)
+                    .font(.system(size: 12, weight: .bold))
+                    .foregroundStyle(.white)
+                    .frame(width: 26, height: 26)
+                    .background(model.shownAccount.map { AccountColor.of($0) } ?? Palette.ink, in: Circle())
+                Text(accountTitle)
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(Palette.ink)
+                    .lineLimit(1)
+                Image(systemName: "chevron.down").font(.system(size: 10, weight: .bold)).foregroundStyle(Palette.ink2)
+            }
+            .padding(.leading, 6)
+            .padding(.trailing, 10)
+            .frame(height: 38)
+            .background(Color.white.opacity(0.8), in: RoundedRectangle(cornerRadius: 11, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 11, style: .continuous).strokeBorder(Palette.hairline))
         }
         .menuStyle(.borderlessButton)
         .menuIndicator(.hidden)
         .fixedSize()
-        .help(model.accounts.first?.email ?? "Account")
+        .help("Switch accounts")
+    }
+
+    private func accountChoice(_ id: String?, title: String) -> some View {
+        let n = model.newCount(account: id)
+        return Button {
+            model.accountFilter = id
+            selection = nil
+        } label: {
+            if model.accountFilter == id || (id == nil && model.shownAccount == nil) {
+                Label(n > 0 ? "\(title)   \(n) new" : title, systemImage: "checkmark")
+            } else {
+                Text(n > 0 ? "\(title)   \(n) new" : title)
+            }
+        }
+    }
+
+    private var accountTitle: String {
+        if let a = model.shownAccount { return a.email }
+        return model.accounts.count > 1 ? "All accounts" : (model.accounts.first?.email ?? "Account")
+    }
+
+    private var accountInitial: String {
+        if let a = model.shownAccount { return String(a.email.prefix(1)).uppercased() }
+        return model.accounts.count > 1 ? "A" : String(model.accounts.first?.email.prefix(1) ?? "M").uppercased()
     }
 
     // MARK: List

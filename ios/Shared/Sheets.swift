@@ -127,6 +127,8 @@ struct ComposeDraft: Identifiable {
     var accountID: String?
 
     init() {}
+    /// A new email sent from a chosen account (nil = the default one).
+    init(accountID: String?) { self.accountID = accountID }
 
     /// Reopens a saved draft.
     init(_ d: Draft, recovered: Bool = false) {
@@ -192,7 +194,7 @@ struct ComposeView: View {
     }
 
     private var account: MailAccount? {
-        model.accounts.first { $0.id == draft.accountID } ?? model.accounts.first
+        model.accounts.first { $0.id == draft.accountID } ?? model.shownAccount ?? model.accounts.first
     }
 
     private var recipients: [EmailAddress] { AddressParser.parseList(draft.to) }

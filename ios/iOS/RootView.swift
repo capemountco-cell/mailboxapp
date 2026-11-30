@@ -133,19 +133,25 @@ struct RootView: View {
                 .accessibilityLabel(model.drafts.isEmpty ? "Folders, plan and settings" : "Folders, plan and settings, \(model.drafts.count) drafts")
                 Spacer()
                 // BlackBerry-style centred title band: place, then account · how many new.
-                VStack(spacing: 1) {
-                    HStack(spacing: 6) {
-                        Text(folder.title).font(.system(size: 17, weight: .bold)).foregroundStyle(Palette.ink)
-                        if model.isSyncing { ProgressView().controlSize(.mini) }
+                // With more than one account, tap it to switch accounts.
+                if model.accounts.count > 1 {
+                    Menu {
+                        Picker("Show", selection: Binding(get: { model.shownAccount?.id ?? "" },
+                                                          set: { model.accountFilter = $0.isEmpty ? nil : $0 })) {
+                            Text(accountLine("All accounts", model.newCount(account: nil))).tag("")
+                            ForEach(model.accounts) { a in
+                                Text(accountLine(a.email, model.newCount(account: a.id))).tag(a.id)
+                            }
+                        }
+                    } label: {
+                        titleBand(chevron: true)
                     }
-                    Text(bandSubtitle)
-                        .font(.system(size: 11.5))
-                        .foregroundStyle(Palette.ink2)
-                        .lineLimit(1)
+                    .accessibilityHint("Switches accounts")
+                } else {
+                    titleBand(chevron: false)
                 }
-                .accessibilityElement(children: .combine)
                 Spacer()
-                Button { draft = ComposeDraft() } label: {
+                Button { draft = ComposeDraft(accountID: model.shownAccount?.id) } label: {
                     Image(systemName: "square.and.pencil")
                         .font(.system(size: 20, weight: .regular))
                         .foregroundStyle(Palette.ink)
@@ -161,9 +167,32 @@ struct RootView: View {
         .padding(.bottom, 6)
     }
 
+    private func titleBand(chevron: Bool) -> some View {
+        VStack(spacing: 1) {
+            HStack(spacing: 5) {
+                Text(folder.title).font(.system(size: 17, weight: .bold)).foregroundStyle(Palette.ink)
+                if chevron {
+                    Image(systemName: "chevron.down").font(.system(size: 10, weight: .bold)).foregroundStyle(Palette.ink)
+                }
+                if model.isSyncing { ProgressView().controlSize(.mini) }
+            }
+            Text(bandSubtitle)
+                .font(.system(size: 11.5))
+                .foregroundStyle(Palette.ink2)
+                .lineLimit(1)
+        }
+        .frame(minHeight: 44)
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .combine)
+    }
+
+    private func accountLine(_ title: String, _ n: Int) -> String {
+        n > 0 ? "\(title) · \(n) new" : title
+    }
+
     private var bandSubtitle: String {
         let unread = model.count(folder)
-        let email = model.accounts.count == 1 ? (model.accounts.first?.email ?? "") : "All accounts"
+        let email = model.shownAccount?.email ?? (model.accounts.count == 1 ? (model.accounts.first?.email ?? "") : "All accounts")
         if folder == .later { return "\(model.count(.later, unreadOnly: false)) waiting" }
         return unread > 0 ? "\(email) · \(unread) new" : email
     }
@@ -173,7 +202,7 @@ struct RootView: View {
     }
 
     private var accountInitial: String {
-        let a = model.accounts.first
+        let a = model.shownAccount ?? model.accounts.first
         let name = (a?.displayName.isEmpty == false ? a?.displayName : a?.email) ?? "M"
         return String(name.prefix(1)).uppercased()
     }
@@ -339,7 +368,7 @@ struct MoreSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(model.accounts.first?.email ?? "Mailbox")
+            Text(model.shownAccount?.email ?? (model.accounts.count > 1 ? "All accounts" : (model.accounts.first?.email ?? "Mailbox")))
                 .font(.system(size: 17, weight: .semibold))
                 .lineLimit(1)
                 .foregroundStyle(Palette.ink)
