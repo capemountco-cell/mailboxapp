@@ -23,7 +23,7 @@ export const Route = createFileRoute("/")({
 });
 
 const H2 =
-  "font-display font-normal tracking-[-0.025em] text-[clamp(32px,3.2vw,46px)] leading-[1.2]";
+  "font-display font-normal tracking-[-0.025em] text-[clamp(32px,3.2vw,46px)] leading-[1.15] text-balance";
 
 /* ---------- small building blocks drawn from the real app ---------- */
 
@@ -289,6 +289,9 @@ function Iphone() {
           <PhoneRow time="6:05" from="Greenway" subject="Move-out checklist" read />
           <PhoneRow time="2:18" from="Chase" subject="Statement is ready" read />
           <PhoneRow time="9:02" from="Ana López" subject="Trip photos" read />
+          <DayBand h={22}>Tue, Nov 25</DayBand>
+          <PhoneRow time="4:40" from="QuiverAI" subject="Payment went through" read />
+          <PhoneRow time="11:10" from="Lovable" subject="Your verification code" read />
         </div>
         <div className="flex flex-col gap-2.5 border-t border-[#C9D2D1] bg-[#FAFAF9]/90 px-3 pb-3 pt-3">
           <span className="flex h-[38px] items-center gap-2 rounded-lg bg-[#111617]/[0.05] px-3.5 text-[12.5px] text-[#4A5557]">
@@ -680,6 +683,18 @@ function IphoneSection() {
             On iPhone, search lives in the bar under your thumb, and Later · Inbox · Noise are one
             swipe apart.
           </p>
+          <ul className="grid max-w-[520px] grid-cols-1 gap-3 sm:grid-cols-3">
+            {[
+              ["Swipe left", "to send it to Later"],
+              ["Search", "right under your thumb"],
+              ["One swipe", "between Later, Inbox and Noise"],
+            ].map(([t, d]) => (
+              <li key={t} className={`flex flex-col gap-0.5 rounded-[12px] px-4 py-3 ${GLASS}`}>
+                <span className="text-[14.5px] font-medium">{t}</span>
+                <span className="text-[13px] leading-snug text-[#5B6669]">{d}</span>
+              </li>
+            ))}
+          </ul>
         </div>
         <div className="flex flex-[1_1_360px] justify-center">
           <Iphone />
@@ -691,23 +706,24 @@ function IphoneSection() {
 
 function PrivacyBand() {
   const s = {
-    width: 30,
-    height: 30,
+    width: 22,
+    height: 22,
     viewBox: "0 0 24 24",
     fill: "none",
     stroke: "#fff",
-    strokeWidth: 1.6,
+    strokeWidth: 1.7,
     strokeLinecap: "round" as const,
     strokeLinejoin: "round" as const,
     "aria-hidden": true,
   };
-  const badges: [ReactNode, string][] = [
+  const badges: [ReactNode, string, string][] = [
     [
       <svg key="d" {...s}>
         <rect x="6" y="2.5" width="12" height="19" rx="2.5" />
         <path d="M10.5 18.5h3" />
       </svg>,
       "Sorted on your device",
+      "Spam and sorting run right on your iPhone or Mac.",
     ],
     [
       <svg key="s" {...s}>
@@ -715,6 +731,7 @@ function PrivacyBand() {
         <path d="M5 6v12c0 1.7 3.1 3 7 3s7-1.3 7-3V6M4 4l16 16" />
       </svg>,
       "Never stored on our servers",
+      "Mail goes straight from your provider to you.",
     ],
     [
       <svg key="k" {...s}>
@@ -722,6 +739,7 @@ function PrivacyBand() {
         <path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5" />
       </svg>,
       "Password in Keychain",
+      "Kept by Apple’s Keychain and never sent to us.",
     ],
     [
       <svg key="a" {...s}>
@@ -729,41 +747,49 @@ function PrivacyBand() {
         <path d="M6 18L18 6" />
       </svg>,
       "No ads, no selling",
+      "You pay for the app, so your data isn’t the product.",
     ],
   ];
   const facts = [
     ["0", "emails stored on our servers"],
-    ["1 swipe", "to archive or snooze"],
     ["30", "free summaries every month"],
     ["3 days", "free Premium trial"],
+    ["6", "background themes with Premium"],
   ];
   return (
-    <section
-      id="privacy"
-      className="scroll-mt-6 bg-[#111617] text-white"
-    >
-      <div className="mx-auto flex max-w-[1280px] flex-col gap-14 px-5 py-20 sm:gap-[72px] sm:px-6 sm:py-24">
-        <div className="flex flex-wrap items-center justify-between gap-10">
-          <h2 className={`${H2} max-w-[520px]`}>Private by design, not by promise</h2>
-          <div className="grid w-full grid-cols-2 gap-5 sm:flex sm:w-auto sm:flex-wrap">
-            {badges.map(([icon, label]) => (
-              <span
-                key={label}
-                className="flex flex-col items-center gap-2.5 text-center sm:w-[108px]"
-              >
-                <span className="flex h-[76px] w-[76px] items-center justify-center rounded-2xl border border-white/25">
-                  {icon}
-                </span>
-                <span className="text-[13px]">{label}</span>
-              </span>
-            ))}
-          </div>
+    <section id="privacy" className="scroll-mt-6 bg-[#111617] text-white">
+      <div className="mx-auto flex max-w-[1280px] flex-col gap-12 px-5 py-20 sm:gap-16 sm:px-6 sm:py-28">
+        <div className="flex flex-wrap items-end justify-between gap-6">
+          <h2 className={`${H2} max-w-[560px]`}>Private by design, not by promise</h2>
+          <p className="max-w-[440px] text-[16.5px] leading-relaxed text-white/65">
+            Mailbox works on your device. Your mail, your password and your habits never pass
+            through us.
+          </p>
         </div>
-        <div className="grid grid-cols-2 gap-x-4 gap-y-8 lg:grid-cols-4">
-          {facts.map(([n, l]) => (
-            <div key={l} className="flex flex-col gap-1.5 border-l border-white/20 pl-4 sm:pl-6">
-              <span className="font-display text-[44px] font-light tracking-[-0.03em] sm:text-[56px]">{n}</span>
-              <span className="text-[15px] text-[#A8B0B2]">{l}</span>
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-4">
+          {badges.map(([icon, label, detail]) => (
+            <div
+              key={label}
+              className="flex flex-col gap-4 rounded-2xl border border-white/10 bg-white/[0.04] p-6"
+            >
+              <span className="flex h-12 w-12 items-center justify-center rounded-xl border border-white/15 bg-white/[0.06]">
+                {icon}
+              </span>
+              <span className="flex flex-col gap-1.5">
+                <span className="text-[16.5px] font-medium">{label}</span>
+                <span className="text-[14.5px] leading-relaxed text-white/60">{detail}</span>
+              </span>
+            </div>
+          ))}
+        </div>
+        <div className="grid grid-cols-2 overflow-hidden rounded-2xl border border-white/10 lg:grid-cols-4">
+          {facts.map(([n, l], i) => (
+            <div
+              key={l}
+              className={`flex flex-col gap-1 p-6 sm:p-8 ${i % 2 === 1 ? "border-l border-white/10" : ""} ${i >= 2 ? "border-t border-white/10 lg:border-t-0" : ""} ${i === 2 ? "lg:border-l lg:border-white/10" : ""}`}
+            >
+              <span className="font-display text-[40px] font-light tracking-[-0.03em] sm:text-[52px]">{n}</span>
+              <span className="text-[14.5px] text-white/60">{l}</span>
             </div>
           ))}
         </div>
@@ -949,34 +975,57 @@ function Faq() {
   return (
     <section
       id="faq"
-      className="mx-auto flex max-w-[1280px] scroll-mt-6 flex-wrap gap-12 px-5 pt-20 sm:px-6 sm:pt-32"
+      className="mx-auto flex max-w-[1280px] scroll-mt-6 flex-wrap gap-10 px-5 pt-20 sm:gap-12 sm:px-6 sm:pt-32"
     >
-      <div className="flex flex-[1_1_360px] flex-col gap-3.5">
+      <div className="flex flex-[1_1_360px] flex-col gap-4 self-start lg:sticky lg:top-8">
         <h2 className={H2}>Questions before you switch</h2>
         <p className="max-w-[440px] text-base leading-relaxed text-[#4A5557]">
           Moving your email somewhere new is a big deal. Here’s what people ask most.
         </p>
+        <div className={`mt-2 flex max-w-[440px] flex-col gap-3 rounded-[14px] p-5 ${GLASS}`}>
+          <span className="text-[15px] font-medium">Want the details?</span>
+          <span className="text-[14.5px] leading-relaxed text-[#4A5557]">
+            The privacy policy explains exactly what Mailbox touches — and what it never does.
+          </span>
+          <div className="flex flex-wrap gap-2 pt-1">
+            <a
+              href="/privacy"
+              className="inline-flex h-10 items-center rounded-md border border-[#B8C2C1] bg-white px-4 text-[14px] font-medium hover:bg-[#F4F5F6]"
+            >
+              Read the privacy policy
+            </a>
+            <a
+              href="#pricing"
+              className="inline-flex h-10 items-center rounded-md px-3 text-[14px] font-medium text-[#4A5557] hover:text-[#111617]"
+            >
+              See plans →
+            </a>
+          </div>
+        </div>
       </div>
-      <div className="flex flex-[1.2_1_480px] flex-col border-t border-[#111617]/[0.07]">
+      <div className="flex flex-[1.2_1_480px] flex-col gap-2">
         {FAQS.map(([q, a], i) => {
           const isOpen = open === i;
           return (
-            <div key={q} className="border-b border-[#111617]/[0.07]">
+            <div
+              key={q}
+              className={`rounded-[14px] border transition-colors ${isOpen ? "border-[#E7E3DC] bg-white shadow-[0_1px_2px_rgba(20,18,14,0.04)]" : "border-transparent hover:bg-white/60"}`}
+            >
               <button
                 aria-expanded={isOpen}
                 onClick={() => setOpen(isOpen ? -1 : i)}
-                className="flex min-h-16 w-full items-center justify-between gap-4 text-left text-base font-medium"
+                className="flex min-h-[60px] w-full items-center justify-between gap-4 px-5 text-left text-[16px] font-medium"
               >
                 {q}
                 <span
                   aria-hidden
-                  className="flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-full border-[1.5px] border-[#5E6A7B] text-[15px] leading-none text-[#5B6669]"
+                  className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[16px] leading-none transition-transform duration-200 ${isOpen ? "rotate-45 bg-[#4A5560] text-white" : "bg-[#111617]/[0.06] text-[#4A5557]"}`}
                 >
-                  {isOpen ? "−" : "+"}
+                  +
                 </span>
               </button>
               {isOpen && (
-                <p className="pb-5 pr-10 text-[15px] leading-relaxed text-[#4A5557]">{a}</p>
+                <p className="px-5 pb-5 pr-14 text-[15px] leading-relaxed text-[#4A5557]">{a}</p>
               )}
             </div>
           );
@@ -992,22 +1041,46 @@ function CtaAndFooter() {
       id="get"
       className="mt-20 scroll-mt-6 bg-[#0E1011] text-white sm:mt-32"
     >
-      <div className="mx-auto flex max-w-[900px] flex-col items-center gap-[22px] px-6 pb-24 pt-20 text-center sm:pb-36 sm:pt-28">
-        <h2 className="font-display text-[clamp(36px,4.4vw,62px)] font-normal leading-[1.1] tracking-[-0.03em] text-white">
+      <div className="relative mx-auto flex max-w-[900px] flex-col items-center gap-[22px] px-6 pb-24 pt-20 text-center sm:pb-36 sm:pt-28">
+        <span
+          aria-hidden
+          className="pointer-events-none absolute left-1/2 top-10 h-[320px] w-[620px] max-w-full -translate-x-1/2 rounded-full bg-[radial-gradient(closest-side,rgba(167,175,181,0.22),rgba(167,175,181,0))] blur-2xl"
+        />
+        <img
+          src="/app-icon.png"
+          alt=""
+          aria-hidden
+          width={80}
+          height={80}
+          className="relative h-16 w-16 rounded-[18px] shadow-[0_16px_44px_rgba(0,0,0,0.5)] ring-1 ring-white/15 sm:h-20 sm:w-20 sm:rounded-[22px]"
+        />
+        <h2 className="relative max-w-[760px] text-balance font-display text-[clamp(36px,4.4vw,62px)] font-normal leading-[1.08] tracking-[-0.03em] text-white">
           Your inbox is waiting to be quiet
         </h2>
-        <p className="text-lg leading-relaxed text-white/80">
+        <p className="relative text-lg leading-relaxed text-white/80">
           Free to start on iPhone and Mac. Premium free for 3 days.
         </p>
-        <a
-          href="#pricing"
-          className="mt-2 inline-flex h-[52px] w-full items-center justify-center rounded-md bg-white px-7 text-base font-medium text-[#111617] hover:bg-white/90 sm:w-auto"
-        >
-          Get Mailbox free
-        </a>
-        <p className="text-[15px] text-white/60">
-          Mailbox is in early access for iPhone (iOS 17+) and Mac (macOS 14+).
-        </p>
+        <div className="relative mt-2 grid w-full grid-cols-1 gap-2.5 sm:flex sm:w-auto">
+          <a
+            href="#pricing"
+            className="inline-flex h-[52px] items-center justify-center rounded-md bg-white px-7 text-base font-medium text-[#111617] hover:bg-white/90"
+          >
+            Get Mailbox free
+          </a>
+          <a
+            href="#features"
+            className="inline-flex h-[52px] items-center justify-center rounded-md border border-white/25 px-7 text-base font-medium text-white hover:bg-white/10"
+          >
+            See how it works
+          </a>
+        </div>
+        <div className="relative flex flex-wrap justify-center gap-2 pt-2 text-[13px] text-white/70">
+          {["iPhone · iOS 17+", "Mac · macOS 14+", "Early access"].map((t) => (
+            <span key={t} className="rounded-full border border-white/15 px-3 py-1">
+              {t}
+            </span>
+          ))}
+        </div>
       </div>
       <footer className="relative mx-auto flex max-w-[1280px] flex-col gap-12 overflow-hidden px-5 pb-10 sm:px-6">
         <div className="flex flex-wrap justify-between gap-10">
@@ -1097,25 +1170,62 @@ const MORE: [string, string][] = [
     "Write your reply right under the email, then send with ⌘↩ on Mac. Expand it for the full editor.",
   ],
   [
+    "Send later",
+    "Write it now and choose when it goes out — tomorrow morning, Monday, or any time you pick.",
+  ],
+  [
     "Starred means important",
     "Star an email and it moves to Important; unstar it and it goes back where it was.",
   ],
 ];
 
+const MORE_ICONS: Record<string, string> = {
+  "One line per email": "M4 6h16M4 11h16M4 16h16",
+  "Rules that run themselves": "M4 7h10M4 12h6M4 17h10M17 5l3 3-3 3M17 14l3 3-3 3",
+  "Clear a whole day at once": "M7 3v3M17 3v3M4 8h16M5 5h14v15H5zM9 14l2 2 4-4",
+  "One-key shortcuts on Mac": "M4 7h16v10H4zM7 10h1M10 10h1M13 10h1M16 10h1M8 14h8",
+  "Every account, one place": "M8 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM16 11a3 3 0 1 0 0-6M3 19c0-3 2.5-5 5-5s5 2 5 5M15 14c2.5 0 5 2 5 5",
+  "Your theme, everywhere": "M12 3a9 9 0 1 0 0 18c1 0 1.5-.8 1.5-1.6 0-.9-.6-1.4-.6-2.2 0-.9.7-1.6 1.6-1.6H17a4 4 0 0 0 4-4c0-4.7-4-8.6-9-8.6zM7.5 11.5h.01M10 7.5h.01M15 7.5h.01",
+  "A reply box that stays out of the way": "M4 5h16v10H8l-4 4z",
+  "Send later": "M4 12l16-8-6 16-2-6zM12 14l3-3",
+  "Starred means important": "M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8L3.5 9.7l5.9-.9z",
+};
+
 function MoreFeatures() {
   return (
     <section className="mx-auto flex max-w-[1280px] flex-col gap-12 px-5 pt-20 sm:px-6 sm:pt-32">
       <div className="flex flex-wrap items-end justify-between gap-6">
-        <h2 className={`${H2} max-w-[560px]`}>Made for getting through it fast</h2>
+        <h2 className={`${H2} max-w-[620px]`}>Made for getting through it fast</h2>
         <p className="max-w-[480px] text-[16.5px] leading-relaxed text-[#4A5557]">
           Small things that add up to an inbox you finish, on iPhone and Mac.
         </p>
       </div>
       <div className="grid gap-3 sm:grid-cols-2 sm:gap-5 lg:grid-cols-3">
         {MORE.map(([title, body]) => (
-          <article key={title} className={`flex flex-col gap-1.5 rounded-[14px] p-5 sm:gap-2 sm:p-6 ${GLASS}`}>
+          <article key={title} className={`flex flex-col gap-3 rounded-[14px] p-5 sm:p-6 ${GLASS}`}>
+            <span className="flex h-10 w-10 items-center justify-center rounded-[10px] bg-[#4A5560]/[0.08] text-[#4A5560]">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                <path d={MORE_ICONS[title] ?? "M5 12h14"} />
+              </svg>
+            </span>
             <h3 className="text-[17px] font-medium">{title}</h3>
-            <p className="text-[15px] leading-relaxed text-[#4A5557]">{body}</p>
+            {title === "One-key shortcuts on Mac" ? (
+              <div className="flex flex-col gap-2.5">
+                <p className="text-[15px] leading-relaxed text-[#4A5557]">
+                  Every action has a key, shown right on its button.
+                </p>
+                <div className="flex flex-wrap gap-1.5">
+                  {[["⌘N", "New"], ["⌘K", "Search"], ["E", "Archive"], ["L", "Later"], ["R", "Reply"], ["⌘↩", "Send"]].map(([k, l]) => (
+                    <span key={k} className="flex items-center gap-1.5 rounded-md border border-[#E7E3DC] bg-[#F7F5F1] py-1 pl-1 pr-2 text-[12.5px] text-[#4A5557]">
+                      <span className="min-w-[22px] rounded-[5px] border border-[#C9D2D1] bg-white px-1.5 py-px text-center text-[11.5px] font-semibold text-[#111617]">{k}</span>
+                      {l}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            ) : (
+              <p className="text-[15px] leading-relaxed text-[#4A5557]">{body}</p>
+            )}
           </article>
         ))}
       </div>

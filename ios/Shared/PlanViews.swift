@@ -151,30 +151,56 @@ struct PlansSheet: View {
     }
 
     @ViewBuilder private var premiumBody: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text(model.premiumPlan.map { "\($0.title) plan" } ?? "Premium")
-                .font(.system(size: 15, weight: .semibold))
-                .foregroundStyle(Palette.ink)
-            Text("Unlimited smart summaries and accounts, describe-it search, file finder, quick replies and Send later — on all your devices.")
-                .font(.system(size: 14))
-                .foregroundStyle(Palette.ink2)
-                .fixedSize(horizontal: false, vertical: true)
+        // A small celebration card in the theme's colours: the app mark, your plan, a thank-you.
+        HStack(spacing: 14) {
+            AppMark(size: 52)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(model.premiumPlan.map { "\($0.title) plan" } ?? "Premium")
+                    .font(.system(size: 16, weight: .semibold))
+                    .foregroundStyle(Palette.ink)
+                Text(model.premiumPlan == .lifetime ? "Yours for good — nothing to renew." : "Thank you for supporting Mailbox.")
+                    .font(.system(size: 13.5))
+                    .foregroundStyle(Palette.ink2)
+            }
+            Spacer(minLength: 0)
         }
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Palette.raised, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+        .background(AppBackground().clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous)))
+        .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(Palette.hairline))
+
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Everything’s unlocked")
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(Palette.ink2)
+            unlocked("Unlimited email accounts",
+                     detail: model.accounts.count == 1 ? "1 connected" : "\(model.accounts.count) connected")
+            unlocked("Unlimited smart summaries", detail: "\(model.summariesThisMonth) this month")
+            unlocked("Describe-it search and file finder")
+            unlocked("Quick replies and Send later")
+            unlocked("All six background themes")
+        }
+
+        VStack(alignment: .leading, spacing: 10) {
+            Text("Your background")
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(Palette.ink2)
+            ThemePicker(onLocked: { _ in })
+        }
 
         if model.premiumPlan != .lifetime {
+            // Quiet, at the bottom: the thing you rarely need.
             Button { Task { await manage() } } label: {
                 HStack(spacing: 8) {
-                    if busy { ProgressView() }
+                    if busy { ProgressView().controlSize(.small) }
                     Text("Change or cancel subscription")
                 }
-                .font(.system(size: 15, weight: .semibold))
-                .foregroundStyle(Palette.ink)
+                .font(.system(size: 14, weight: .medium))
+                .foregroundStyle(Palette.ink2)
                 .frame(maxWidth: .infinity)
-                .frame(height: 48)
-                .background(Palette.sunk, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+                .frame(height: 40)
+                .background(Color.white.opacity(0.7), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(Palette.hairline))
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
@@ -182,6 +208,21 @@ struct PlansSheet: View {
         }
         if let note {
             Text(note).font(.system(size: 13)).foregroundStyle(Palette.ink2)
+        }
+    }
+
+    private func unlocked(_ text: String, detail: String? = nil) -> some View {
+        HStack(spacing: 10) {
+            Image(systemName: "checkmark")
+                .font(.system(size: 10, weight: .bold))
+                .foregroundStyle(.white)
+                .frame(width: 20, height: 20)
+                .background(AccentCircle())
+            Text(text).font(.system(size: 14.5)).foregroundStyle(Palette.ink)
+            Spacer(minLength: 8)
+            if let detail {
+                Text(detail).font(.system(size: 12.5).monospacedDigit()).foregroundStyle(Palette.ink2)
+            }
         }
     }
 

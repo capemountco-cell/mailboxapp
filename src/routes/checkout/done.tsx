@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { useEffect, useRef, useState } from "react";
 
-import { SiteFooter, SiteHeader } from "@/components/site";
+import { GLASS, NIGHT, PAGE_BG, SiteFooter, SiteHeader } from "@/components/site";
 
 export const Route = createFileRoute("/checkout/done")({
   head: () => ({
@@ -9,19 +10,182 @@ export const Route = createFileRoute("/checkout/done")({
   component: Done,
 });
 
+/** The six background themes — the confetti and the swatches use their colours. */
+const THEME_COLOURS = ["#A7AFB5", "#86B386", "#6FB3BA", "#8C9DB0", "#E0A85C", "#D58A82"];
+const CONFETTI = [...THEME_COLOURS, "#FFFFFF", "#2E6B6A", "#F1DDBD"];
+
+const UNLOCKED = [
+  "Unlimited email accounts",
+  "Unlimited summaries",
+  "Describe-it search and the file finder",
+  "Quick replies and Send later",
+  "All six background themes",
+];
+
+/** A short burst of confetti over the page, in the app's theme colours. Skipped for reduced motion. */
+function Confetti({ burst }: { burst: number }) {
+  const ref = useRef<HTMLCanvasElement>(null);
+
+  useEffect(() => {
+    const canvas = ref.current;
+    if (!canvas) return;
+    if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const resize = () => {
+      canvas.width = canvas.clientWidth * dpr;
+      canvas.height = canvas.clientHeight * dpr;
+    };
+    resize();
+    window.addEventListener("resize", resize);
+
+    const w = () => canvas.clientWidth;
+    const count = Math.min(220, Math.round(w() / 5));
+    const pieces = Array.from({ length: count }, (_, i) => {
+      const fromLeft = i % 2 === 0;
+      return {
+        x: fromLeft ? -10 : w() + 10,
+        y: canvas.clientHeight * (0.55 + Math.random() * 0.25),
+        vx: (fromLeft ? 1 : -1) * (4 + Math.random() * 7),
+        vy: -(9 + Math.random() * 9),
+        size: 5 + Math.random() * 6,
+        rot: Math.random() * Math.PI,
+        vr: (Math.random() - 0.5) * 0.3,
+        colour: CONFETTI[i % CONFETTI.length],
+        round: Math.random() < 0.3,
+      };
+    });
+
+    let frame = 0;
+    let raf = 0;
+    const tick = () => {
+      frame += 1;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, canvas.clientWidth, canvas.clientHeight);
+      const fade = frame > 150 ? Math.max(0, 1 - (frame - 150) / 60) : 1;
+      for (const p of pieces) {
+        p.vy += 0.28;
+        p.vx *= 0.985;
+        p.x += p.vx;
+        p.y += p.vy;
+        p.rot += p.vr;
+        ctx.save();
+        ctx.globalAlpha = fade;
+        ctx.translate(p.x, p.y);
+        ctx.rotate(p.rot);
+        ctx.fillStyle = p.colour;
+        if (p.round) {
+          ctx.beginPath();
+          ctx.arc(0, 0, p.size / 2.4, 0, Math.PI * 2);
+          ctx.fill();
+        } else {
+          ctx.fillRect(-p.size / 2, -p.size / 4, p.size, p.size / 2);
+        }
+        ctx.restore();
+      }
+      if (fade > 0) raf = requestAnimationFrame(tick);
+      else ctx.clearRect(0, 0, canvas.clientWidth, canvas.clientHeight);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => {
+      cancelAnimationFrame(raf);
+      window.removeEventListener("resize", resize);
+    };
+  }, [burst]);
+
+  return <canvas ref={ref} aria-hidden className="pointer-events-none absolute inset-0 h-full w-full" />;
+}
+
 function Done() {
+  const [burst, setBurst] = useState(0);
+
   return (
-    <div className="min-h-screen bg-background text-foreground">
-      <SiteHeader />
-      <main className="mx-auto max-w-xl px-5 pt-16 pb-24 text-center sm:px-8">
-        <h1 className="text-4xl font-bold tracking-[-0.03em] sm:text-5xl">Thank you!</h1>
-        <p className="mt-5 text-lg text-muted-foreground">
-          You're on Mailbox Premium. Go back to the Mailbox app — it unlocks by itself in a few
-          seconds.
-        </p>
-        <p className="mt-3 text-sm text-muted-foreground">
-          On another iPhone or Mac, open Plans and tap “Restore purchase”.
-        </p>
+    <div className={`min-h-screen font-sans text-[#111617] ${PAGE_BG}`}>
+      <section className={`relative -mb-px overflow-hidden ${NIGHT}`}>
+        <style>{`@keyframes pop{0%{transform:scale(.6);opacity:0}100%{transform:scale(1);opacity:1}}`}</style>
+        <Confetti burst={burst} />
+        <SiteHeader />
+        <div className="relative mx-auto flex max-w-[720px] flex-col items-center px-5 pb-28 pt-12 text-center text-white sm:pb-36 sm:pt-20">
+          <div className="relative">
+            <span
+              aria-hidden
+              className="absolute inset-0 -z-10 scale-150 rounded-full bg-[radial-gradient(circle,rgba(167,175,181,0.45)_0%,rgba(167,175,181,0)_70%)] blur-xl"
+            />
+            <img
+              src="/app-icon.png"
+              alt="Mailbox"
+              width={96}
+              height={96}
+              className="h-20 w-20 rounded-[22px] shadow-[0_18px_50px_rgba(0,0,0,0.45)] ring-1 ring-white/15 motion-safe:animate-[pop_700ms_cubic-bezier(0.2,0.9,0.3,1.3)_both] sm:h-24 sm:w-24"
+            />
+          </div>
+          <span className="mt-8 inline-flex h-8 items-center rounded-full border border-white/20 px-3.5 text-[13px] font-medium text-white/85">
+            You’re on Mailbox Premium
+          </span>
+          <h1 className="mt-5 font-display text-[clamp(44px,8vw,80px)] font-medium leading-[1.02] tracking-[-0.04em]">
+            Thank you!
+          </h1>
+          <p className="mt-5 max-w-[520px] text-lg leading-relaxed text-white/75">
+            Head back to the Mailbox app — Premium switches on by itself in a few seconds.
+          </p>
+          <div className="mt-8 grid w-full grid-cols-1 gap-2.5 sm:flex sm:w-auto sm:justify-center">
+            <a
+              href="/"
+              className="inline-flex h-[52px] items-center justify-center rounded-md bg-white px-6 text-base font-medium text-[#111617] hover:bg-white/90"
+            >
+              Back to the Mailbox site
+            </a>
+            <button
+              type="button"
+              onClick={() => setBurst((b) => b + 1)}
+              className="inline-flex h-[52px] items-center justify-center rounded-md border border-white/25 px-6 text-base font-medium text-white hover:bg-white/10"
+            >
+              Celebrate again
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <main className="mx-auto -mt-16 grid max-w-[960px] gap-5 px-5 pb-24 sm:-mt-20 sm:grid-cols-2 sm:px-6">
+        <article className={`relative rounded-[14px] p-6 sm:p-8 ${GLASS}`}>
+          <h2 className="text-[20px] font-medium tracking-[-0.01em]">Now unlocked</h2>
+          <ul className="mt-4 flex flex-col gap-3">
+            {UNLOCKED.map((u) => (
+              <li key={u} className="flex items-center gap-3 text-[15.5px] text-[#2A3335]">
+                <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#4A5560] text-white">
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                    <path d="M5 12l5 5L19 7" />
+                  </svg>
+                </span>
+                {u}
+              </li>
+            ))}
+          </ul>
+        </article>
+        <article className={`relative flex flex-col rounded-[14px] p-6 sm:p-8 ${GLASS}`}>
+          <h2 className="text-[20px] font-medium tracking-[-0.01em]">Make it yours</h2>
+          <p className="mt-2 text-[15px] leading-relaxed text-[#4A5557]">
+            Pick a background in Settings › Theme. Everything — buttons, the email you’re on, the
+            menu bar panel — follows its colour.
+          </p>
+          <div className="mt-5 grid grid-cols-6 gap-2">
+            {THEME_COLOURS.map((c) => (
+              <span
+                key={c}
+                aria-hidden
+                className="aspect-square rounded-[10px] border border-[#C9D2D1]"
+                style={{ background: `linear-gradient(200deg, ${c}, #FBFBFB 85%)` }}
+              />
+            ))}
+          </div>
+          <div className="mt-auto pt-6">
+            <h3 className="text-[15px] font-medium">On another iPhone or Mac?</h3>
+            <p className="mt-1 text-[14.5px] leading-relaxed text-[#4A5557]">
+              Open Plans and tap “Restore purchase”. One Premium covers every device you own.
+            </p>
+          </div>
+        </article>
       </main>
       <SiteFooter />
     </div>
