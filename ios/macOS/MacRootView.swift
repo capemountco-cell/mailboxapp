@@ -111,6 +111,7 @@ struct MacRootView: View {
             .clipped() // the menu slides out from under the top bar
         }
         .background(AppBackground())
+        .modifier(ClickAwayUnfocus())
         .background { blackBerryKeys }
         .onExitCommand { if showMore { withAnimation(.spring(response: 0.35, dampingFraction: 0.9)) { showMore = false } } }
         .sheet(isPresented: $showPlans) { PlansSheet().environment(model).dismissOnOutsideClick() }
@@ -736,4 +737,30 @@ struct WindowDragEnabler: NSViewRepresentable {
         return view
     }
     func updateNSView(_ nsView: NSView, context: Context) {}
+}
+
+
+/// Clicking anywhere outside a text box (search, To, Cc…) lets go of it, as in Mail and Safari.
+/// Clicking into another box still focuses that box.
+struct ClickAwayUnfocus: ViewModifier {
+    @State private var monitor: Any?
+
+    func body(content: Content) -> some View {
+        content
+            .onAppear {
+                guard monitor == nil else { return }
+                monitor = NSEvent.addLocalMonitorForEvents(matching: .leftMouseDown) { event in
+                    guard let window = event.window,
+                          let editor = window.firstResponder as? NSTextView, editor.isFieldEditor,
+                          let field = editor.delegate as? NSView else { return event }
+                    let point = field.convert(event.locationInWindow, from: nil)
+                    if !field.bounds.contains(point) { window.makeFirstResponder(nil) }
+                    return event
+                }
+            }
+            .onDisappear {
+                if let monitor { NSEvent.removeMonitor(monitor) }
+                monitor = nil
+            }
+    }
 }
