@@ -773,6 +773,7 @@ struct ProblemBanner: View {
 
 /// One quiet grey line when the server has been out of reach for a while. Tap to check again.
 struct OfflineLine: View {
+    static let key = "showOfflineNotice"
     @Environment(MailboxModel.self) private var model
 
     var body: some View {

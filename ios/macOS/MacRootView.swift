@@ -58,6 +58,7 @@ enum ListFilter: Hashable, CaseIterable {
 struct MacRootView: View {
     @Environment(MailboxModel.self) private var model
     @Environment(\.openSettings) private var openSettings
+    @AppStorage(OfflineLine.key) private var showOffline = false
     @State private var place: SidebarItem = .folder(.inbox)
     @State private var filter: ListFilter = .all
     @State private var selection: String?
@@ -584,7 +585,7 @@ struct MacRootView: View {
             .padding(.top, 20)
             .padding(.bottom, 4)
 
-            if model.isOffline {
+            if model.isOffline && showOffline {
                 OfflineLine()
             }
             if let problem = model.syncProblem {
