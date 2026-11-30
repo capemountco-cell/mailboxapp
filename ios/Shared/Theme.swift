@@ -133,6 +133,18 @@ enum BackgroundTheme: String, CaseIterable, Identifiable {
         }
     }
 
+    /// The near-white the lower part of every screen settles into, faintly tinted by the theme.
+    var base: UInt32 {
+        switch self {
+        case .porcelain: return 0xFBFBFA
+        case .sage:      return 0xFBFCFA
+        case .sky:       return 0xFBFDFD
+        case .slate:     return 0xFBFBFC
+        case .amber:     return 0xFEFCF9
+        case .crimson:   return 0xFEFBFB
+        }
+    }
+
     /// The thin outline an input box gets when it's tapped: a deep shade of the theme's colour.
     var focus: UInt32 {
         switch self {
@@ -185,11 +197,14 @@ struct AppBackground: View {
     var body: some View {
         let theme = preview ?? BackgroundTheme.effective(themeRaw, premium: premium)
         ZStack {
-            // Same angle and corner light as before; only the colours follow the theme.
-            LinearGradient(colors: [Color(hex: theme.stops.0), Color(hex: theme.stops.1)],
-                           startPoint: UnitPoint(x: 0.9, y: 0), endPoint: UnitPoint(x: 0.2, y: 1))
-            RadialGradient(colors: [Color(hex: theme.glow).opacity(0.55), Color(hex: theme.glow).opacity(0)],
-                           center: .topTrailing, startRadius: 0, endRadius: 620)
+            // Almost white everywhere…
+            Color(hex: theme.base)
+            // …with the theme's colour in the top third only, fading out along a slight angle.
+            LinearGradient(stops: [
+                .init(color: Color(hex: theme.glow).opacity(0.75), location: 0),
+                .init(color: Color(hex: theme.stops.1), location: 0.18),
+                .init(color: Color(hex: theme.base).opacity(0), location: 0.36),
+            ], startPoint: UnitPoint(x: 0.62, y: 0), endPoint: UnitPoint(x: 0.38, y: 1))
         }
         .ignoresSafeArea()
         .animation(.easeInOut(duration: 0.3), value: theme)
@@ -215,11 +230,11 @@ struct ThemePicker: View {
                     VStack(spacing: 6) {
                         ZStack(alignment: .topTrailing) {
                             RoundedRectangle(cornerRadius: 6, style: .continuous)
-                                .fill(LinearGradient(colors: [Color(hex: t.stops.0), Color(hex: t.stops.1)],
-                                                     startPoint: UnitPoint(x: 0.9, y: 0), endPoint: UnitPoint(x: 0.2, y: 1)))
-                                .overlay(RadialGradient(colors: [Color(hex: t.glow).opacity(0.6), .clear],
-                                                        center: .topTrailing, startRadius: 0, endRadius: 80)
-                                    .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous)))
+                                .fill(LinearGradient(stops: [
+                                    .init(color: Color(hex: t.glow).opacity(0.85), location: 0),
+                                    .init(color: Color(hex: t.stops.1), location: 0.4),
+                                    .init(color: Color(hex: t.base), location: 0.8),
+                                ], startPoint: UnitPoint(x: 0.62, y: 0), endPoint: UnitPoint(x: 0.38, y: 1)))
                                 .overlay(RoundedRectangle(cornerRadius: 6, style: .continuous)
                                     .strokeBorder(current == t ? Palette.ink : Palette.hairline, lineWidth: current == t ? 2 : 1))
                                 .frame(height: 64)
