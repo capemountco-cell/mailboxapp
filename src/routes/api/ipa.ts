@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 
 import { checkDownloadKey } from "@/server/billing";
-import { IPA_URL } from "@/server/release";
+import { fetchReleaseFile } from "@/server/release";
 
 // GET /api/ipa?k=<download key> — the iPhone app file, for buyers only.
 export const Route = createFileRoute("/api/ipa")({
@@ -13,8 +13,8 @@ export const Route = createFileRoute("/api/ipa")({
         const e = await checkDownloadKey(url.searchParams.get("k") ?? "");
         if (!e.premium) return Response.redirect(back, 302);
         try {
-          const res = await fetch(IPA_URL, { redirect: "follow", signal: AbortSignal.timeout(30_000) });
-          if (!res.ok || !res.body) return Response.redirect(back, 302);
+          const res = await fetchReleaseFile("Mailbox.ipa");
+          if (!res || !res.body) return Response.redirect(back, 302);
           const headers = new Headers({
             "content-type": "application/octet-stream",
             "content-disposition": 'attachment; filename="Mailbox.ipa"',

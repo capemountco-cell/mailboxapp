@@ -33,15 +33,38 @@ extension Color {
 
 /// How a notification feels. The whole block takes the colour, so good or bad reads at a
 /// glance without hunting for the icon; the icon and words use a darker shade of the same hue.
+/// The meaning never changes with the theme (green is always good), but on a theme of the same
+/// hue (green on Sage, amber on Amber, red on Crimson, blue-grey on Sky and Slate) the block
+/// uses a deeper shade so it still stands out from the background.
 enum Tone {
     case good, bad, warn, info
 
-    var fill: Color {
+    /// The background theme whose colour is close to this tone's.
+    private func blends(with theme: BackgroundTheme) -> Bool {
         switch self {
-        case .good: return Color(hex: 0xE1EFE3)
-        case .bad: return Color(hex: 0xF9E4E1)
-        case .warn: return Color(hex: 0xFBF0DA)
-        case .info: return Color(hex: 0xE5EDEF)
+        case .good: return theme == .sage
+        case .bad: return theme == .crimson
+        case .warn: return theme == .amber
+        case .info: return theme == .sky || theme == .slate
+        }
+    }
+
+    func fill(on theme: BackgroundTheme = .porcelain) -> Color {
+        let deep = blends(with: theme)
+        switch self {
+        case .good: return Color(hex: deep ? 0xD0E6D4 : 0xE1EFE3)
+        case .bad: return Color(hex: deep ? 0xF3D0CA : 0xF9E4E1)
+        case .warn: return Color(hex: deep ? 0xF5E0B3 : 0xFBF0DA)
+        case .info: return Color(hex: deep ? 0xD4E2E6 : 0xE5EDEF)
+        }
+    }
+    func edge(on theme: BackgroundTheme = .porcelain) -> Color {
+        let deep = blends(with: theme)
+        switch self {
+        case .good: return Color(hex: deep ? 0xA3CAAB : 0xC7DECC)
+        case .bad: return Color(hex: deep ? 0xE2A69C : 0xF0C9C3)
+        case .warn: return Color(hex: deep ? 0xDDBF7F : 0xEFDDB7)
+        case .info: return Color(hex: deep ? 0xA9C3CA : 0xCCDCE0)
         }
     }
     var ink: Color {
@@ -52,21 +75,27 @@ enum Tone {
         case .info: return Color(hex: 0x2C4A52)
         }
     }
-    var edge: Color {
-        switch self {
-        case .good: return Color(hex: 0xC7DECC)
-        case .bad: return Color(hex: 0xF0C9C3)
-        case .warn: return Color(hex: 0xEFDDB7)
-        case .info: return Color(hex: 0xCCDCE0)
-        }
+}
+
+/// The block every notification sits in: its tone's fill and a fine edge of the same hue,
+/// deepened on a theme of the same colour.
+private struct ToneBlock: ViewModifier {
+    let tone: Tone
+    let radius: CGFloat
+    @AppStorage(BackgroundTheme.storageKey) private var themeRaw = BackgroundTheme.porcelain.rawValue
+    @AppStorage("mailboxPremium") private var premium = false
+
+    func body(content: Content) -> some View {
+        let theme = BackgroundTheme.effective(themeRaw, premium: premium)
+        content
+            .background(tone.fill(on: theme), in: RoundedRectangle(cornerRadius: radius, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: radius, style: .continuous).strokeBorder(tone.edge(on: theme)))
     }
 }
 
 extension View {
-    /// The block every notification sits in: its tone's fill and a fine edge of the same hue.
     func toneBlock(_ tone: Tone, radius: CGFloat = 8) -> some View {
-        background(tone.fill, in: RoundedRectangle(cornerRadius: radius, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: radius, style: .continuous).strokeBorder(tone.edge))
+        modifier(ToneBlock(tone: tone, radius: radius))
     }
 }
 
