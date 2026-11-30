@@ -422,7 +422,6 @@ struct ComposeView: View {
         #endif
     }
 
-    @ViewBuilder
     /// Which account this goes from: a small chip with the account's initial.
     @ViewBuilder private var fromPicker: some View {
         let label = HStack(spacing: 6) {
@@ -463,7 +462,7 @@ struct ComposeView: View {
         .accessibilityLabel(help)
     }
 
-    private func field<Trailing: View>(_ label: String, text: Binding<String>, field: Field, email: Bool,
+    @ViewBuilder private func field<Trailing: View>(_ label: String, text: Binding<String>, field: Field, email: Bool,
                                        @ViewBuilder trailing: () -> Trailing) -> some View {
         HStack(spacing: 10) {
             Text(label)
