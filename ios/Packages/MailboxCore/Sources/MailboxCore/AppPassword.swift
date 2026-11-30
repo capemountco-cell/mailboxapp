@@ -96,15 +96,35 @@ extension MailProvider {
         }
     }
 
-    /// Opens a step's page for the right account. Google otherwise uses whichever
-    /// account the browser is signed into, which may not be the one being connected.
+    /// Opens a step's page for the right account.
+    ///
+    /// Google goes to whichever account the browser is signed into. `authuser` alone is
+    /// not enough: when that address isn't signed in to the browser (common on a Mac, where
+    /// the browser is often signed into a work account), Google quietly uses the other
+    /// account and shows "The setting you are looking for is not available for your
+    /// account". So Gmail links go through Google's account chooser with the address filled
+    /// in: if it's already signed in it carries straight on, otherwise Google asks to sign
+    /// in to exactly that account, then opens the page.
     public func url(for step: AppPasswordStep, email: String) -> URL? {
         guard let url = step.url else { return nil }
-        let address = email.trimmingCharacters(in: .whitespaces)
+        let address = email.trimmingCharacters(in: .whitespacesAndNewlines)
         guard self == .gmail, address.contains("@"),
-              var parts = URLComponents(url: url, resolvingAgainstBaseURL: false) else { return url }
-        parts.queryItems = (parts.queryItems ?? []) + [URLQueryItem(name: "authuser", value: address)]
-        return parts.url ?? url
+              var page = URLComponents(url: url, resolvingAgainstBaseURL: false) else { return url }
+        page.queryItems = (page.queryItems ?? []) + [URLQueryItem(name: "authuser", value: address)]
+        guard let target = page.url,
+              var chooser = URLComponents(string: "https://accounts.google.com/AccountChooser") else { return url }
+        chooser.queryItems = [
+            URLQueryItem(name: "Email", value: address),
+            URLQueryItem(name: "continue", value: target.absoluteString),
+        ]
+        // URLComponents leaves ":", "/", "?", "=" and "@" alone inside a query value, but the
+        // continue address must arrive as one value, so encode it fully.
+        var allowed = CharacterSet.alphanumerics
+        allowed.insert(charactersIn: "-._~")
+        chooser.percentEncodedQueryItems = chooser.queryItems?.map {
+            URLQueryItem(name: $0.name, value: $0.value?.addingPercentEncoding(withAllowedCharacters: allowed))
+        }
+        return chooser.url ?? target
     }
 
     /// Removes the spaces and dashes providers show for readability.

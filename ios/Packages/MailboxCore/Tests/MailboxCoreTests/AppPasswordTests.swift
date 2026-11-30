@@ -31,8 +31,21 @@ final class AppPasswordTests: XCTestCase {
 
     func testGoogleLinksOpenTheAccountBeingConnected() {
         let step = MailProvider.gmail.appPasswordSteps[1]
-        XCTAssertEqual(MailProvider.gmail.url(for: step, email: "jordan@gmail.com")?.absoluteString,
-                       "https://myaccount.google.com/apppasswords?authuser=jordan@gmail.com")
+        // Goes through Google's account chooser so a browser signed into another account
+        // (often the case on a Mac) can't open the page for the wrong one.
+        XCTAssertEqual(MailProvider.gmail.url(for: step, email: " jordan@gmail.com ")?.absoluteString,
+                       "https://accounts.google.com/AccountChooser?Email=jordan%40gmail.com&continue=https%3A%2F%2Fmyaccount.google.com%2Fapppasswords%3Fauthuser%3Djordan%40gmail.com")
+        let twoStep = MailProvider.gmail.appPasswordSteps[0]
+        let chooser = MailProvider.gmail.url(for: twoStep, email: "jordan@gmail.com")
+        let parts = chooser.flatMap { URLComponents(url: $0, resolvingAgainstBaseURL: false) }
+        XCTAssertEqual(parts?.host, "accounts.google.com")
+        XCTAssertEqual(parts?.queryItems?.first { $0.name == "Email" }?.value, "jordan@gmail.com")
+        XCTAssertEqual(parts?.queryItems?.first { $0.name == "continue" }?.value,
+                       "https://myaccount.google.com/signinoptions/twosv?authuser=jordan@gmail.com")
+        // Other providers' links are left alone.
+        if let icloud = MailProvider.icloud.appPasswordSteps.last {
+            XCTAssertEqual(MailProvider.icloud.url(for: icloud, email: "jordan@icloud.com"), icloud.url)
+        }
         XCTAssertEqual(MailProvider.gmail.url(for: step, email: "")?.absoluteString,
                        "https://myaccount.google.com/apppasswords")
     }

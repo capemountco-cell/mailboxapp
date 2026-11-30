@@ -188,7 +188,7 @@ struct MacRootView: View {
                 HStack(spacing: 12) {
                     Color.clear.frame(width: 70, height: 1) // window buttons
                     // Write sits first, where the eye starts (⌘N).
-                    Button { draft = ComposeDraft(accountID: model.shownAccount?.id) } label: {
+                    Button { showMore = false; draft = ComposeDraft(accountID: model.shownAccount?.id) } label: {
                         HStack(spacing: 8) {
                             Image(systemName: "square.and.pencil").font(.system(size: 14, weight: .semibold))
                             Text("Write")
@@ -209,6 +209,7 @@ struct MacRootView: View {
                 }
                 Spacer()
                 accountMenu
+                    .simultaneousGesture(TapGesture().onEnded { if showMore { withAnimation(Self.menuMotion) { showMore = false } } })
             }
             tabBar
         }
@@ -255,7 +256,7 @@ struct MacRootView: View {
 
     private func tab(_ item: SidebarItem, count: Int, highlightCount: Bool) -> some View {
         let selected = place == item
-        return Button { withAnimation(Self.menuMotion) { place = item } } label: {
+        return Button { withAnimation(Self.menuMotion) { place = item; showMore = false } } label: {
             HStack(spacing: 7) {
                 Text(item.title)
                     .font(.system(size: 14.5, weight: selected ? .semibold : .regular))
@@ -364,6 +365,7 @@ struct MacRootView: View {
                 planCard.staggered(3)
                 HStack(spacing: 28) {
                     SettingsLink { Text("Settings").font(.system(size: 14, weight: .medium)).foregroundStyle(Palette.ink) }
+                        .simultaneousGesture(TapGesture().onEnded { showMore = false })
                         .buttonStyle(.plain)
                     Button { showMore = false; if model.canAddAccount { showAddAccount = true } else { showPlans = true } } label: {
                         Text("Add account").font(.system(size: 14, weight: .medium)).foregroundStyle(Palette.ink)
