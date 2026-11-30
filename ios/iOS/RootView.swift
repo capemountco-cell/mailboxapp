@@ -139,11 +139,7 @@ struct RootView: View {
         VStack(alignment: .leading, spacing: 2) {
             HStack {
                 Button { showMore = true } label: {
-                    Text(accountInitial)
-                        .font(.system(size: 14, weight: .semibold))
-                        .foregroundStyle(Palette.cream)
-                        .frame(width: 34, height: 34)
-                        .background(Palette.ink, in: Circle())
+                    AccountAvatar(account: model.shownAccount ?? model.accounts.first, size: 34, fallbackInitial: accountInitial)
                         .overlay(alignment: .topTrailing) {
                             if !model.drafts.isEmpty {
                                 AccentCircle().frame(width: 9, height: 9)

@@ -474,11 +474,8 @@ struct MacRootView: View {
                 if !model.isPremium {
                     UsageRing(fraction: usageFraction)
                 }
-                Text(accountInitial)
-                    .font(.system(size: 12, weight: .bold))
-                    .foregroundStyle(.white)
-                    .frame(width: 26, height: 26)
-                    .background(model.shownAccount.map { AccountColor.of($0) } ?? Palette.ink, in: Circle())
+                AccountAvatar(account: model.shownAccount ?? (model.accounts.count == 1 ? model.accounts.first : nil),
+                              size: 26, fallbackInitial: accountInitial)
                 Image(systemName: "chevron.down").font(.system(size: 10, weight: .bold)).foregroundStyle(Palette.ink2)
             }
             .padding(.horizontal, 6)
@@ -570,9 +567,9 @@ struct MacRootView: View {
         } label: {
             HStack(spacing: 10) {
                 if let id, let a = model.accounts.first(where: { $0.id == id }) {
-                    Circle().fill(AccountColor.of(a)).frame(width: 8, height: 8).frame(width: 18)
+                    AccountAvatar(account: a, size: 20)
                 } else {
-                    Image(systemName: "tray.2").frame(width: 18)
+                    Image(systemName: "tray.2").frame(width: 20)
                 }
                 Text(title).lineLimit(1)
                 Spacer(minLength: 8)

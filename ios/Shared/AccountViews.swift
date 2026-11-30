@@ -492,7 +492,7 @@ struct SettingsView: View {
                 section("Accounts") {
                     ForEach(model.accounts) { account in
                         HStack(spacing: 14) {
-                            Avatar(address: EmailAddress(name: account.displayName, address: account.email), size: 40)
+                            AccountPhotoEditor(account: account)
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(account.email).font(.system(.body, weight: .semibold)).foregroundStyle(Palette.ink)
                                 Text(account.provider.title).font(.system(.footnote)).foregroundStyle(Palette.ink2)
