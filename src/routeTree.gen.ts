@@ -21,6 +21,7 @@ import { Route as ApiBillingRouteImport } from './routes/api/billing'
 import { Route as ApiCheckoutRouteImport } from './routes/api/checkout'
 import { Route as ApiDealRouteImport } from './routes/api/deal'
 import { Route as ApiIpaRouteImport } from './routes/api/ipa'
+import { Route as ApiReleaseStatusRouteImport } from './routes/api/release-status'
 import { Route as CheckoutCancelRouteImport } from './routes/checkout/cancel'
 import { Route as CheckoutDoneRouteImport } from './routes/checkout/done'
 
@@ -84,6 +85,11 @@ const ApiIpaRoute = ApiIpaRouteImport.update({
   path: '/api/ipa',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiReleaseStatusRoute = ApiReleaseStatusRouteImport.update({
+  id: '/api/release-status',
+  path: '/api/release-status',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const CheckoutCancelRoute = CheckoutCancelRouteImport.update({
   id: '/checkout/cancel',
   path: '/checkout/cancel',
@@ -108,6 +114,7 @@ export interface FileRoutesByFullPath {
   '/api/checkout': typeof ApiCheckoutRoute
   '/api/deal': typeof ApiDealRoute
   '/api/ipa': typeof ApiIpaRoute
+  '/api/release-status': typeof ApiReleaseStatusRoute
   '/checkout/cancel': typeof CheckoutCancelRoute
   '/checkout/done': typeof CheckoutDoneRoute
 }
@@ -124,6 +131,7 @@ export interface FileRoutesByTo {
   '/api/checkout': typeof ApiCheckoutRoute
   '/api/deal': typeof ApiDealRoute
   '/api/ipa': typeof ApiIpaRoute
+  '/api/release-status': typeof ApiReleaseStatusRoute
   '/checkout/cancel': typeof CheckoutCancelRoute
   '/checkout/done': typeof CheckoutDoneRoute
 }
@@ -141,6 +149,7 @@ export interface FileRoutesById {
   '/api/checkout': typeof ApiCheckoutRoute
   '/api/deal': typeof ApiDealRoute
   '/api/ipa': typeof ApiIpaRoute
+  '/api/release-status': typeof ApiReleaseStatusRoute
   '/checkout/cancel': typeof CheckoutCancelRoute
   '/checkout/done': typeof CheckoutDoneRoute
 }
@@ -159,6 +168,7 @@ export interface FileRouteTypes {
     | '/api/checkout'
     | '/api/deal'
     | '/api/ipa'
+    | '/api/release-status'
     | '/checkout/cancel'
     | '/checkout/done'
   fileRoutesByTo: FileRoutesByTo
@@ -175,6 +185,7 @@ export interface FileRouteTypes {
     | '/api/checkout'
     | '/api/deal'
     | '/api/ipa'
+    | '/api/release-status'
     | '/checkout/cancel'
     | '/checkout/done'
   id:
@@ -191,6 +202,7 @@ export interface FileRouteTypes {
     | '/api/checkout'
     | '/api/deal'
     | '/api/ipa'
+    | '/api/release-status'
     | '/checkout/cancel'
     | '/checkout/done'
   fileRoutesById: FileRoutesById
@@ -208,6 +220,7 @@ export interface RootRouteChildren {
   ApiCheckoutRoute: typeof ApiCheckoutRoute
   ApiDealRoute: typeof ApiDealRoute
   ApiIpaRoute: typeof ApiIpaRoute
+  ApiReleaseStatusRoute: typeof ApiReleaseStatusRoute
   CheckoutCancelRoute: typeof CheckoutCancelRoute
   CheckoutDoneRoute: typeof CheckoutDoneRoute
 }
@@ -298,6 +311,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiIpaRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/release-status': {
+      id: '/api/release-status'
+      path: '/api/release-status'
+      fullPath: '/api/release-status'
+      preLoaderRoute: typeof ApiReleaseStatusRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/checkout/cancel': {
       id: '/checkout/cancel'
       path: '/checkout/cancel'
@@ -328,6 +348,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiCheckoutRoute: ApiCheckoutRoute,
   ApiDealRoute: ApiDealRoute,
   ApiIpaRoute: ApiIpaRoute,
+  ApiReleaseStatusRoute: ApiReleaseStatusRoute,
   CheckoutCancelRoute: CheckoutCancelRoute,
   CheckoutDoneRoute: CheckoutDoneRoute,
 }
