@@ -20,7 +20,7 @@ struct MenuBarPanel: View {
             }
 
             if model.hasAccounts {
-                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                HStack(alignment: .center, spacing: 8) {
                     Text("\(needYou)")
                         .font(.system(size: 30, weight: .bold))
                         .monospacedDigit()
