@@ -100,7 +100,7 @@ async function stripe(
         "content-type": "application/x-www-form-urlencoded",
         "stripe-version": "2024-06-20",
       },
-      body: method === "POST" && params ? formEncode(params) : undefined,
+      body: method === "POST" && params ? formEncode(params) : null,
       signal: AbortSignal.timeout(15_000),
     });
     const data = (await res.json()) as Record<string, unknown>;

@@ -74,7 +74,7 @@ function Confetti({ burst }: { burst: number }) {
         ctx.globalAlpha = fade;
         ctx.translate(p.x, p.y);
         ctx.rotate(p.rot);
-        ctx.fillStyle = p.colour;
+        ctx.fillStyle = p.colour ?? "#000";
         if (p.round) {
           ctx.beginPath();
           ctx.arc(0, 0, p.size / 2.4, 0, Math.PI * 2);

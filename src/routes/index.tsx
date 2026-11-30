@@ -326,7 +326,7 @@ const INK2 = "#5B6669";
 const INK3 = "#6E787B";
 
 /** The app's envelope marks: closed = unopened (theme teal), open = read (grey). */
-function Envelope({ open }: { open?: boolean }) {
+function Envelope({ open }: { open?: boolean | undefined }) {
   return (
     <svg aria-hidden width="16" height="14" viewBox="0 0 24 20" fill={open ? "none" : TEAL} stroke={open ? INK3 : TEAL} strokeWidth="1.8" strokeLinejoin="round">
       {open ? (
@@ -1535,7 +1535,7 @@ function useCentredSectionLinks() {
       const href = a?.getAttribute("href") ?? "";
       const m = href.match(/^\/?#([\w-]+)$/);
       if (!m || (href.startsWith("/") && window.location.pathname !== "/")) return;
-      if (go(m[1], true)) {
+      if (m[1] && go(m[1], true)) {
         e.preventDefault();
         history.replaceState(null, "", `#${m[1]}`);
       }
