@@ -249,67 +249,172 @@ function MacRow({
   );
 }
 
-/** The current iPhone app: account title, centred tabs, dense rows, docked bottom bar. */
-function Iphone() {
+/** An iPhone frame drawn like the app: title band, optional tabs, content, docked bottom bar. */
+function PhoneFrame({
+  label,
+  title,
+  tabs,
+  active,
+  place,
+  children,
+}: {
+  label: string;
+  title: string;
+  tabs?: string[];
+  active?: string;
+  place: "Later" | "Inbox" | "Noise";
+  children: ReactNode;
+}) {
   return (
     <div
       role="img"
-      aria-label="The Mailbox app on an iPhone"
-      className="h-[620px] w-[330px] max-w-full rounded-t-[52px] border border-[#E4E6E6] bg-white px-3 pt-3 shadow-[0_30px_80px_-24px_rgba(10,40,90,0.3)]"
+      aria-label={label}
+      className="h-[560px] w-[272px] shrink-0 rounded-t-[46px] border border-[#E4E6E6] bg-white px-2.5 pt-2.5 shadow-[0_30px_80px_-28px_rgba(10,40,90,0.32)]"
     >
-      <div className="flex h-full flex-col overflow-hidden rounded-t-[42px] bg-[linear-gradient(200deg,#F8F8F6,#E8ECEB)] font-sans text-[#111617]">
-        <div className="flex items-center justify-between px-[16px] pb-2 pt-[44px]">
-          <span className="relative flex h-8 w-8 items-center justify-center rounded-full bg-[#111617] text-xs font-semibold text-white">
+      <div className="flex h-full flex-col overflow-hidden rounded-t-[38px] bg-[linear-gradient(200deg,#F8F8F6,#E8ECEB)] font-sans text-[#111617]">
+        <div className="flex items-center justify-between px-3.5 pb-2 pt-[38px]">
+          <span className="flex h-7 w-7 items-center justify-center rounded-full text-[11px] font-semibold text-white" style={{ background: TEAL }}>
             F
-            <span className="absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full border-2 border-white" style={{ background: TEAL }} />
           </span>
           <span className="flex flex-col items-center">
-            <span className="text-[17px] font-bold tracking-[-0.02em]">Inbox</span>
-            <span className="text-[10.5px] text-[#4A5557]">you@gmail.com ⌄</span>
+            <span className="text-[15px] font-bold tracking-[-0.02em]">{title}</span>
+            <span className="text-[9.5px] text-[#4A5557]">you@gmail.com ⌄</span>
           </span>
-          <svg aria-hidden width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#111617" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+          <svg aria-hidden width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#111617" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
             <path d="M12 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-6" />
             <path d="M17.5 3.5a2.1 2.1 0 0 1 3 3L12 15l-4 1 1-4z" />
           </svg>
         </div>
-        <div className="flex justify-center gap-5 border-b border-[#C9D2D1] pb-1.5 pt-1 text-[12.5px]">
-          <span className="border-b-2 border-[#111617] pb-1 font-semibold">All</span>
-          {["Important", "Alerts", "Other"].map((t) => (
-            <span key={t} className="text-[#4A5557]">
-              {t}
-            </span>
-          ))}
-        </div>
-        <div className="flex flex-1 flex-col">
-          <DayBand h={22}>Today</DayBand>
-          <PhoneRow time="9:41" from="DocuSign" subject="Lease renewal — please sign" />
-          <PhoneRow time="8:12" from="Stripe" subject="Your payout is on the way" />
-          <PhoneRow time="7:30" from="Maya Chen" subject="Dinner Thursday?" />
-          <DayBand h={22}>Yesterday</DayBand>
-          <PhoneRow time="6:05" from="Greenway" subject="Move-out checklist" read />
-          <PhoneRow time="2:18" from="Chase" subject="Statement is ready" read />
-          <PhoneRow time="9:02" from="Ana López" subject="Trip photos" read />
-          <DayBand h={22}>Tue, Nov 25</DayBand>
-          <PhoneRow time="4:40" from="QuiverAI" subject="Payment went through" read />
-          <PhoneRow time="11:10" from="Lovable" subject="Your verification code" read />
-        </div>
-        <div className="flex flex-col gap-2.5 border-t border-[#C9D2D1] bg-[#FAFAF9]/90 px-3 pb-3 pt-3">
-          <span className="flex h-[38px] items-center gap-2 rounded-lg bg-[#111617]/[0.05] px-3.5 text-[12.5px] text-[#4A5557]">
-            <SearchGlyph size={14} color="#4A5557" /> Search or describe an email
+        {tabs && (
+          <div className="flex justify-center gap-4 border-b border-[#C9D2D1] pb-1 pt-0.5 text-[11px]">
+            {tabs.map((t) => (
+              <span key={t} className={t === active ? "border-b-2 border-[#4A5560] pb-1 font-semibold" : "text-[#4A5557]"}>
+                {t}
+              </span>
+            ))}
+          </div>
+        )}
+        <div className="relative flex min-h-0 flex-1 flex-col">{children}</div>
+        <div className="flex flex-col gap-2 border-t border-[#C9D2D1] bg-[#FAFAF9]/90 px-2.5 pb-3 pt-2.5">
+          <span className="flex h-[32px] items-center gap-2 rounded-lg bg-[#111617]/[0.05] px-3 text-[11px] text-[#4A5557]">
+            <SearchGlyph size={12} color="#4A5557" /> Search or describe an email
           </span>
-          <div className="grid h-[34px] grid-cols-3 items-center text-[12.5px]">
-            <span className="text-center text-[#4A5557]">Later</span>
-            <span className="flex h-[34px] items-center justify-center gap-1.5 rounded-lg bg-[#4A5560] font-semibold text-white">
-              Inbox
-              <span className="rounded-[5px] bg-white/25 px-1.5 text-[10.5px]">13</span>
-            </span>
-            <span className="text-center text-[#4A5557]">
-              Noise <span className="text-[11px]">99</span>
-            </span>
+          <div className="grid h-[30px] grid-cols-3 items-center text-[11px]">
+            {(["Later", "Inbox", "Noise"] as const).map((p) =>
+              p === place ? (
+                <span key={p} className="flex h-[30px] items-center justify-center gap-1 rounded-lg bg-[#4A5560] font-semibold text-white">
+                  {p}
+                  {p === "Inbox" && <span className="rounded-[4px] bg-white/25 px-1 text-[9.5px]">7</span>}
+                </span>
+              ) : (
+                <span key={p} className="text-center text-[#4A5557]">
+                  {p}
+                  {p === "Noise" && <span className="ml-1 text-[10px]">99</span>}
+                </span>
+              ),
+            )}
           </div>
         </div>
       </div>
     </div>
+  );
+}
+
+/** Screen 1 — Spam kept out: one tap clears a sender, with Undo. */
+function SpamScreen() {
+  const rows: [string, string, string, boolean][] = [
+    ["9:12", "Starbucks", "Ready for Friendsgiving?", true],
+    ["8:40", "Mom", "Dinner on Sunday?", false],
+    ["8:02", "Starbucks", "Your Stars expire soon", true],
+    ["7:15", "City Power", "Your bill is ready", false],
+    ["Yest.", "Starbucks", "Double Star Day", true],
+    ["Yest.", "Maya Chen", "Photos from Saturday", false],
+  ];
+  return (
+    <PhoneFrame label="Marking one email as spam clears the whole sender" title="Inbox" tabs={["All", "Important", "Alerts", "Other"]} active="All" place="Inbox">
+      <DayBand h={20}>Today</DayBand>
+      {rows.map(([t, f, subj, gone]) => (
+        <div key={t + subj} className={`flex h-[31px] items-center gap-2 border-b border-[#C9D2D1]/70 px-3 text-[11.5px] ${gone ? "text-[#A8B0B2] line-through decoration-[#C9D2D1]" : ""}`}>
+          <span className="w-[28px] shrink-0 text-[9.5px] text-[#4A5557] no-underline">{t}</span>
+          <span className={`w-[64px] shrink-0 truncate ${gone ? "" : "font-semibold"}`}>{f}</span>
+          <span className="min-w-0 truncate">{subj}</span>
+        </div>
+      ))}
+      <div className="absolute inset-x-2.5 bottom-3 flex items-center justify-between gap-2 rounded-[10px] bg-[#111617] px-3 py-2.5 text-[11px] text-white shadow-[0_8px_24px_rgba(0,0,0,0.25)]">
+        <span>Marked 20 from Starbucks as spam</span>
+        <span className="font-semibold text-[#9FD3CF]">Undo</span>
+      </div>
+    </PhoneFrame>
+  );
+}
+
+/** Screen 2 — Important up top: the Important tab with a summary open. */
+function ImportantScreen() {
+  return (
+    <PhoneFrame label="The Important tab with a short summary open" title="Inbox" tabs={["All", "Important", "Alerts", "Other"]} active="Important" place="Inbox">
+      <DayBand h={20}>Today</DayBand>
+      <div className="mx-2 mt-1.5 flex flex-col gap-1.5 rounded-[10px] border border-[#4A5560]/70 bg-white px-2.5 py-2 shadow-[0_1px_4px_rgba(74,85,96,0.18)]">
+        <div className="flex items-center gap-2 text-[11.5px]">
+          <span className="w-[28px] shrink-0 text-[9.5px] text-[#4A5557]">9:41</span>
+          <span className="w-[64px] shrink-0 truncate font-semibold">DocuSign</span>
+          <span className="min-w-0 truncate font-semibold">Lease renewal</span>
+        </div>
+        <div className="rounded-[7px] bg-[#4A5560]/[0.07] px-2 py-1.5">
+          <span className="text-[9.5px] font-semibold text-[#4A5560]">Summary ▾</span>
+          <p className="text-[11px] leading-snug text-[#1F2729]">Sign the renewal for Unit 4B by Friday to keep your rent.</p>
+        </div>
+      </div>
+      {[
+        ["8:12", "Stripe", "Your payout is on the way"],
+        ["7:30", "Maya Chen", "Dinner Thursday?"],
+        ["Yest.", "Chase", "Statement is ready"],
+        ["Yest.", "Dr. Patel", "Appointment confirmed"],
+      ].map(([t, f, subj]) => (
+        <div key={t + f} className="flex h-[31px] items-center gap-2 border-b border-[#C9D2D1]/70 px-3 text-[11.5px]">
+          <span className="w-[28px] shrink-0 text-[9.5px] text-[#4A5557]">{t}</span>
+          <span className="w-[64px] shrink-0 truncate font-semibold">{f}</span>
+          <span className="min-w-0 truncate">{subj}</span>
+        </div>
+      ))}
+    </PhoneFrame>
+  );
+}
+
+/** Screen 3 — The rest waits: Later, with the pick-a-time sheet. */
+function LaterScreen() {
+  return (
+    <PhoneFrame label="Later: pick when an email comes back" title="Later" place="Later">
+      {[
+        ["Mon 8:00", "Greenway", "Move-out checklist"],
+        ["Mon 8:00", "Ana López", "Trip photos"],
+        ["Sat 9:00", "Airbnb", "Rate your stay"],
+      ].map(([t, f, subj]) => (
+        <div key={f} className="flex h-[31px] items-center gap-2 border-b border-[#C9D2D1]/70 px-3 text-[11.5px]">
+          <span className="w-[44px] shrink-0 text-[9.5px] text-[#4A5557]">{t}</span>
+          <span className="w-[60px] shrink-0 truncate">{f}</span>
+          <span className="min-w-0 truncate">{subj}</span>
+        </div>
+      ))}
+      <div className="absolute inset-x-0 bottom-0 flex flex-col gap-2 rounded-t-[18px] bg-white px-3 pb-3 pt-2.5 shadow-[0_-8px_28px_rgba(0,0,0,0.12)]">
+        <span className="mx-auto h-1 w-8 rounded-full bg-[#C9D2D1]" />
+        <span className="text-[12.5px] font-bold">Bring it back…</span>
+        <div className="grid grid-cols-2 gap-1.5">
+          {(
+            [
+              ["This evening", "6:00 PM", false],
+              ["Tomorrow", "8:00 AM", true],
+              ["This weekend", "Sat 9:00 AM", false],
+              ["Next week", "Mon 8:00 AM", false],
+            ] as const
+          ).map(([t, w, on]) => (
+            <span key={t} className={`flex flex-col gap-0.5 rounded-[9px] p-2 ${on ? "bg-[#4A5560] text-white" : "bg-[#F4F5F6]"}`}>
+              <span className="text-[11px] font-semibold">{t}</span>
+              <span className={`text-[9.5px] ${on ? "text-white/75" : "text-[#5B6669]"}`}>{w}</span>
+            </span>
+          ))}
+        </div>
+      </div>
+    </PhoneFrame>
   );
 }
 
@@ -648,10 +753,15 @@ function IphoneSection() {
     strokeWidth: 2.2,
     strokeLinecap: "round" as const,
   };
+  const screens: [ReactNode, string, string, string][] = [
+    [<SpamScreen key="s" />, "#2B3B3D", "Spam kept out", "Mark one email as spam and the whole sender leaves — with Undo, just in case."],
+    [<ImportantScreen key="i" />, "#2E6B6A", "Important up top", "Bills, people and deadlines get their own tab, with a short summary a tap away."],
+    [<LaterScreen key="l" />, "#4A5560", "The rest waits for you", "Swipe left, pick a time, and it’s back at the top of your Inbox right when you said."],
+  ];
   return (
     <section id="iphone" className="mt-20 scroll-mt-6 overflow-hidden sm:mt-36">
-      <div className="mx-auto flex max-w-[1280px] flex-wrap items-center gap-10 px-5 pt-10 sm:gap-14 sm:px-6 sm:pt-20">
-        <div className="flex flex-[1_1_440px] flex-col gap-[22px] pb-4 lg:pb-20">
+      <div className="mx-auto flex max-w-[1280px] flex-col gap-12 px-5 pt-10 sm:px-6 sm:pt-20">
+        <div className="flex flex-wrap items-end justify-between gap-6">
           <h2 className="font-display text-[clamp(28px,3vw,42px)] font-normal leading-[1.45] tracking-[-0.02em]">
             Spam
             <InlineIcon from="#2B3B3D" to="#111617">
@@ -679,25 +789,25 @@ function IphoneSection() {
             </InlineIcon>
             waits for you.
           </h2>
-          <p className="max-w-[460px] text-[17px] leading-relaxed text-[#4A5557]">
+          <p className="max-w-[420px] text-[17px] leading-relaxed text-[#4A5557]">
             On iPhone, search lives in the bar under your thumb, and Later · Inbox · Noise are one
             swipe apart.
           </p>
-          <ul className="grid max-w-[520px] grid-cols-1 gap-3 sm:grid-cols-3">
-            {[
-              ["Swipe left", "to send it to Later"],
-              ["Search", "right under your thumb"],
-              ["One swipe", "between Later, Inbox and Noise"],
-            ].map(([t, d]) => (
-              <li key={t} className={`flex flex-col gap-0.5 rounded-[12px] px-4 py-3 ${GLASS}`}>
-                <span className="text-[14.5px] font-medium">{t}</span>
-                <span className="text-[13px] leading-snug text-[#5B6669]">{d}</span>
-              </li>
-            ))}
-          </ul>
         </div>
-        <div className="flex flex-[1_1_360px] justify-center">
-          <Iphone />
+        {/* Three phones side by side; on a phone screen they scroll sideways. */}
+        <div className="-mx-5 flex snap-x snap-mandatory gap-5 overflow-x-auto px-5 pb-2 sm:mx-0 sm:px-0 lg:grid lg:grid-cols-3 lg:overflow-visible">
+          {screens.map(([phone, colour, title, body]) => (
+            <figure key={title} className="flex w-[272px] shrink-0 snap-center flex-col items-center gap-5 lg:w-auto">
+              <figcaption className="flex w-full max-w-[300px] flex-col items-center gap-1.5 text-center lg:min-h-[84px]">
+                <span className="flex items-center gap-2 text-[17px] font-medium">
+                  <span aria-hidden className="h-2.5 w-2.5 rounded-full" style={{ background: colour }} />
+                  {title}
+                </span>
+                <span className="text-[14.5px] leading-relaxed text-[#5B6669]">{body}</span>
+              </figcaption>
+              {phone}
+            </figure>
+          ))}
         </div>
       </div>
     </section>
