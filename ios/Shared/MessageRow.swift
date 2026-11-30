@@ -286,25 +286,37 @@ struct UndoToast: View {
     let undo: () -> Void
 
     var body: some View {
-        HStack(spacing: 12) {
-            Image(systemName: icon).foregroundStyle(color)
+        // A small white card: what just happened, and Undo. Calm, readable, out of the way.
+        HStack(spacing: 10) {
+            Image(systemName: icon)
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(color)
+                .frame(width: 28, height: 28)
+                .background(color.opacity(0.12), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
             Text(action.label)
-                .font(.system(.subheadline, weight: .semibold))
-                .foregroundStyle(Palette.cream)
+                .font(.system(size: 14.5, weight: .medium))
+                .foregroundStyle(Palette.ink)
                 .lineLimit(1)
-            Spacer()
-            Button("Undo", action: undo)
-                .font(.system(.subheadline, weight: .bold))
-                .foregroundStyle(Palette.cream)
-                .frame(minWidth: 64, minHeight: 44)
-                .contentShape(Rectangle())
-                .buttonStyle(.plain)
+            Spacer(minLength: 12)
+            Button(action: undo) {
+                Text("Undo")
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundStyle(Palette.blue)
+                    .padding(.horizontal, 12)
+                    .frame(minHeight: 32)
+                    .background(Palette.blue.opacity(0.08), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(PressableStyle())
+            .frame(minHeight: 44)
         }
-        .padding(.leading, 20)
+        .padding(.leading, 10)
         .padding(.trailing, 8)
-        .frame(minHeight: 56)
-        .background(Palette.ink, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-        .shadow(color: .black.opacity(0.2), radius: 20, y: 10)
+        .frame(minHeight: 52)
+        .frame(maxWidth: 440)
+        .background(Color.white, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(Palette.hairline))
+        .shadow(color: Color(hex: 0x102828).opacity(0.14), radius: 18, y: 8)
         .padding(.horizontal, Metrics.gutter)
         .transition(.move(edge: .bottom).combined(with: .opacity))
     }
