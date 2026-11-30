@@ -175,13 +175,13 @@ struct ThemePicker: View {
                 } label: {
                     VStack(spacing: 6) {
                         ZStack(alignment: .topTrailing) {
-                            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                            RoundedRectangle(cornerRadius: 6, style: .continuous)
                                 .fill(LinearGradient(colors: [Color(hex: t.stops.0), Color(hex: t.stops.1)],
                                                      startPoint: UnitPoint(x: 0.9, y: 0), endPoint: UnitPoint(x: 0.2, y: 1)))
                                 .overlay(RadialGradient(colors: [Color(hex: t.glow).opacity(0.5), .clear],
                                                         center: .topTrailing, startRadius: 0, endRadius: 60)
-                                    .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous)))
-                                .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                    .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous)))
+                                .overlay(RoundedRectangle(cornerRadius: 6, style: .continuous)
                                     .strokeBorder(current == t ? Palette.ink : Palette.hairline, lineWidth: current == t ? 2 : 1))
                                 .frame(height: 56)
                             if locked {
@@ -212,7 +212,7 @@ struct ThemePicker: View {
 
 extension View {
     /// Frosted glass panel: blurred, see-through white with a fine white edge and a long soft shadow.
-    func glass(_ radius: CGFloat = 12, opacity: Double = 0.6) -> some View {
+    func glass(_ radius: CGFloat = 8, opacity: Double = 0.6) -> some View {
         let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
         return self
             .background(.ultraThinMaterial, in: shape)
@@ -304,7 +304,7 @@ extension View {
         self
             .presentationDetents(height.map { [.height($0), .large] } ?? [.large])
             .presentationDragIndicator(.visible)
-            .presentationCornerRadius(16)
+            .presentationCornerRadius(12)
     }
 
     /// Settings-style forms and lists on the app's own background instead of system grey.
@@ -320,7 +320,7 @@ enum Metrics {
     static let tap: CGFloat = 48
     static let pill: CGFloat = 56
     static let gutter: CGFloat = 20
-    static let radius: CGFloat = 22
+    static let radius: CGFloat = 8
 }
 
 extension MailFolder {
@@ -425,12 +425,12 @@ struct PillButtonStyle: ButtonStyle {
             .padding(.horizontal, 24)
             .foregroundStyle(foreground)
             .background(background)
-            .clipShape(Capsule())
-            .overlay(Capsule().strokeBorder(kind == .secondary ? Palette.hairlineStrong : .clear, lineWidth: 1))
+            .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(kind == .secondary ? Palette.hairlineStrong : .clear, lineWidth: 1))
             .shadow(color: shadow, radius: configuration.isPressed ? 2 : 6, y: configuration.isPressed ? 1 : 3)
             .scaleEffect(configuration.isPressed ? 0.98 : 1)
             .animation(.spring(response: 0.25, dampingFraction: 0.8), value: configuration.isPressed)
-            .contentShape(Capsule())
+            .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
     }
 
     private var foreground: Color {
@@ -528,16 +528,16 @@ struct Chip: View {
                         .font(.system(.caption, design: .rounded, weight: .bold))
                         .padding(.horizontal, 7)
                         .padding(.vertical, 2)
-                        .background(selected ? Palette.cream.opacity(0.25) : color.opacity(0.14), in: Capsule())
+                        .background(selected ? Palette.cream.opacity(0.25) : color.opacity(0.14), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
                         .foregroundStyle(selected ? Palette.cream : color)
                 }
             }
             .padding(.horizontal, 16)
             .frame(minHeight: 40)
             .foregroundStyle(selected ? Palette.cream : Palette.ink)
-            .background(selected ? Palette.ink : Palette.raised, in: Capsule())
-            .overlay(Capsule().strokeBorder(selected ? .clear : Palette.hairlineStrong, lineWidth: 1))
-            .contentShape(Capsule())
+            .background(selected ? Palette.ink : Palette.raised, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(selected ? .clear : Palette.hairlineStrong, lineWidth: 1))
+            .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(selected ? .isSelected : [])
@@ -552,8 +552,8 @@ struct Card<Content: View>: View {
         content
             .padding(18)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Palette.raised, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(Palette.hairline, lineWidth: 1))
+            .background(Palette.raised, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 7, style: .continuous).strokeBorder(Palette.hairline, lineWidth: 1))
     }
 }
 
@@ -641,8 +641,8 @@ struct SearchField: View {
         }
         .padding(.leading, 16)
         .frame(minHeight: 48)
-        .background(Palette.raised, in: Capsule())
-        .overlay(Capsule().strokeBorder(Palette.hairlineStrong))
+        .background(Palette.raised, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(Palette.hairlineStrong))
     }
 }
 
@@ -664,7 +664,7 @@ struct ProblemBanner: View {
             .accessibilityLabel("Dismiss")
         }
         .padding(.leading, 14)
-        .background(Palette.snooze.opacity(0.14), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .background(Palette.snooze.opacity(0.14), in: RoundedRectangle(cornerRadius: 7, style: .continuous))
         .padding(.horizontal, Metrics.gutter)
         .padding(.bottom, 8)
     }

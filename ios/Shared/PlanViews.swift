@@ -8,8 +8,8 @@ struct UsageBar: View {
     var body: some View {
         GeometryReader { geo in
             ZStack(alignment: .leading) {
-                Capsule().fill(Palette.hairline)
-                Capsule().fill(Palette.ink)
+                RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Palette.hairline)
+                RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Palette.ink)
                     .frame(width: max(6, geo.size.width * min(max(fraction, 0), 1)))
             }
         }
@@ -103,7 +103,7 @@ struct PlansSheet: View {
                 .foregroundStyle(Palette.cream)
                 .frame(maxWidth: .infinity)
                 .frame(height: 50)
-                .background(Palette.ink, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                .background(Palette.ink, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
@@ -152,7 +152,7 @@ struct PlansSheet: View {
         }
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Palette.raised, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .background(Palette.raised, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
 
         if model.premiumPlan != .lifetime {
             Button { Task { await manage() } } label: {
@@ -164,7 +164,7 @@ struct PlansSheet: View {
                 .foregroundStyle(Palette.ink)
                 .frame(maxWidth: .infinity)
                 .frame(height: 48)
-                .background(Palette.sunk, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                .background(Palette.sunk, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
@@ -226,7 +226,7 @@ struct PlansSheet: View {
                 .foregroundStyle(free ? Palette.ink2 : Palette.ink)
                 .padding(.horizontal, 8)
                 .frame(height: 22)
-                .background(free ? Palette.sunk : Palette.raised, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+                .background(free ? Palette.sunk : Palette.raised, in: RoundedRectangle(cornerRadius: 5, style: .continuous))
         }
     }
 
@@ -246,8 +246,8 @@ struct PlansSheet: View {
             }
             .padding(.horizontal, 14)
             .frame(minHeight: 58)
-            .background(selected ? Palette.sunk : Palette.paper, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous)
+            .background(selected ? Palette.sunk : Palette.paper, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 6, style: .continuous)
                 .strokeBorder(selected ? Palette.ink : Palette.hairline, lineWidth: selected ? 1.5 : 1))
             .contentShape(Rectangle())
         }
@@ -306,7 +306,7 @@ struct UsageBanner: View {
             .padding(.leading, 16)
             .padding(.trailing, 6)
             .padding(.vertical, 12)
-            .background(Palette.raised, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .background(Palette.raised, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
             .transition(.opacity.combined(with: .move(edge: .top)))
             .accessibilityElement(children: .contain)
         }

@@ -96,7 +96,7 @@ struct MessageDetail: View {
                     .foregroundStyle(Palette.cream)
                     .padding(.horizontal, 16)
                     .frame(height: 40)
-                    .background(Palette.ink, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                    .background(Palette.ink, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
@@ -152,7 +152,7 @@ struct MessageDetail: View {
                             .foregroundStyle(tag.1)
                             .padding(.horizontal, 10)
                             .padding(.vertical, 4)
-                            .background(tag.1.opacity(0.12), in: Capsule())
+                            .background(tag.1.opacity(0.12), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
                             .padding(.bottom, 14)
                     }
                     labelledHeader(m)
@@ -178,8 +178,8 @@ struct MessageDetail: View {
                                                 .foregroundStyle(Palette.ink)
                                                 .padding(.horizontal, 16)
                                                 .frame(minHeight: 38)
-                                                .background(Palette.raised, in: Capsule())
-                                                .contentShape(Capsule())
+                                                .background(Palette.raised, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                                                .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
                                         }
                                         .buttonStyle(.plain)
                                         .help("Opens a reply with this text, ready to edit")
@@ -195,7 +195,7 @@ struct MessageDetail: View {
                                         .foregroundStyle(Palette.cream)
                                         .padding(.horizontal, 18)
                                         .frame(height: 40)
-                                        .background(Palette.ink, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                                        .background(Palette.ink, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
                                 }
                                 .padding(.leading, 4)
                                 .contentShape(Rectangle())
@@ -203,7 +203,7 @@ struct MessageDetail: View {
                             .buttonStyle(.plain)
                         }
                         .padding(12)
-                        .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(Palette.hairline))
+                        .overlay(RoundedRectangle(cornerRadius: 7, style: .continuous).strokeBorder(Palette.hairline))
                         .padding(.top, 24)
                     }
                 }
@@ -227,7 +227,7 @@ struct MessageDetail: View {
             .font(.system(size: 14, weight: .medium))
             .padding(.horizontal, 14)
             .frame(height: 40)
-            .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(Palette.hairline))
+            .overlay(RoundedRectangle(cornerRadius: 6, style: .continuous).strokeBorder(Palette.hairline))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -389,7 +389,7 @@ struct MessageDetail: View {
             Divider().overlay(Palette.hairline)
             headerLine("Sent") { Text(m.date.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day().year().hour().minute())) }
         }
-        .glass(10, opacity: 0.62)
+        .glass(7, opacity: 0.62)
     }
 
     private func headerLine<V: View>(_ label: String, @ViewBuilder _ value: () -> V) -> some View {
@@ -591,8 +591,8 @@ struct MessageDetail: View {
             }
             .padding(.horizontal, 12)
             .padding(.vertical, 10)
-            .background(Palette.paper, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(Palette.hairline))
+            .background(Palette.paper, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 6, style: .continuous).strokeBorder(Palette.hairline))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -614,10 +614,10 @@ struct MessageDetail: View {
                     .padding(.horizontal, 16)
                     .padding(.vertical, 10)
                     .frame(minHeight: 44)
-                    .background(Palette.paper, in: Capsule())
+                    .background(Palette.paper, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
                     // 3.11:1 edge so it reads as a button (WCAG asks 3:1 for controls).
-                    .overlay(Capsule().strokeBorder(Color(hex: 0x968872), lineWidth: 1))
-                    .contentShape(Capsule())
+                    .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(Color(hex: 0x968872), lineWidth: 1))
+                    .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
                 }
                 .buttonStyle(.plain)
                 .accessibilityHint("Opens a reply with this text, ready to edit")
@@ -637,8 +637,8 @@ struct MessageDetail: View {
                     .foregroundStyle(Palette.cream)
                     .padding(.horizontal, 26)
                     .frame(height: 46)
-                    .background(Palette.ink, in: Capsule())
-                    .contentShape(Capsule())
+                    .background(Palette.ink, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                    .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
             }
             .buttonStyle(PressableStyle())
             .frame(maxWidth: .infinity)
@@ -650,7 +650,7 @@ struct MessageDetail: View {
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 6)
-        .glass(12, opacity: 0.62)
+        .glass(8, opacity: 0.62)
         .padding(.horizontal, 10)
         .padding(.bottom, 4)
     }
@@ -704,8 +704,8 @@ struct ActionButton: View {
             }
             .foregroundStyle(filled ? Palette.cream : tint)
             .frame(maxWidth: .infinity, minHeight: 58)
-            .background(filled ? tint : tint.opacity(0.1), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-            .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .background(filled ? tint : tint.opacity(0.1), in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+            .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
         }
         .buttonStyle(.plain)
         .accessibilityLabel(title)
@@ -817,7 +817,7 @@ struct SummaryToggle: View {
             .padding(.top, 6)
             .padding(.bottom, 14)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(outline, lineWidth: 1))
+            .overlay(RoundedRectangle(cornerRadius: 7, style: .continuous).strokeBorder(outline, lineWidth: 1))
             .transition(.asymmetric(insertion: .opacity.combined(with: .scale(scale: 0.97, anchor: .topLeading)),
                                     removal: .opacity))
         } else {
@@ -834,8 +834,8 @@ struct SummaryToggle: View {
                 .padding(.leading, 12)
                 .padding(.trailing, 14)
                 .frame(height: 36)
-                .overlay(Capsule().strokeBorder(outline, lineWidth: 1))
-                .contentShape(Capsule())
+                .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(outline, lineWidth: 1))
+                .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
             }
             .buttonStyle(PressableStyle())
             .accessibilityLabel("Show summary")

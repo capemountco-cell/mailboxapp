@@ -133,7 +133,7 @@ struct MailList: View {
             CompactRow(message: message)
                 .padding(.horizontal, 8)
                 .background(selection == message.id ? Palette.blue.opacity(0.12) : Color.clear,
-                            in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+                            in: RoundedRectangle(cornerRadius: 5, style: .continuous))
                 .contentShape(Rectangle())
                 .onTapGesture { selection = message.id }
         } else {

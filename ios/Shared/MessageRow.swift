@@ -178,8 +178,8 @@ struct MacMessageRow: View {
                 .font(.system(size: 13, weight: .semibold))
                 .foregroundStyle(tint)
                 .frame(width: 30, height: 30)
-                .background(Palette.paper, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
-                .overlay(RoundedRectangle(cornerRadius: 6, style: .continuous).strokeBorder(Palette.hairline))
+                .background(Palette.paper, in: RoundedRectangle(cornerRadius: 5, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 5, style: .continuous).strokeBorder(Palette.hairline))
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -247,7 +247,7 @@ struct MacMessageRow: View {
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 14)
-        .background(selected ? Palette.raised : .clear, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+        .background(selected ? Palette.raised : .clear, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
         .contentShape(Rectangle())
         .onHover { h in withAnimation(.easeOut(duration: 0.12)) { hovering = h } }
         .accessibilityElement(children: .combine)
@@ -274,7 +274,7 @@ struct Tag: View {
         .padding(.horizontal, 8)
         .padding(.vertical, 3)
         .foregroundStyle(color)
-        .background(color.opacity(0.12), in: Capsule())
+        .background(color.opacity(0.12), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
     }
 }
 
@@ -301,7 +301,7 @@ struct UndoToast: View {
         .padding(.leading, 20)
         .padding(.trailing, 8)
         .frame(minHeight: 56)
-        .background(Palette.ink, in: Capsule())
+        .background(Palette.ink, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
         .shadow(color: .black.opacity(0.2), radius: 20, y: 10)
         .padding(.horizontal, Metrics.gutter)
         .transition(.move(edge: .bottom).combined(with: .opacity))

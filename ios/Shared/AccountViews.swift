@@ -332,8 +332,8 @@ struct SecureOrPlainCodeField: View {
         .autocorrectionDisabled(true)
         .padding(.horizontal, 18)
         .frame(minHeight: 56)
-        .background(Palette.paper, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(border, lineWidth: border == Palette.hairlineStrong ? 1 : 1.5))
+        .background(Palette.paper, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(border, lineWidth: border == Palette.hairlineStrong ? 1 : 1.5))
         .accessibilityLabel("Code")
     }
 }
@@ -453,8 +453,8 @@ struct InputField: View {
             .autocorrectionDisabled(kind != .name)
             .padding(.horizontal, 16)
             .frame(minHeight: 54)
-            .background(Palette.paper, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(Palette.hairline))
+            .background(Palette.paper, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 7, style: .continuous).strokeBorder(Palette.hairline))
         }
     }
 }
@@ -545,7 +545,7 @@ struct SettingsView: View {
                                         .font(.system(size: 11.5, weight: .semibold))
                                         .foregroundStyle(Palette.snoozeInk)
                                         .padding(.horizontal, 8).padding(.vertical, 2)
-                                        .background(Palette.snoozeTint, in: Capsule())
+                                        .background(Palette.snoozeTint, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
                                 }
                                 Text("Adds “Send later” to the compose menu. Emails wait on your device and go out at the time you pick.")
                                     .font(.system(.footnote)).foregroundStyle(Palette.ink2)
