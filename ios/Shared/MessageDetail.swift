@@ -84,61 +84,9 @@ struct MessageDetail: View {
     /// Mac: actions across the top, then the email (as in the design).
     private func macContent(_ m: MailMessage) -> some View {
         VStack(spacing: 0) {
-            HStack(spacing: 8) {
-                // Actions start at the edge next to the list, where the pointer comes from.
-                Button { model.perform(.archive, on: m); close() } label: {
-                    HStack(spacing: 7) {
-                        Image(systemName: "checkmark").font(.system(size: 13, weight: .bold))
-                        Text("Archive")
-                        Text("E").font(.system(size: 11)).foregroundStyle(Color(hex: 0xB9B8BE))
-                    }
-                    .font(.system(size: 14, weight: .semibold))
-                    .foregroundStyle(Palette.cream)
-                    .padding(.horizontal, 16)
-                    .frame(height: 40)
-                    .background(Palette.ink, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .modifier(SingleKeyShortcut(key: "e", enabled: shortcutsEnabled))
-                .help("Archive (E) — then the next email opens")
-                macButton("Later", key: "L", symbol: "clock", tint: Palette.snoozeInk) { onSnooze(m) }
-                    .modifier(SingleKeyShortcut(key: "l", enabled: shortcutsEnabled))
-                macButton("Reply", key: "R", symbol: "arrowshape.turn.up.left", tint: Palette.ink) { onReply(m, nil) }
-                    .modifier(SingleKeyShortcut(key: "r", enabled: shortcutsEnabled))
-                macButton("Forward", key: "F", symbol: "arrowshape.turn.up.right", tint: Palette.ink) { forward(m) }
-                    .modifier(SingleKeyShortcut(key: "f", enabled: shortcutsEnabled))
-                // BlackBerry: U flips opened / unopened.
-                Button("") { model.markRead(m, !m.isRead) }
-                    .modifier(SingleKeyShortcut(key: "u", enabled: shortcutsEnabled))
-                    .frame(width: 0, height: 0).opacity(0).accessibilityHidden(true)
-                iconButton(m.isFlagged ? "star.fill" : "star", tint: m.isFlagged ? Palette.snoozeInk : Palette.ink,
-                           help: m.isFlagged ? "Unstar" : "Star") { model.toggleFlag(m) }
-                Spacer(minLength: 8)
-                if let i = neighbors.firstIndex(of: m.id), neighbors.count > 1 {
-                    Text("\(i + 1) of \(neighbors.count)")
-                        .font(.system(size: 12.5).monospacedDigit())
-                        .foregroundStyle(Palette.ink2)
-                    iconButton("chevron.up", tint: Palette.ink, help: "Previous email (P)") {
-                        if i > 0 { onNavigate(neighbors[i - 1]) }
-                    }
-                    .disabled(i == 0)
-                    iconButton("chevron.down", tint: Palette.ink, help: "Next email (N)") {
-                        if i + 1 < neighbors.count { onNavigate(neighbors[i + 1]) }
-                    }
-                    .disabled(i + 1 >= neighbors.count)
-                }
-                moreMenu(m)
-                Rectangle().fill(Palette.hairline).frame(width: 1, height: 22).padding(.horizontal, 4)
-                // Risky actions live alone at the far end.
-                iconButton(m.folder == .spam ? "checkmark.shield" : "xmark.shield", tint: Palette.ink,
-                           help: m.folder == .spam ? "Not spam" : "Mark as spam") {
-                    model.perform(m.folder == .spam ? .notSpam : .spam, on: m); close()
-                }
-                iconButton("trash", tint: Palette.trash, help: "Move to Trash (⌫)") {
-                    model.perform(.trash, on: m); close()
-                }
-                .modifier(SingleKeyShortcut(key: .delete, enabled: shortcutsEnabled))
+            ViewThatFits(in: .horizontal) {
+                macToolbar(m, labels: true)
+                macToolbar(m, labels: false)
             }
             .padding(.horizontal, 16)
             .frame(height: 64)
@@ -217,21 +165,84 @@ struct MessageDetail: View {
         .sheet(item: $forwardDraft) { ComposeView(draft: $0).environment(model).dismissOnOutsideClick() }
     }
 
-    private func macButton(_ title: String, key: String, symbol: String, tint: Color, action: @escaping () -> Void) -> some View {
+    /// The email toolbar. With room, buttons show their names; in a narrow window they become tidy icon squares
+    /// (names stay in the tooltips), so nothing is ever squeezed out.
+    @ViewBuilder private func macToolbar(_ m: MailMessage, labels: Bool) -> some View {
+        HStack(spacing: 8) {
+                // Actions start at the edge next to the list, where the pointer comes from.
+                Button { model.perform(.archive, on: m); close() } label: {
+                    HStack(spacing: 7) {
+                        Image(systemName: "checkmark").font(.system(size: 13, weight: .bold))
+                        if labels { Text("Archive").fixedSize() }
+                    }
+                    .font(.system(size: 13.5, weight: .semibold))
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, labels ? 14 : 0)
+                    .frame(minWidth: 36)
+                    .frame(height: 36)
+                    .background(Palette.ink, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(PressableStyle())
+                .modifier(SingleKeyShortcut(key: "e", enabled: shortcutsEnabled))
+                .help("Archive (E) — then the next email opens")
+                macButton("Later", key: "L", labels: labels, symbol: "clock", tint: Palette.snoozeInk) { onSnooze(m) }
+                    .modifier(SingleKeyShortcut(key: "l", enabled: shortcutsEnabled))
+                macButton("Reply", key: "R", labels: labels, symbol: "arrowshape.turn.up.left", tint: Palette.ink) { onReply(m, nil) }
+                    .modifier(SingleKeyShortcut(key: "r", enabled: shortcutsEnabled))
+                macButton("Forward", key: "F", labels: labels, symbol: "arrowshape.turn.up.right", tint: Palette.ink) { forward(m) }
+                    .modifier(SingleKeyShortcut(key: "f", enabled: shortcutsEnabled))
+                // BlackBerry: U flips opened / unopened.
+                Button("") { model.markRead(m, !m.isRead) }
+                    .modifier(SingleKeyShortcut(key: "u", enabled: shortcutsEnabled))
+                    .frame(width: 0, height: 0).opacity(0).accessibilityHidden(true)
+                iconButton(m.isFlagged ? "star.fill" : "star", tint: m.isFlagged ? Palette.snoozeInk : Palette.ink,
+                           help: m.isFlagged ? "Unstar" : "Star") { model.toggleFlag(m) }
+                Spacer(minLength: 8)
+                if let i = neighbors.firstIndex(of: m.id), neighbors.count > 1 {
+                    Text("\(i + 1) of \(neighbors.count)")
+                        .font(.system(size: 12.5).monospacedDigit())
+                        .foregroundStyle(Palette.ink2)
+                    iconButton("chevron.up", tint: Palette.ink, help: "Previous email (P)") {
+                        if i > 0 { onNavigate(neighbors[i - 1]) }
+                    }
+                    .disabled(i == 0)
+                    iconButton("chevron.down", tint: Palette.ink, help: "Next email (N)") {
+                        if i + 1 < neighbors.count { onNavigate(neighbors[i + 1]) }
+                    }
+                    .disabled(i + 1 >= neighbors.count)
+                }
+                moreMenu(m)
+                Rectangle().fill(Palette.hairline).frame(width: 1, height: 22).padding(.horizontal, 4)
+                // Risky actions live alone at the far end.
+                iconButton(m.folder == .spam ? "checkmark.shield" : "xmark.shield", tint: Palette.ink,
+                           help: m.folder == .spam ? "Not spam" : "Mark as spam") {
+                    model.perform(m.folder == .spam ? .notSpam : .spam, on: m); close()
+                }
+                iconButton("trash", tint: Palette.trash, help: "Move to Trash (⌫)") {
+                    model.perform(.trash, on: m); close()
+                }
+                .modifier(SingleKeyShortcut(key: .delete, enabled: shortcutsEnabled))
+                    }
+    }
+
+    private func macButton(_ title: String, key: String, labels: Bool = true, symbol: String, tint: Color, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             HStack(spacing: 7) {
-                Image(systemName: symbol).foregroundStyle(tint)
-                Text(title).foregroundStyle(Palette.ink)
-                Text(key).font(.system(size: 11)).foregroundStyle(Palette.ink3)
+                Image(systemName: symbol).font(.system(size: 13.5, weight: .medium)).foregroundStyle(tint)
+                if labels { Text(title).fixedSize().foregroundStyle(Palette.ink) }
             }
-            .font(.system(size: 14, weight: .medium))
-            .padding(.horizontal, 14)
-            .frame(height: 40)
+            .font(.system(size: 13.5, weight: .medium))
+            .padding(.horizontal, labels ? 12 : 0)
+            .frame(minWidth: 36)
+            .frame(height: 36)
+            .background(Color.white.opacity(0.75), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: 6, style: .continuous).strokeBorder(Palette.hairline))
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PressableStyle())
         .help("\(title) (\(key))")
+        .accessibilityLabel(title)
     }
 
     private func iconButton(_ symbol: String, tint: Color, help: String, action: @escaping () -> Void) -> some View {
