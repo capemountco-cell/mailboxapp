@@ -961,8 +961,8 @@ function PrivacyBand() {
         <rect x="6" y="2.5" width="12" height="19" rx="2.5" />
         <path d="M10.5 18.5h3" />
       </svg>,
-      "Sorted on your device",
-      "Spam and sorting run right on your iPhone or Mac.",
+      "Smart sorting is your choice",
+      "It sends the sender, subject and a short preview to sort and summarise. Never stored; off any time in Settings.",
     ],
     [
       <svg key="s" {...s}>
@@ -970,7 +970,7 @@ function PrivacyBand() {
         <path d="M5 6v12c0 1.7 3.1 3 7 3s7-1.3 7-3V6M4 4l16 16" />
       </svg>,
       "Never stored on our servers",
-      "Mail goes straight from your provider to you.",
+      "Mail goes straight from your provider to your device.",
     ],
     [
       <svg key="k" {...s}>
@@ -1001,8 +1001,9 @@ function PrivacyBand() {
         <div className="flex flex-wrap items-end justify-between gap-6">
           <h2 className={`${H2} max-w-[560px]`}>Private by design, not by promise</h2>
           <p className="max-w-[440px] text-[16.5px] leading-relaxed text-white/65">
-            Mailbox works on your device. Your mail, your password and your habits never pass
-            through us.
+            Your mail and your password stay on your device, never on our servers. Smart sorting
+            sends a short preview of new emails to sort and summarise them — not stored, and you
+            can turn it off.
           </p>
         </div>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-4">
@@ -1044,6 +1045,7 @@ function PlanCard({
   unit,
   cta,
   href,
+  note,
   features,
   featured,
 }: {
@@ -1054,6 +1056,8 @@ function PlanCard({
   cta: string;
   /** Free downloads the Mac app; paid plans open Stripe checkout. */
   href: string;
+  /** A small line under the button. */
+  note?: string;
   features: string[];
   featured?: boolean;
 }) {
@@ -1079,6 +1083,7 @@ function PlanCard({
           >
             {cta}
           </a>
+          {note && <p className="text-center text-[12px] leading-snug text-[#5B6669]">{note}</p>}
         </div>
         <ul className="flex flex-col gap-2.5 border-t border-[#111617]/[0.06] pt-4 text-[14.5px]">
           {features.map((f) => (
@@ -1154,6 +1159,7 @@ function Pricing() {
           unit="/ forever"
           cta="Download for Mac"
           href="/download"
+          note="First launch: System Settings → Privacy & Security → Open Anyway."
           features={[
             "Spam and Noise filtering",
             "One email account",
@@ -1194,7 +1200,11 @@ function Pricing() {
 const FAQS: [string, string][] = [
   [
     "Is my email stored on your servers?",
-    "No. Mailbox connects straight from your device to your email provider and keeps your mail on your device. Smart summaries send only a short preview to be processed, and nothing is kept.",
+    "No. Mailbox connects straight from your device to your email provider and keeps your mail on your device. With Smart sorting on (you can turn it off in Settings), the sender, subject and a short preview of each new email (up to about 600 characters) are sent to Mailbox's server to sort it, write its one-line summary and suggest replies. That text is processed for the answer and not stored.",
+  ],
+  [
+    "Why does my Mac say Mailbox can't be opened?",
+    "Mailbox isn't notarized by Apple yet, so the first time you open it macOS stops it. Open System Settings → Privacy & Security, scroll down and click Open Anyway, then confirm. You only need to do this once.",
   ],
   [
     "Which email accounts work?",
@@ -1596,7 +1606,7 @@ const PROVIDERS: [string, string][] = [
 
 const TRUST: [string, string, string][] = [
   ["Free to start", "No card needed", "M20 12v9H4v-9M2 7h20v5H2zM12 21V7M12 7H7.5a2.5 2.5 0 1 1 0-5C11 2 12 7 12 7zM12 7h4.5a2.5 2.5 0 1 0 0-5C13 2 12 7 12 7z"],
-  ["Private by design", "Mail stays on your device", "M5 11h14v10H5zM8 11V7a4 4 0 0 1 8 0v4"],
+  ["Private by design", "Mail kept on your device, not ours", "M5 11h14v10H5zM8 11V7a4 4 0 0 1 8 0v4"],
   ["iPhone + Mac", "One plan, every device", "M2 6h14v10H2zM5 20h8M9 16v4M18 8h4v12h-4z"],
 ];
 

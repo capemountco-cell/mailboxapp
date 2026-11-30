@@ -16,6 +16,11 @@ jobs:
     # Needed only to publish the Mac app as a GitHub release from main.
     permissions:
       contents: write
+    # Developer ID signing and Apple notarization switch on by themselves once these
+    # repository secrets exist (see the two "when set up" steps). Without them the Mac app
+    # stays ad-hoc signed, as before.
+    env:
+      MAC_CERT_P12: ${{ secrets.MAC_CERT_P12 }}
     steps:
       - uses: actions/checkout@v4
 
@@ -80,6 +85,29 @@ jobs:
           ditto -c -k --keepParent build/Build/Products/Release/Mailbox.app Mailbox-mac.zip
           ls -lh Mailbox-mac.zip
 
+      - name: Sign Mac app with Developer ID (when set up)
+        if: env.MAC_CERT_P12 != ''
+        working-directory: ios
+        env:
+          MAC_CERT_PASSWORD: ${{ secrets.MAC_CERT_PASSWORD }}
+        run: |
+          kc="$RUNNER_TEMP/signing.keychain-db"
+          kcpw=$(uuidgen)
+          echo "$MAC_CERT_P12" | base64 --decode > "$RUNNER_TEMP/cert.p12"
+          security create-keychain -p "$kcpw" "$kc"
+          security set-keychain-settings -lut 21600 "$kc"
+          security unlock-keychain -p "$kcpw" "$kc"
+          security import "$RUNNER_TEMP/cert.p12" -k "$kc" -P "$MAC_CERT_PASSWORD" -T /usr/bin/codesign
+          rm -f "$RUNNER_TEMP/cert.p12"
+          security set-key-partition-list -S apple-tool:,apple: -s -k "$kcpw" "$kc" > /dev/null
+          security list-keychains -d user -s "$kc" $(security list-keychains -d user | tr -d '"')
+          identity=$(security find-identity -v -p codesigning "$kc" | grep "Developer ID Application" | head -1 | sed -E 's/.*"(.*)"/\1/')
+          if [ -z "$identity" ]; then echo "::error::No Developer ID Application certificate in MAC_CERT_P12"; exit 1; fi
+          # Hardened runtime is required for notarization.
+          codesign --force --deep --options runtime --timestamp --sign "$identity" build/Build/Products/Release/Mailbox.app
+          codesign --verify --strict --verbose=2 build/Build/Products/Release/Mailbox.app
+          echo "MAC_SIGN_IDENTITY=$identity" >> "$GITHUB_ENV"
+
       - name: Make Mac installer (DMG)
         working-directory: ios
         run: |
@@ -94,6 +122,20 @@ jobs:
           codesign --verify --verbose /tmp/mailbox-dmg/Mailbox.app
           hdiutil detach /tmp/mailbox-dmg
           ls -lh Mailbox.dmg
+
+      - name: Notarize the Mac installer (when set up)
+        if: env.MAC_CERT_P12 != ''
+        working-directory: ios
+        env:
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          APPLE_APP_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
+        run: |
+          codesign --force --timestamp --sign "$MAC_SIGN_IDENTITY" Mailbox.dmg
+          xcrun notarytool submit Mailbox.dmg --apple-id "$APPLE_ID" --team-id "$APPLE_TEAM_ID" \
+            --password "$APPLE_APP_PASSWORD" --wait --timeout 30m
+          xcrun stapler staple Mailbox.dmg
+          spctl --assess --type open --context context:primary-signature -vv Mailbox.dmg
 
       - name: Upload Mac installer
         uses: actions/upload-artifact@v4
