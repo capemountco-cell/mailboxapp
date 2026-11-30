@@ -289,25 +289,43 @@ struct MacRootView: View {
     /// Like apple.com's menu: the page blurs away and plain words arrive one after another.
     /// Big links for places, a quieter column for the sorted views. No boxes or icons.
     private var morePanel: some View {
-        HStack(alignment: .top, spacing: 64) {
+        // Three columns spread across the width: places · sorted views · your plan.
+        HStack(alignment: .top, spacing: 48) {
             VStack(alignment: .leading, spacing: 6) {
-                bigLink(.drafts, count: model.drafts.count).staggered(0)
-                bigLink(.folder(.spam), count: model.count(.spam)).staggered(1)
-                bigLink(.folder(.trash), count: 0).staggered(2)
+                Text("Folders").font(.system(size: 12, weight: .medium)).foregroundStyle(Palette.ink2)
+                    .padding(.bottom, 4).staggered(0)
+                bigLink(.drafts, count: model.drafts.count).staggered(1)
+                bigLink(.folder(.spam), count: model.count(.spam)).staggered(2)
+                bigLink(.folder(.trash), count: 0).staggered(3)
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
             VStack(alignment: .leading, spacing: 10) {
                 Text("Sorted for you").font(.system(size: 12, weight: .medium)).foregroundStyle(Palette.ink2)
-                    .staggered(1)
-                smallLink(.category(.important), count: model.count(.inbox, category: .important)).staggered(2)
-                smallLink(.category(.alert), count: model.count(.inbox, category: .alert)).staggered(3)
-                smallLink(.category(.everyday), count: model.count(.inbox, category: .everyday)).staggered(4)
+                    .padding(.bottom, 4).staggered(1)
+                bigLink(.category(.important), count: model.count(.inbox, category: .important)).staggered(2)
+                bigLink(.category(.alert), count: model.count(.inbox, category: .alert)).staggered(3)
+                bigLink(.category(.everyday), count: model.count(.inbox, category: .everyday)).staggered(4)
             }
-            .padding(.top, 6)
-            Spacer(minLength: 0)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            VStack(alignment: .leading, spacing: 12) {
+                Text("Your plan").font(.system(size: 12, weight: .medium)).foregroundStyle(Palette.ink2)
+                    .padding(.bottom, 2).staggered(2)
+                planCard.staggered(3)
+                HStack(spacing: 18) {
+                    SettingsLink { Text("Settings").font(.system(size: 14, weight: .medium)).foregroundStyle(Palette.ink) }
+                        .buttonStyle(.plain)
+                    Button { showMore = false; showAddAccount = true } label: {
+                        Text("Add account").font(.system(size: 14, weight: .medium)).foregroundStyle(Palette.ink)
+                    }
+                    .buttonStyle(.plain)
+                }
+                .staggered(4)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .padding(.horizontal, 96)
-        .padding(.top, 26)
-        .padding(.bottom, 34)
+        .padding(.horizontal, 64)
+        .padding(.top, 24)
+        .padding(.bottom, 32)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Self.menuWhite)
         .overlay(alignment: .bottom) { Rectangle().fill(Palette.hairline).frame(height: 1) }
@@ -317,7 +335,7 @@ struct MacRootView: View {
     private func bigLink(_ item: SidebarItem, count: Int) -> some View {
         Button { place = item; withAnimation(.easeOut(duration: 0.15)) { showMore = false } } label: {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Text(item.title).font(.system(size: 26, weight: .semibold)).tracking(-0.4)
+                Text(item.title).font(.system(size: 22, weight: .semibold)).tracking(-0.3)
                 if count > 0 { Text("\(count)").font(.system(size: 14).monospacedDigit()).foregroundStyle(Palette.ink2) }
             }
             .foregroundStyle(place == item ? Palette.blue : Palette.ink)
@@ -340,26 +358,30 @@ struct MacRootView: View {
 
     private var planCard: some View {
         let used = min(model.summariesThisMonth, model.freeSummaryLimit)
-        return VStack(alignment: .leading, spacing: 10) {
-            HStack {
-                Text(model.isPremium ? "Premium" : "Free").font(.system(size: 16, weight: .semibold)).foregroundStyle(Palette.ink)
-                Spacer()
-                Text(model.isPremium ? "Unlimited summaries" : "\(used) of \(model.freeSummaryLimit) summaries").font(.system(size: 13)).foregroundStyle(Palette.ink2)
+        return VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 10) {
+                if !model.isPremium { UsageRing(fraction: usageFraction, size: 20) }
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(model.isPremium ? "Premium" : "Free plan").font(.system(size: 15, weight: .semibold)).foregroundStyle(Palette.ink)
+                    Text(model.isPremium ? "Unlimited summaries" : "\(used) of \(model.freeSummaryLimit) summaries this month")
+                        .font(.system(size: 12.5)).foregroundStyle(Palette.ink2)
+                }
             }
-            if !model.isPremium { UsageBar(fraction: Double(used) / Double(model.freeSummaryLimit)) }
             Button { showMore = false; showPlans = true } label: {
-                Text(model.isPremium ? "Your plan" : "Upgrade — from $0.99/month")
+                Text(model.isPremium ? "Manage plan" : "Upgrade — from $0.99/month")
                     .font(.system(size: 14, weight: .semibold))
-                    .foregroundStyle(Palette.cream)
+                    .foregroundStyle(.white)
                     .frame(maxWidth: .infinity)
-                    .frame(height: 40)
-                    .background(Palette.ink, in: RoundedRectangle(cornerRadius: 5, style: .continuous))
+                    .frame(height: 38)
+                    .background(Palette.ink, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
                     .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(PressableStyle(scale: 0.98))
         }
-        .padding(16)
-        .background(Palette.raised, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+        .padding(14)
+        .frame(maxWidth: 320, alignment: .leading)
+        .background(Color.white, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 7, style: .continuous).strokeBorder(Palette.hairline))
     }
 
     private func panelHeader(_ text: String) -> some View {
