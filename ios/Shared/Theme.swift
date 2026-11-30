@@ -165,14 +165,18 @@ enum BackgroundTheme: String, CaseIterable, Identifiable {
 }
 
 /// The one Send button used everywhere: same size in every state, so nothing jumps.
-/// Empty: quiet and clearly unavailable. Ready: solid black. Sending: black with "Sending…".
+/// Empty: quiet and clearly unavailable. Ready: the theme's deep colour. Sending: same colour with "Sending…".
 struct SendButton: View {
     let enabled: Bool
     let sending: Bool
     let action: () -> Void
+    @AppStorage(BackgroundTheme.storageKey) private var themeRaw = BackgroundTheme.porcelain.rawValue
+    @AppStorage("mailboxPremium") private var premium = false
 
     var body: some View {
         let live = enabled || sending
+        // The theme's own deep colour (slate on Porcelain, deep green on Sage…), not black.
+        let accent = Color(hex: BackgroundTheme.effective(themeRaw, premium: premium).focus)
         Button(action: action) {
             HStack(spacing: 7) {
                 if sending {
@@ -188,7 +192,7 @@ struct SendButton: View {
             .padding(.horizontal, 14)
             .frame(minWidth: 96)
             .frame(height: 34)
-            .background(live ? Palette.ink : Palette.ink.opacity(0.06),
+            .background(live ? accent : Palette.ink.opacity(0.06),
                         in: RoundedRectangle(cornerRadius: 6, style: .continuous))
             .contentShape(Rectangle())
             .animation(.easeOut(duration: 0.15), value: live)

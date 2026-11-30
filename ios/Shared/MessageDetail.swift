@@ -583,12 +583,7 @@ struct MessageDetail: View {
                         .frame(minHeight: 520)
                         .clipShape(RoundedRectangle(cornerRadius: Metrics.radius, style: .continuous))
                 } else {
-                    Text(b.plainText.isEmpty ? m.snippet : b.plainText)
-                        .font(.system(size: 17))
-                        .lineSpacing(6)
-                        .foregroundStyle(Palette.ink)
-                        .textSelection(.enabled)
-                        .frame(maxWidth: .infinity, alignment: .leading)
+                    ReadableBody(text: b.plainText.isEmpty ? m.snippet : b.plainText)
                 }
                 if !b.attachments.isEmpty {
                     VStack(alignment: .leading, spacing: 8) {
