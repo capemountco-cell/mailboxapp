@@ -35,6 +35,8 @@ final class MailboxModel {
     var showNotificationPrimer = false
     private var pendingTask: Task<Void, Never>?
     private var pendingRevert: (() -> Void)?
+    /// Other emails from the same sender moved along with a "spam" action, still waiting to be sent to the server.
+    private var pendingSiblings: [MailMessage] = []
     private var autoRefresh: Task<Void, Never>?
 
     init(store: SnapshotStore = SnapshotStore(url: SnapshotStore.defaultURL()),
@@ -432,11 +434,20 @@ final class MailboxModel {
     func perform(_ kind: PendingAction.Kind, on message: MailMessage) {
         commitPending()
         let before = message
+        // Spam on one email clears that sender out of Inbox and Noise too (unless turned off in Settings).
+        let senderKey = message.from.address.lowercased()
+        var isSpam = false
+        if case .spam = kind { isSpam = true }
+        let siblings: [MailMessage] = (isSpam && SpamWholeSender.isOn && !senderKey.isEmpty)
+            ? snapshot.messages.filter { $0.id != message.id && $0.from.address.lowercased() == senderKey && [MailFolder.inbox, .noise].contains($0.folder) }
+            : []
         let label: String
         switch kind {
         case .archive: label = "Archived"
         case .trash: label = "Moved to Trash"
-        case .spam: label = "Marked as spam"
+        case .spam:
+            label = siblings.isEmpty ? "Marked as spam"
+                : "Marked \(siblings.count + 1) emails from \(message.from.displayName) as spam"
         case .notSpam, .toInbox: label = "Moved to Inbox"
         case .toNoise: label = "Moved to Noise"
         case .snooze(let date): label = "Back " + Formatters.wake(date)
@@ -455,16 +466,23 @@ final class MailboxModel {
                 case .unsnooze: m.folder = .inbox; m.snoozedUntil = nil
                 }
             }
+            for s in siblings {
+                update(s.id) { m in m.folder = .spam; m.category = .spam; m.newSender = nil }
+            }
         }
         let action = PendingAction(kind: kind, messageID: message.id, label: label)
         toast = action
+        pendingSiblings = siblings
         pendingRevert = { [weak self] in
-            withAnimation { self?.update(before.id) { $0 = before } }
+            withAnimation {
+                self?.update(before.id) { $0 = before }
+                for s in siblings { self?.update(s.id) { $0 = s } }
+            }
         }
         pendingTask = Task { [weak self] in
             try? await Task.sleep(nanoseconds: 4_000_000_000)
             guard !Task.isCancelled else { return }
-            await self?.finish(action, original: before)
+            await self?.finish(action, original: before, siblings: siblings)
         }
         if case .snooze(let date) = kind { scheduleReminder(for: message, at: date) }
         if case .unsnooze = kind { cancelReminder(for: message) }
@@ -475,6 +493,7 @@ final class MailboxModel {
         pendingTask = nil
         pendingRevert?()
         pendingRevert = nil
+        pendingSiblings = []
         if let t = toast, case .snooze = t.kind, let m = message(id: t.messageID) { cancelReminder(for: m) }
         withAnimation { toast = nil }
     }
@@ -486,15 +505,24 @@ final class MailboxModel {
         pendingTask = nil
         pendingRevert = nil
         toast = nil
+        let siblings = pendingSiblings
+        pendingSiblings = []
         if let m = message(id: t.messageID) {
             let original = m
-            Task { await self.finish(t, original: original) }
+            Task { await self.finish(t, original: original, siblings: siblings) }
         }
     }
 
-    private func finish(_ action: PendingAction, original: MailMessage) async {
+    private func finish(_ action: PendingAction, original: MailMessage, siblings: [MailMessage] = []) async {
         if toast?.id == action.id { withAnimation { toast = nil } }
         pendingRevert = nil
+        pendingSiblings = []
+        // Whole-sender spam: block them so new mail goes to Spam, and move the rest on the server.
+        if case .spam = action.kind, SpamWholeSender.isOn {
+            let key = original.from.address.lowercased()
+            if !key.isEmpty { snapshot.senderLists.set(.block, for: key) }
+            if !siblings.isEmpty { Task { await self.serverMove(siblings, to: .spam) } }
+        }
         guard let account = account(for: original), let password = Keychain.read(account.id) else { return }
         let roles = snapshot.roles[account.id] ?? MailboxRoles()
         var filter = SpamFilter(model: snapshot.spamModel, lists: snapshot.senderLists)
@@ -1191,4 +1219,10 @@ extension MailMessage {
         category = categoryBeforeStar ?? Categorizer.categoryIgnoringStar(self, isKnownContact: isKnownContact)
         categoryBeforeStar = nil
     }
+}
+
+/// Settings › "Spam removes everything from that sender" (on unless turned off).
+enum SpamWholeSender {
+    static let key = "spamWholeSender"
+    static var isOn: Bool { UserDefaults.standard.object(forKey: key) as? Bool ?? true }
 }

@@ -471,6 +471,7 @@ struct SettingsView: View {
     @AppStorage(OfflineLine.key) private var showOffline = false
     @AppStorage("showRowIcons") private var showRowIcons = false
     @AppStorage(SummaryAutoOpen.key) private var summaryAutoOpen = SummaryAutoOpen.off.rawValue
+    @AppStorage(SpamWholeSender.key) private var spamWholeSender = true
     @State private var showPlans = false
     @State private var plansPreview: BackgroundTheme?
     @State private var showAdd = false
@@ -554,6 +555,16 @@ struct SettingsView: View {
                         VStack(alignment: .leading, spacing: 4) {
                             Text("Tidy my inbox everywhere").font(.system(.body, weight: .semibold)).foregroundStyle(Palette.ink)
                             Text("Files Noise into a “Noise” folder (a label on Gmail) and spam into Spam on your mail server, so the web and your other apps stay clean too. Nothing is deleted.")
+                                .font(.system(.footnote)).foregroundStyle(Palette.ink2)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
+                    .tint(Palette.blue)
+                    Divider().overlay(Palette.hairline)
+                    Toggle(isOn: $spamWholeSender) {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text("Spam removes everything from that sender").font(.system(.body, weight: .semibold)).foregroundStyle(Palette.ink)
+                            Text("Marking one email as spam moves all their other emails to Spam too, and anything new they send goes straight there. Turn off to move only the one email.")
                                 .font(.system(.footnote)).foregroundStyle(Palette.ink2)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
