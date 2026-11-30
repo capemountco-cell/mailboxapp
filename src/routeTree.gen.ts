@@ -10,15 +10,22 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as DownloadRouteImport } from './routes/download'
 import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as ApiAssistRouteImport } from './routes/api/assist'
 import { Route as ApiBillingRouteImport } from './routes/api/billing'
+import { Route as ApiCheckoutRouteImport } from './routes/api/checkout'
 import { Route as CheckoutCancelRouteImport } from './routes/checkout/cancel'
 import { Route as CheckoutDoneRouteImport } from './routes/checkout/done'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DownloadRoute = DownloadRouteImport.update({
+  id: '/download',
+  path: '/download',
   getParentRoute: () => rootRouteImport,
 } as any)
 const PrivacyRoute = PrivacyRouteImport.update({
@@ -36,6 +43,11 @@ const ApiBillingRoute = ApiBillingRouteImport.update({
   path: '/api/billing',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiCheckoutRoute = ApiCheckoutRouteImport.update({
+  id: '/api/checkout',
+  path: '/api/checkout',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const CheckoutCancelRoute = CheckoutCancelRouteImport.update({
   id: '/checkout/cancel',
   path: '/checkout/cancel',
@@ -49,26 +61,32 @@ const CheckoutDoneRoute = CheckoutDoneRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/download': typeof DownloadRoute
   '/privacy': typeof PrivacyRoute
   '/api/assist': typeof ApiAssistRoute
   '/api/billing': typeof ApiBillingRoute
+  '/api/checkout': typeof ApiCheckoutRoute
   '/checkout/cancel': typeof CheckoutCancelRoute
   '/checkout/done': typeof CheckoutDoneRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/download': typeof DownloadRoute
   '/privacy': typeof PrivacyRoute
   '/api/assist': typeof ApiAssistRoute
   '/api/billing': typeof ApiBillingRoute
+  '/api/checkout': typeof ApiCheckoutRoute
   '/checkout/cancel': typeof CheckoutCancelRoute
   '/checkout/done': typeof CheckoutDoneRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/download': typeof DownloadRoute
   '/privacy': typeof PrivacyRoute
   '/api/assist': typeof ApiAssistRoute
   '/api/billing': typeof ApiBillingRoute
+  '/api/checkout': typeof ApiCheckoutRoute
   '/checkout/cancel': typeof CheckoutCancelRoute
   '/checkout/done': typeof CheckoutDoneRoute
 }
@@ -76,34 +94,42 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/download'
     | '/privacy'
     | '/api/assist'
     | '/api/billing'
+    | '/api/checkout'
     | '/checkout/cancel'
     | '/checkout/done'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/download'
     | '/privacy'
     | '/api/assist'
     | '/api/billing'
+    | '/api/checkout'
     | '/checkout/cancel'
     | '/checkout/done'
   id:
     | '__root__'
     | '/'
+    | '/download'
     | '/privacy'
     | '/api/assist'
     | '/api/billing'
+    | '/api/checkout'
     | '/checkout/cancel'
     | '/checkout/done'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  DownloadRoute: typeof DownloadRoute
   PrivacyRoute: typeof PrivacyRoute
   ApiAssistRoute: typeof ApiAssistRoute
   ApiBillingRoute: typeof ApiBillingRoute
+  ApiCheckoutRoute: typeof ApiCheckoutRoute
   CheckoutCancelRoute: typeof CheckoutCancelRoute
   CheckoutDoneRoute: typeof CheckoutDoneRoute
 }
@@ -115,6 +141,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/download': {
+      id: '/download'
+      path: '/download'
+      fullPath: '/download'
+      preLoaderRoute: typeof DownloadRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/privacy': {
@@ -138,6 +171,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiBillingRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/checkout': {
+      id: '/api/checkout'
+      path: '/api/checkout'
+      fullPath: '/api/checkout'
+      preLoaderRoute: typeof ApiCheckoutRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/checkout/cancel': {
       id: '/checkout/cancel'
       path: '/checkout/cancel'
@@ -157,9 +197,11 @@ declare module '@tanstack/react-router' {
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  DownloadRoute: DownloadRoute,
   PrivacyRoute: PrivacyRoute,
   ApiAssistRoute: ApiAssistRoute,
   ApiBillingRoute: ApiBillingRoute,
+  ApiCheckoutRoute: ApiCheckoutRoute,
   CheckoutCancelRoute: CheckoutCancelRoute,
   CheckoutDoneRoute: CheckoutDoneRoute,
 }

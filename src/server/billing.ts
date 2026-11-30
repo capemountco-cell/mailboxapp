@@ -10,7 +10,7 @@ export const PLANS: Record<Plan, { name: string; amount: number; interval?: "mon
 };
 
 export const TRIAL_DAYS = 3;
-export const SITE = "https://mailboxapp.lovable.app";
+export const SITE = "https://mailbox.omniiii.com";
 
 export type Entitlement = {
   premium: boolean;

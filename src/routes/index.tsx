@@ -1003,6 +1003,7 @@ function PlanCard({
   price,
   unit,
   cta,
+  href,
   features,
   featured,
 }: {
@@ -1011,12 +1012,14 @@ function PlanCard({
   price: string;
   unit: string;
   cta: string;
+  /** Free downloads the Mac app; paid plans open Stripe checkout. */
+  href: string;
   features: string[];
   featured?: boolean;
 }) {
   return (
     <div
-      className={`overflow-hidden rounded-[14px] border ${featured ? "border-[#4A5560] bg-white shadow-[0_30px_80px_-24px_rgba(10,40,90,0.22)]" : "border-[#E4E6E6] bg-white"}`}
+      className={`overflow-hidden rounded-[14px] border ${featured ? "border-[#111617] bg-white shadow-[0_30px_80px_-24px_rgba(10,40,90,0.22)]" : "border-[#E4E6E6] bg-white"}`}
     >
       <div
         className="flex flex-col gap-1 px-[22px] pb-0 pt-5"
@@ -1031,8 +1034,8 @@ function PlanCard({
             <span className="text-sm font-normal text-[#5B6669]"> {unit}</span>
           </span>
           <a
-            href="#get"
-            className={`flex h-11 items-center justify-center rounded-[10px] text-[14.5px] font-medium ${featured ? "bg-[#4A5560] text-white hover:bg-[#3E4852]" : "border border-[#D5DCDC] bg-white/70 hover:bg-white"}`}
+            href={href}
+            className="flex h-11 items-center justify-center rounded-[10px] bg-[#111617] text-[14.5px] font-medium text-white hover:bg-[#263032]"
           >
             {cta}
           </a>
@@ -1093,12 +1096,12 @@ function Pricing() {
             role="tab"
             aria-selected={yearly === y}
             onClick={() => setYearly(y)}
-            className={`h-10 rounded-[9px] px-[18px] text-sm font-medium ${yearly === y ? "bg-[#4A5560] text-white" : "text-[#5B6669]"}`}
+            className={`h-10 rounded-[9px] px-[18px] text-sm font-medium ${yearly === y ? "bg-[#111617] text-white" : "text-[#5B6669]"}`}
           >
             {label}
           </button>
         ))}
-        <span className="absolute -right-3.5 -top-3 flex h-[22px] items-center rounded-full bg-[#4A5560] px-2 text-[11px] font-semibold text-white">
+        <span className="absolute -right-3.5 -top-3 flex h-[22px] items-center rounded-full bg-[#111617] px-2 text-[11px] font-semibold text-white">
           Save 16%
         </span>
       </div>
@@ -1109,7 +1112,8 @@ function Pricing() {
           blurb="For anyone who wants a clean inbox without paying a thing."
           price="$0"
           unit="/ forever"
-          cta="Get Mailbox"
+          cta="Download for Mac"
+          href="/download"
           features={[
             "Spam and Noise filtering",
             "One email account",
@@ -1124,6 +1128,7 @@ function Pricing() {
           price={yearly ? "$9.99" : "$0.99"}
           unit={yearly ? "/ year" : "/ month"}
           cta="Start 3-day free trial"
+          href={`/api/checkout?plan=${yearly ? "yearly" : "monthly"}`}
           features={[
             "Everything in Free",
             "Unlimited accounts and summaries",
@@ -1138,6 +1143,7 @@ function Pricing() {
           price="$19.99"
           unit="/ once"
           cta="Buy Lifetime"
+          href="/api/checkout?plan=lifetime"
           features={["Everything in Premium", "No subscription", "All future updates"]}
         />
       </div>
@@ -1490,6 +1496,106 @@ function useCentredSectionLinks() {
   }, []);
 }
 
+/** Provider marks for the "works with" band. Gmail, Outlook and iCloud use their own logos;
+ *  Yahoo Mail, Fastmail and IMAP use simple marks in their colours. */
+function ProviderLogo({ id }: { id: string }) {
+  switch (id) {
+    case "gmail":
+      return (
+        <svg aria-hidden viewBox="0 0 256 204" className="h-7 w-auto">
+          <defs><linearGradient id="SVGHzDbHcwG" x1="165" x2="165" y1="44" y2="166" gradientUnits="userSpaceOnUse"><stop stopColor="#60d673"/><stop offset=".17" stopColor="#42c868"/><stop offset=".39" stopColor="#0ebc5f"/><stop offset=".62" stopColor="#00a9bb"/><stop offset=".86" stopColor="#3c90ff"/><stop offset="1" stopColor="#3186ff"/></linearGradient><linearGradient id="SVG41ATXboZ" x1="8" x2="184" y1="46.13" y2="46.13" gradientUnits="userSpaceOnUse"><stop offset=".08" stopColor="#ff63a0"/><stop offset=".3" stopColor="#fc413d"/><stop offset=".5" stopColor="#fc413d"/><stop offset=".65" stopColor="#fc413d"/><stop offset=".72" stopColor="#fc5c30"/><stop offset=".86" stopColor="#feb10c"/><stop offset=".91" stopColor="#fec700"/><stop offset=".96" stopColor="#ffdb0f"/></linearGradient></defs><path fill="url(#SVGHzDbHcwG)" d="M146 44h38v110c0 6.627-5.373 12-12 12h-20a6 6 0 0 1-6-6z" transform="translate(-11.636 -37.818)scale(1.45454)"/><path fill="#fc413d" d="M55.273 26.182H0v160c0 9.638 7.816 17.454 17.455 17.454h29.09a8.727 8.727 0 0 0 8.728-8.728z"/><path fill="url(#SVG41ATXboZ)" d="M39.226 30.456c-8.033-6.752-20.018-5.714-26.77 2.319c-6.752 8.032-5.714 20.017 2.319 26.77l76.078 63.949a8 8 0 0 0 10.295 0l76.078-63.95c8.032-6.752 9.07-18.737 2.318-26.77c-6.752-8.032-18.737-9.07-26.769-2.318L96 78.18z" transform="translate(-11.636 -37.818)scale(1.45454)"/>
+        </svg>
+      );
+    case "outlook":
+      return (
+        <svg aria-hidden viewBox="2 2 28 28" className="h-8 w-8">
+          <path fill="#0072c6" d="M19.484 7.937v5.477l1.916 1.205a.5.5 0 0 0 .21 0l8.238-5.554a1.174 1.174 0 0 0-.959-1.128Z"/><path fill="#0072c6" d="m19.484 15.457l1.747 1.2a.52.52 0 0 0 .543 0c-.3.181 8.073-5.378 8.073-5.378v10.066a1.408 1.408 0 0 1-1.49 1.555h-8.874zm-9.044-2.525a1.61 1.61 0 0 0-1.42.838a4.13 4.13 0 0 0-.526 2.218A4.05 4.05 0 0 0 9.02 18.2a1.6 1.6 0 0 0 2.771.022a4 4 0 0 0 .515-2.2a4.37 4.37 0 0 0-.5-2.281a1.54 1.54 0 0 0-1.366-.809"/><path fill="#0072c6" d="M2.153 5.155v21.427L18.453 30V2Zm10.908 14.336a3.23 3.23 0 0 1-2.7 1.361a3.19 3.19 0 0 1-2.64-1.318A5.46 5.46 0 0 1 6.706 16.1a5.87 5.87 0 0 1 1.036-3.616a3.27 3.27 0 0 1 2.744-1.384a3.12 3.12 0 0 1 2.61 1.321a5.64 5.64 0 0 1 1 3.484a5.76 5.76 0 0 1-1.035 3.586"/>
+        </svg>
+      );
+    case "icloud":
+      return (
+        <svg aria-hidden viewBox="0 0 24 24" className="h-8 w-8">
+          <defs>
+            <linearGradient id="icloudFill" x1="0" x2="0" y1="0" y2="1">
+              <stop offset="0" stopColor="#3FA9F5" />
+              <stop offset="1" stopColor="#1E6FE0" />
+            </linearGradient>
+          </defs>
+          <path fill="url(#icloudFill)" d="M13.762 4.29a6.51 6.51 0 0 0-5.669 3.332 3.571 3.571 0 0 0-1.558-.36 3.571 3.571 0 0 0-3.516 3A4.918 4.918 0 0 0 0 14.796a4.918 4.918 0 0 0 4.92 4.914 4.93 4.93 0 0 0 .617-.045h14.42c2.305-.272 4.041-2.258 4.043-4.589v-.009a4.594 4.594 0 0 0-3.727-4.508 6.51 6.51 0 0 0-6.511-6.27z" />
+        </svg>
+      );
+    case "yahoo":
+      return (
+        <span aria-hidden className="flex h-8 w-8 items-center justify-center rounded-[9px] bg-[#6001D2] text-[15px] font-extrabold italic tracking-[-0.04em] text-white">
+          Y!
+        </span>
+      );
+    case "fastmail":
+      return (
+        <span aria-hidden className="flex h-8 w-8 items-center justify-center rounded-[9px] bg-[#0067B9]">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2.2" strokeLinejoin="round"><path d="M3 6h18v12H3zM3 7l9 6 9-6" /></svg>
+        </span>
+      );
+    default:
+      return (
+        <span aria-hidden className="flex h-8 w-8 items-center justify-center rounded-[9px] bg-[#E3E7E7] text-[#4A5560]">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 5h16v6H4zM4 13h16v6H4zM8 8h.01M8 16h.01" /></svg>
+        </span>
+      );
+  }
+}
+
+const PROVIDERS: [string, string][] = [
+  ["gmail", "Gmail"],
+  ["icloud", "iCloud Mail"],
+  ["outlook", "Outlook"],
+  ["yahoo", "Yahoo Mail"],
+  ["fastmail", "Fastmail"],
+  ["imap", "Any IMAP"],
+];
+
+const TRUST: [string, string, string][] = [
+  ["Free to start", "No card needed", "M20 12v9H4v-9M2 7h20v5H2zM12 21V7M12 7H7.5a2.5 2.5 0 1 1 0-5C11 2 12 7 12 7zM12 7h4.5a2.5 2.5 0 1 0 0-5C13 2 12 7 12 7z"],
+  ["Private by design", "Mail stays on your device", "M5 11h14v10H5zM8 11V7a4 4 0 0 1 8 0v4"],
+  ["iPhone + Mac", "One plan, every device", "M2 6h14v10H2zM5 20h8M9 16v4M18 8h4v12h-4z"],
+];
+
+/** One calm band under the hero: three promises, then the email services it works with. */
+function TrustAndProviders() {
+  return (
+    <section className="mx-auto max-w-[1280px] px-5 pt-40 sm:px-6 sm:pt-56">
+      <div className={`flex flex-col overflow-hidden rounded-[20px] ${GLASS}`}>
+        <ul className="grid grid-cols-3 divide-x divide-[#111617]/[0.07]">
+          {TRUST.map(([t, sub, d]) => (
+            <li key={t} className="flex flex-col items-center gap-2 px-2 py-5 text-center sm:flex-row sm:justify-center sm:gap-3 sm:px-6 sm:py-6 sm:text-left">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#2E6B6A]/10 text-[#2E6B6A]">
+                <svg aria-hidden width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d={d} /></svg>
+              </span>
+              <span className="flex flex-col gap-0.5">
+                <span className="text-[13px] font-medium leading-tight sm:text-[15px]">{t}</span>
+                <span className="text-[12px] leading-snug text-[#5B6669] sm:text-[13.5px]">{sub}</span>
+              </span>
+            </li>
+          ))}
+        </ul>
+        <div className="flex flex-col gap-5 border-t border-[#111617]/[0.07] bg-white/40 px-4 py-6 sm:px-8 sm:py-8 lg:flex-row lg:items-center lg:gap-10">
+          <p className="text-center text-[17px] font-medium leading-snug tracking-[-0.01em] lg:w-[220px] lg:shrink-0 lg:text-left lg:text-[19px]">
+            Works with the email you already have
+          </p>
+          <ul className="grid flex-1 grid-cols-3 gap-2.5 sm:gap-3 lg:grid-cols-6">
+            {PROVIDERS.map(([id, name]) => (
+              <li key={id} className="flex h-[92px] flex-col items-center justify-center gap-2.5 rounded-[14px] border border-[#111617]/[0.06] bg-white shadow-[0_4px_14px_rgba(16,40,40,0.05)]">
+                <span className="flex h-8 items-center"><ProviderLogo id={id} /></span>
+                <span className="text-[12.5px] font-medium text-[#3C4749] sm:text-[13.5px]">{name}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </div>
+    </section>
+  );
+}
+
 function Index() {
   useCentredSectionLinks();
   return (
@@ -1497,40 +1603,7 @@ function Index() {
       <SiteHeader />
       <main>
         <Hero />
-        <section className="mx-auto flex max-w-[1280px] flex-wrap items-center gap-x-14 gap-y-6 px-5 pt-36 sm:px-6 sm:pt-52">
-          <div className="grid w-full grid-cols-1 gap-y-3 pb-6 sm:flex sm:flex-wrap sm:gap-x-8">
-            {[
-              ["Free to start", "No card needed"],
-              ["Private by design", "Mail stays on your device"],
-              ["iPhone + Mac", "One plan, every device"],
-            ].map(([t, sub]) => (
-              <span key={t} className="flex flex-col gap-0.5">
-                <span className="text-[15px] font-medium">{t}</span>
-                <span className="text-[13.5px] text-[#5B6669]">{sub}</span>
-              </span>
-            ))}
-          </div>
-          <span className="max-w-[240px] text-lg leading-snug">
-            Works with the email you already have
-          </span>
-          <div className="grid w-full grid-cols-2 gap-x-6 gap-y-4 text-[18px] sm:w-auto sm:flex-1 font-medium tracking-[-0.01em] text-[#3C4749] sm:flex sm:flex-wrap sm:justify-between sm:gap-x-10 sm:gap-y-5 sm:text-[20px]">
-            {(
-              [
-                ["Gmail", "#EA4335"],
-                ["iCloud Mail", "#3B82F6"],
-                ["Outlook", "#0A64C8"],
-                ["Yahoo Mail", "#6D28D9"],
-                ["Fastmail", "#2E6B6A"],
-                ["Any IMAP", "#8A9497"],
-              ] as const
-            ).map(([p, c]) => (
-              <span key={p} className="flex items-center gap-2">
-                <span aria-hidden className="h-2.5 w-2.5 rounded-[3px]" style={{ background: c }} />
-                {p}
-              </span>
-            ))}
-          </div>
-        </section>
+        <TrustAndProviders />
         <section className="mx-auto max-w-[900px] px-6 py-20 text-center sm:py-[120px]">
           <p className="text-[clamp(26px,3vw,40px)] font-normal leading-[1.3] tracking-[-0.02em]">
             Most email isn’t for you.{" "}
