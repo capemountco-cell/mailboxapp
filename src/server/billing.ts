@@ -51,6 +51,7 @@ export function formEncode(params: Record<string, string | number | undefined>):
 export function checkoutParams(
   plan: Plan,
   email?: string,
+  promotionCode?: string,
 ): Record<string, string | number | undefined> {
   const p = PLANS[plan];
   const base: Record<string, string | number | undefined> = {
@@ -62,7 +63,11 @@ export function checkoutParams(
     "line_items[0][price_data][product_data][name]": p.name,
     "metadata[plan]": plan,
     "metadata[app]": "mailbox",
-    allow_promotion_codes: "true",
+    // The current deal is applied for the buyer; otherwise they can type a code themselves.
+    // (Stripe allows one or the other, not both.)
+    ...(promotionCode
+      ? { "discounts[0][promotion_code]": promotionCode }
+      : { allow_promotion_codes: "true" }),
     customer_email: email && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ? email : undefined,
   };
   if (p.interval) {
@@ -124,7 +129,10 @@ export async function createCheckout(
   plan: Plan,
   email?: string,
 ): Promise<{ url: string; session: string } | null> {
-  const s = await stripe("POST", "checkout/sessions", checkoutParams(plan, email));
+  const deal = await dealState();
+  let s = await stripe("POST", "checkout/sessions", checkoutParams(plan, email, deal.active ? deal.promo : undefined));
+  // If the deal ran out between the check and now, check out at the normal price.
+  if (!s && deal.active) s = await stripe("POST", "checkout/sessions", checkoutParams(plan, email));
   const url = str(s?.["url"]);
   const id = str(s?.["id"]);
   return url && id ? { url, session: id } : null;
@@ -195,4 +203,92 @@ export async function portalLink(customer: string): Promise<string | null> {
     return_url: `${SITE}/checkout/done`,
   });
   return str(s?.["url"]);
+}
+
+/* ---------- The launch deal: MAILBOX50, 50% off the first payment, first 10 buyers ---------- */
+
+export const DEAL = { code: "MAILBOX50", percent: 50, max: 10 } as const;
+
+export type DealState = { active: boolean; left: number; code: string; percent: number; promo?: string };
+
+let dealCache: { at: number; state: DealState } | null = null;
+
+/**
+ * The deal as Stripe sees it. The promotion code is created in Stripe the first time it's
+ * needed (a 50%-off-once coupon, at most 10 redemptions), so Stripe itself stops it after the
+ * tenth paying customer; the site hides the deal once nothing is left.
+ */
+export async function dealState(): Promise<DealState> {
+  if (dealCache && Date.now() - dealCache.at < 60_000) return dealCache.state;
+  const off: DealState = { active: false, left: 0, code: DEAL.code, percent: DEAL.percent };
+  if (!hasStripe()) return off;
+  let found = await stripe("GET", "promotion_codes", { code: DEAL.code, limit: 1 });
+  let p = ((found?.["data"] as Record<string, unknown>[] | undefined) ?? [])[0];
+  if (!p && found) {
+    const coupon = await stripe("POST", "coupons", {
+      percent_off: DEAL.percent,
+      duration: "once",
+      name: "Cyber deal — 50% off",
+      "metadata[app]": "mailbox",
+    });
+    const couponId = str(coupon?.["id"]);
+    if (couponId) {
+      p = (await stripe("POST", "promotion_codes", {
+        coupon: couponId,
+        code: DEAL.code,
+        max_redemptions: DEAL.max,
+        "metadata[app]": "mailbox",
+      })) ?? undefined;
+    }
+    if (!p) {
+      // Someone else may have created it at the same moment.
+      found = await stripe("GET", "promotion_codes", { code: DEAL.code, limit: 1 });
+      p = ((found?.["data"] as Record<string, unknown>[] | undefined) ?? [])[0];
+    }
+  }
+  if (!p) return off;
+  const max = Number(p["max_redemptions"] ?? DEAL.max);
+  const used = Number(p["times_redeemed"] ?? 0);
+  const left = Math.max(0, max - used);
+  const state: DealState = {
+    active: p["active"] === true && left > 0,
+    left,
+    code: DEAL.code,
+    percent: DEAL.percent,
+    promo: str(p["id"]) ?? undefined,
+  };
+  dealCache = { at: Date.now(), state };
+  return state;
+}
+
+/* ---------- Download access for buyers ---------- */
+
+async function hmac(text: string): Promise<string> {
+  const key = secretKey();
+  if (!key) return "";
+  const k = await crypto.subtle.importKey(
+    "raw",
+    new TextEncoder().encode(`mailbox-downloads:${key}`),
+    { name: "HMAC", hash: "SHA-256" },
+    false,
+    ["sign"],
+  );
+  const sig = new Uint8Array(await crypto.subtle.sign("HMAC", k, new TextEncoder().encode(text)));
+  return Array.from(sig.slice(0, 16), (b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+/** A buyer's personal download key: their customer id plus a signature, so links can't be guessed. */
+export async function downloadKey(customer: string): Promise<string | null> {
+  if (!/^cus_[A-Za-z0-9]+$/.test(customer)) return null;
+  const sig = await hmac(customer);
+  return sig ? `${customer}.${sig}` : null;
+}
+
+/** Checks a download key and that its customer still has a purchase. */
+export async function checkDownloadKey(key: string): Promise<Entitlement> {
+  const m = /^(cus_[A-Za-z0-9]+)\.([0-9a-f]{32})$/.exec(key);
+  if (!m) return NONE;
+  const expected = await hmac(m[1]);
+  if (!expected || expected !== m[2]) return NONE;
+  return entitlementForCustomer(m[1]);
 }

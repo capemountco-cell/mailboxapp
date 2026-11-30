@@ -45,6 +45,7 @@ jobs:
           xcodebuild -project Mailbox.xcodeproj -scheme Mailbox \
             -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' \
             -derivedDataPath build \
+            CURRENT_PROJECT_VERSION=${{ github.run_number }} \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
             build > build-ios.log 2>&1 || status=$?
           grep -E "error:|\*\* BUILD" build-ios.log | sort -u || true
@@ -76,6 +77,7 @@ jobs:
           xcodebuild -project Mailbox.xcodeproj -scheme MailboxMac \
             -configuration Release -destination 'generic/platform=macOS' \
             -derivedDataPath build \
+            CURRENT_PROJECT_VERSION=${{ github.run_number }} \
             CODE_SIGN_IDENTITY="-" CODE_SIGNING_REQUIRED=NO CODE_SIGN_STYLE=Manual \
             build > build-mac.log 2>&1 || status=$?
           grep -E "error:|\*\* BUILD" build-mac.log | sort -u || true
@@ -155,7 +157,8 @@ jobs:
           # An identical copy the site serves to the owner's own devices, so GitHub's download
           # count for Mailbox.dmg is visitors only.
           cp Mailbox.dmg Mailbox-owner.dmg
-          gh release create "$tag" Mailbox.dmg Mailbox-owner.dmg \
+          # The iPhone app file, served to buyers through the site's download page.
+          gh release create "$tag" Mailbox.dmg Mailbox-owner.dmg Mailbox.ipa \
             --repo "${{ github.repository }}" \
             --target "${{ github.sha }}" \
             --title "Mailbox for Mac — build ${{ github.run_number }}" \
