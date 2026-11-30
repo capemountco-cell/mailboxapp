@@ -11,6 +11,7 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as DownloadRouteImport } from './routes/download'
+import { Route as MeRouteImport } from './routes/me'
 import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as ApiAssistRouteImport } from './routes/api/assist'
 import { Route as ApiBillingRouteImport } from './routes/api/billing'
@@ -26,6 +27,11 @@ const IndexRoute = IndexRouteImport.update({
 const DownloadRoute = DownloadRouteImport.update({
   id: '/download',
   path: '/download',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const MeRoute = MeRouteImport.update({
+  id: '/me',
+  path: '/me',
   getParentRoute: () => rootRouteImport,
 } as any)
 const PrivacyRoute = PrivacyRouteImport.update({
@@ -62,6 +68,7 @@ const CheckoutDoneRoute = CheckoutDoneRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/download': typeof DownloadRoute
+  '/me': typeof MeRoute
   '/privacy': typeof PrivacyRoute
   '/api/assist': typeof ApiAssistRoute
   '/api/billing': typeof ApiBillingRoute
@@ -72,6 +79,7 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/download': typeof DownloadRoute
+  '/me': typeof MeRoute
   '/privacy': typeof PrivacyRoute
   '/api/assist': typeof ApiAssistRoute
   '/api/billing': typeof ApiBillingRoute
@@ -83,6 +91,7 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/download': typeof DownloadRoute
+  '/me': typeof MeRoute
   '/privacy': typeof PrivacyRoute
   '/api/assist': typeof ApiAssistRoute
   '/api/billing': typeof ApiBillingRoute
@@ -95,6 +104,7 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/download'
+    | '/me'
     | '/privacy'
     | '/api/assist'
     | '/api/billing'
@@ -105,6 +115,7 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/download'
+    | '/me'
     | '/privacy'
     | '/api/assist'
     | '/api/billing'
@@ -115,6 +126,7 @@ export interface FileRouteTypes {
     | '__root__'
     | '/'
     | '/download'
+    | '/me'
     | '/privacy'
     | '/api/assist'
     | '/api/billing'
@@ -126,6 +138,7 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   DownloadRoute: typeof DownloadRoute
+  MeRoute: typeof MeRoute
   PrivacyRoute: typeof PrivacyRoute
   ApiAssistRoute: typeof ApiAssistRoute
   ApiBillingRoute: typeof ApiBillingRoute
@@ -148,6 +161,13 @@ declare module '@tanstack/react-router' {
       path: '/download'
       fullPath: '/download'
       preLoaderRoute: typeof DownloadRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/me': {
+      id: '/me'
+      path: '/me'
+      fullPath: '/me'
+      preLoaderRoute: typeof MeRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/privacy': {
@@ -198,6 +218,7 @@ declare module '@tanstack/react-router' {
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   DownloadRoute: DownloadRoute,
+  MeRoute: MeRoute,
   PrivacyRoute: PrivacyRoute,
   ApiAssistRoute: ApiAssistRoute,
   ApiBillingRoute: ApiBillingRoute,
