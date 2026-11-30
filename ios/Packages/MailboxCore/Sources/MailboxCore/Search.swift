@@ -99,6 +99,8 @@ public enum QueryParser {
         "received", "find", "show", "where", "what", "some", "any", "please", "can", "you", "it", "this", "those",
         "these", "thing", "one", "ones", "there", "had", "has", "have", "from", "to", "by", "at", "around", "regarding",
         "look", "looking", "search", "need", "want", "all", "us", "we", "our", "your", "emailed", "wrote", "write",
+        "tied", "related", "relating", "linked", "connected", "concerning", "involving", "mentioning", "mentions",
+        "re", "just", "like", "kind", "sort", "stuff",
     ]
 
     static let fileWords: [String: String] = [
@@ -236,11 +238,15 @@ public enum QueryParser {
 public struct SearchResults: Sendable {
     public var messages: [MailMessage]
     public var attachments: [(message: MailMessage, attachment: AttachmentInfo)]
+    /// True when nothing matched every word, so these match only some of them.
+    public var isLoose = false
 }
 
 public enum SearchEngine {
     static let synonyms: [String: [String]] = [
         "invoice": ["bill", "receipt", "payment", "statement"], "receipt": ["invoice", "order", "purchase"],
+        "bill": ["invoice", "statement", "receipt", "payment", "amount due"], "statement": ["invoice", "bill"],
+        "payment": ["paid", "invoice", "receipt", "charge"],
         "lease": ["rental", "rent", "tenancy", "landlord"], "flight": ["boarding", "itinerary", "airline", "trip"],
         "meeting": ["call", "zoom", "invite", "calendar"], "contract": ["agreement", "signed", "docusign"],
         "resume": ["cv"], "tax": ["1099", "w-2", "irs"], "photo": ["picture", "image"], "password": ["reset", "login", "sign-in"],
@@ -300,7 +306,18 @@ public enum SearchEngine {
         return prev[b.count]
     }
 
+    /// Every word the person typed has to be found (itself or a close cousin like bill → invoice),
+    /// the way "bill tied to TikTok" means a bill AND TikTok. Only if nothing has them all
+    /// do we fall back to emails that match some of the words, and say so.
     public static func search(_ q: SearchQuery, in all: [MailMessage], limit: Int = 200) -> SearchResults {
+        let strict = search(q, in: all, limit: limit, requireAll: true)
+        guard strict.messages.isEmpty, q.keywords.count > 1 else { return strict }
+        var loose = search(q, in: all, limit: limit, requireAll: false)
+        loose.isLoose = !loose.messages.isEmpty
+        return loose
+    }
+
+    static func search(_ q: SearchQuery, in all: [MailMessage], limit: Int, requireAll: Bool) -> SearchResults {
         var scored: [(MailMessage, Double)] = []
         var files: [(MailMessage, AttachmentInfo, Double)] = []
         let related = q.related + q.keywords.flatMap { synonyms[stem($0)] ?? synonyms[$0] ?? [] }
@@ -325,20 +342,31 @@ public enum SearchEngine {
             let fileNames = atts.map { $0.filename.lowercased() }.joined(separator: " ")
             var score = 1.0
             var hits = 0
+            var covered = 0
+            let everywhere = subject + " " + fileNames + " " + sender + " " + body
             for k in q.keywords {
                 var s = 0.0
                 if matches(k, in: subject) { s += 4 }
                 if matches(k, in: fileNames) { s += 4 }
                 if matches(k, in: sender) { s += 2 }
                 if matches(k, in: body) { s += 1.5 }
-                if s > 0 { hits += 1 }
+                if s > 0 { hits += 1; covered += 1 }
+                else if (synonyms[stem(k)] ?? synonyms[k] ?? []).contains(where: { matches($0, in: everywhere) }) { covered += 1 }
                 score += s
             }
+            var relatedHit = false
             for r in related {
-                if matches(r, in: subject) || matches(r, in: fileNames) { score += 1.5; hits += 1 }
-                else if matches(r, in: body) { score += 0.75; hits += 1 }
+                if matches(r, in: subject) || matches(r, in: fileNames) { score += 1.5; hits += 1; relatedHit = true }
+                else if matches(r, in: body) { score += 0.75; hits += 1; relatedHit = true }
             }
             if !q.keywords.isEmpty && hits == 0 { continue }
+            if requireAll && !q.keywords.isEmpty {
+                // A suggested related word can stand in for the word itself only when there's one word.
+                let enough = covered == q.keywords.count || (q.keywords.count == 1 && relatedHit)
+                if !enough { continue }
+            }
+            // Emails that have every word rank above ones with only some.
+            score += Double(covered) * 2
             // Fresher and unread mail ranks a little higher.
             let ageDays = max(0, -m.date.timeIntervalSinceNow / 86_400)
             score += max(0, 1.5 - ageDays / 60) + (m.isRead ? 0 : 0.3)

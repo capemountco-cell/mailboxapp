@@ -24,7 +24,12 @@ final class MailboxModel {
 
     // UI state
     var isSyncing = false
-    var syncProblem: String?
+    /// Something the person has to act on (a password that stopped working, an action we undid).
+    var syncProblem: SyncProblem?
+    /// True only after several checks in a row couldn't reach the server — shown as one quiet line.
+    var isOffline = false
+    private var failedChecks = 0
+    private var retryTask: Task<Void, Never>?
     var toast: PendingAction?
     var bodies: [String: MessageBody] = [:]
     var showNotificationPrimer = false
@@ -233,10 +238,12 @@ final class MailboxModel {
         guard hasAccounts else { return }
         isSyncing = true
         defer { isSyncing = false }
-        var problems: [String] = []
+        var problems: [SyncProblem] = []
+        var unreachable = false
+        var reached = false
         for account in snapshot.accounts {
             guard let password = Keychain.read(account.id) else {
-                problems.append("Sign in to \(account.email) again in Settings.")
+                problems.append(SyncProblem(title: "Sign in again to keep getting mail", detail: account.email, fixInSettings: true))
                 continue
             }
             var roles = snapshot.roles[account.id] ?? MailboxRoles()
@@ -255,8 +262,14 @@ final class MailboxModel {
                     let result = try await engine.sync(account, password: password, roles: roles, folder: folder,
                                                        known: known, filter: filter, limit: folder == .sent ? 60 : 150)
                     merge(result, folder: folder, account: account)
+                    reached = true
                 } catch {
-                    problems.append((error as? LocalizedError)?.errorDescription ?? error.localizedDescription)
+                    if case MailError.authenticationFailed = error {
+                        problems.append(SyncProblem(title: "Sign in again to keep getting mail", detail: account.email, fixInSettings: true))
+                    } else {
+                        // A dropped signal, a slow network or a hiccup on the server: say nothing and retry soon.
+                        unreachable = true
+                    }
                     break
                 }
             }
@@ -267,13 +280,35 @@ final class MailboxModel {
             arrivedThisSync = []
         }
         let previousSync = snapshot.lastSync
-        snapshot.lastSync = Date()
+        if unreachable && !reached {
+            failedChecks += 1
+            isOffline = failedChecks >= 3
+            scheduleRetry()
+        } else {
+            failedChecks = 0
+            isOffline = false
+            retryTask?.cancel()
+            snapshot.lastSync = Date()
+        }
         syncProblem = problems.first
         persist()
         await smartSort()
         notifyNewMail(previousSync: previousSync)
         // Fetch the newest emails' text in the background so they open instantly.
         Task { await prefetchBodies() }
+    }
+
+    /// Tries again a few seconds after a check that couldn't reach the server, backing off.
+    private func scheduleRetry() {
+        retryTask?.cancel()
+        let delays: [Double] = [5, 15, 45]
+        guard failedChecks <= delays.count else { return } // the regular timer keeps trying
+        let wait = delays[failedChecks - 1]
+        retryTask = Task { [weak self] in
+            try? await Task.sleep(nanoseconds: UInt64(wait * 1_000_000_000))
+            guard !Task.isCancelled else { return }
+            await self?.refresh()
+        }
     }
 
     /// Loads the text of the top inbox emails (unread first) ahead of time, a few at a time.
@@ -504,7 +539,11 @@ final class MailboxModel {
         } catch {
             // Put it back where it was and explain gently.
             update(original.id) { $0 = original }
-            syncProblem = (error as? LocalizedError)?.errorDescription ?? "Couldn’t reach your mail server. We put the message back."
+            if case MailError.authenticationFailed = error {
+                syncProblem = SyncProblem(title: "Sign in again to keep getting mail", detail: account.email, fixInSettings: true)
+            } else {
+                syncProblem = SyncProblem(title: "Couldn’t reach your mail, so we put that back", detail: "Try again in a moment.", fixInSettings: false)
+            }
             persist()
         }
     }

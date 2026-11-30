@@ -15,6 +15,7 @@ struct RootView: View {
     @State private var showPlans = false
     @State private var searching = false
     @State private var showAddAccount = false
+    @AppStorage(OfflineLine.key) private var showOffline = false
     @FocusState private var searchFocused: Bool
     /// +1 when moving right (Later → Inbox → Noise), -1 when moving left: the list slides that way.
     @State private var slideDir = 1
@@ -33,8 +34,12 @@ struct RootView: View {
                     CategoryBar(category: $category)
                 }
                 VStack(spacing: 0) {
+                    if model.isOffline && showOffline {
+                        OfflineLine().padding(.top, 8)
+                    }
                     if let problem = model.syncProblem {
-                        ProblemBanner(text: problem) { model.syncProblem = nil }
+                        ProblemBanner(problem: problem, fix: { model.syncProblem = nil; showSettings = true },
+                                      dismiss: { withAnimation(.snappy) { model.syncProblem = nil } })
                             .padding(.top, 12)
                     }
                     UsageBanner(onUpgrade: { showPlans = true })

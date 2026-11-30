@@ -89,6 +89,11 @@ struct SearchResultsView: View {
                     suggestions
                 } else {
                     chipsRow(q)
+                    if results.isLoose {
+                        Text("Nothing had all of these, so here are emails that match some of them.")
+                            .font(.system(size: 12.5)).foregroundStyle(Palette.ink2)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
                     if !results.attachments.isEmpty { filesSection(results.attachments) }
                     emailsSection(results.messages)
                     olderSection(olderOnly)

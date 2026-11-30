@@ -466,6 +466,7 @@ struct SettingsView: View {
     @AppStorage("sendLaterEnabled") private var sendLaterEnabled = false
     @AppStorage(CompactList.key) private var compactList = true
     @AppStorage("showOriginalDesign") private var showOriginalDesign = false
+    @AppStorage(OfflineLine.key) private var showOffline = false
     @State private var showPlans = false
     @State private var showAdd = false
     @State private var confirmRemove: MailAccount?
@@ -602,6 +603,16 @@ struct SettingsView: View {
                                 Text(showOriginalDesign
                                      ? "Emails look the way the sender designed them, with images. Senders may be able to tell when you open them."
                                      : "Emails are shown as clean text, so senders can’t tell when you open them.")
+                                    .font(.system(.footnote)).foregroundStyle(Palette.ink2)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
+                        }
+                        .tint(Palette.blue)
+                        Divider().overlay(Palette.hairline).padding(.vertical, 6)
+                        Toggle(isOn: $showOffline) {
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text("Show when you’re offline").font(.system(.body, weight: .semibold)).foregroundStyle(Palette.ink)
+                                Text("A small grey line under the title when Mailbox hasn’t been able to check for mail for a while. Off: it keeps retrying quietly.")
                                     .font(.system(.footnote)).foregroundStyle(Palette.ink2)
                                     .fixedSize(horizontal: false, vertical: true)
                             }
