@@ -464,7 +464,7 @@ function Features() {
         >
           <div className="flex flex-col rounded-t-[14px] bg-white pb-4 pt-3.5 shadow-[0_12px_40px_rgba(16,40,40,0.10)]">
             <div className="flex gap-2 px-4 pb-3">
-              {["✓ Clear all", "Spam"].map((t) => (
+              {["Archive All", "Spam"].map((t) => (
                 <span key={t} className="flex h-[30px] items-center rounded-[7px] border border-[#B8C2C1] bg-white px-3 text-[12px] font-semibold">
                   {t}
                 </span>

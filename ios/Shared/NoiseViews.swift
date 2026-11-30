@@ -28,7 +28,7 @@ struct NoiseView: View {
                     .padding(.top, 12)
                 HStack(spacing: 10) {
                     Button { confirmClear = true } label: {
-                        Label("Clear all", systemImage: "checkmark")
+                        Label("Archive All", systemImage: "archivebox")
                             .font(.system(size: 14, weight: .semibold))
                             .lineLimit(1)
                             .fixedSize()
