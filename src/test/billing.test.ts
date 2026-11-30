@@ -37,3 +37,16 @@ describe("billing", () => {
     expect(isPlan("weekly")).toBe(false);
   });
 });
+
+describe("launch deal at checkout", () => {
+  it("applies the promotion code and drops the code box when a deal is on", () => {
+    const p = checkoutParams("monthly", undefined, "promo_123");
+    expect(p["discounts[0][promotion_code]"]).toBe("promo_123");
+    expect(p["allow_promotion_codes"]).toBeUndefined();
+  });
+  it("lets buyers type a code when there is no deal", () => {
+    const p = checkoutParams("lifetime");
+    expect(p["allow_promotion_codes"]).toBe("true");
+    expect(p["discounts[0][promotion_code]"]).toBeUndefined();
+  });
+});

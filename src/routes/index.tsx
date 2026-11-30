@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { Children, isValidElement, useEffect, useLayoutEffect, useRef, useState, type ReactElement, type ReactNode } from "react";
 
-import { GLASS, Logo, NIGHT, PAGE_BG, SiteHeader } from "@/components/site";
+import { AnalyticsBadge, GLASS, Logo, NIGHT, PAGE_BG, SiteHeader } from "@/components/site";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -369,17 +369,18 @@ function AppBand({ children }: { children: ReactNode }) {
   );
 }
 
-/** The app's Undo bar: a small white card with the action's icon, what happened, and Undo. */
+/** The app's Undo bar: the whole block takes the colour of what happened (red for spam, as in
+ *  the app), with the icon and words in a darker shade of it, and Undo on the right. */
 function UndoBar({ children }: { children: ReactNode }) {
   return (
-    <div className="flex min-h-[52px] items-center gap-2.5 rounded-lg border border-[#C9D2D1] bg-white pl-2.5 pr-2 shadow-[0_8px_18px_rgba(16,40,40,0.14)]">
-      <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-[#8A5A2B]/[0.12]">
-        <svg aria-hidden width="13" height="13" viewBox="0 0 24 24" fill="#8A5A2B">
-          <path d="M5 22V3h12l-2 4.5L17 12H7v10z" />
+    <div className="flex min-h-[52px] items-center gap-2.5 rounded-lg border border-[#F0C9C3] bg-[#F9E4E1] pl-2.5 pr-2 text-[#8C2A1F] shadow-[0_6px_16px_rgba(16,40,40,0.12)]">
+      <span className="flex h-7 w-7 shrink-0 items-center justify-center">
+        <svg aria-hidden width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round">
+          <path d="M5 22V3h12l-2 4.5L17 12H5" />
         </svg>
       </span>
       <span className="min-w-0 flex-1 truncate text-[14.5px] font-medium">{children}</span>
-      <span className="flex h-8 shrink-0 items-center rounded-md px-3 text-[14px] font-semibold" style={{ color: TEAL, background: `${TEAL}14` }}>
+      <span className="flex h-8 shrink-0 items-center rounded-md bg-[#8C2A1F]/10 px-3 text-[14px] font-semibold">
         Undo
       </span>
     </div>
@@ -539,18 +540,29 @@ function PhoneRow({
 /* ---------- sections ---------- */
 
 function Hero() {
+  const deal = useDeal();
   return (
     // The sky runs up under the sticky header so the top of the page is one band of colour.
     <section className={`-mt-[84px] pt-[84px] ${NIGHT}`}>
       <div className="mx-auto flex max-w-[1240px] flex-col px-5 sm:px-6">
         <div className="flex flex-wrap items-end justify-between gap-x-10 gap-y-8 pb-12 pt-10 text-white sm:pb-16 sm:pt-24">
           <div className="flex min-w-0 max-w-[640px] flex-[1_1_440px] flex-col gap-[22px]">
-            <a
-              href="#features"
-              className="inline-flex h-8 items-center self-start rounded-[4px] border border-white/20 px-3 text-[13.5px] font-medium hover:bg-white/10"
-            >
-              New · Send later is here →
-            </a>
+            {deal ? (
+              <a
+                href="#pricing"
+                className="inline-flex min-h-8 flex-wrap items-center gap-x-2 self-start rounded-[4px] border border-white/30 bg-white/[0.08] px-3 py-1 text-[13.5px] font-medium hover:bg-white/15"
+              >
+                <span className="rounded-[3px] bg-white px-1.5 text-[11.5px] font-bold uppercase tracking-wide text-[#111617]">Cyber deal</span>
+                {deal.percent}% off for the first 10 · code {deal.code} · {deal.left} left →
+              </a>
+            ) : (
+              <a
+                href="#features"
+                className="inline-flex h-8 items-center self-start rounded-[4px] border border-white/20 px-3 text-[13.5px] font-medium hover:bg-white/10"
+              >
+                New · Send later is here →
+              </a>
+            )}
             <h1 className="font-display text-[clamp(40px,5vw,66px)] font-medium leading-[1.04] tracking-[-0.035em]">
               Email that sorts itself before you open it
             </h1>
@@ -1046,6 +1058,7 @@ function PlanCard({
   cta,
   href,
   note,
+  dealLabel,
   features,
   featured,
 }: {
@@ -1058,6 +1071,8 @@ function PlanCard({
   href: string;
   /** A small line under the button. */
   note?: string;
+  /** "50% off" while the launch deal is on. */
+  dealLabel?: string;
   features: string[];
   featured?: boolean;
 }) {
@@ -1073,9 +1088,14 @@ function PlanCard({
       </div>
       <div className="flex flex-col gap-4 px-[22px] pb-6 pt-4">
         <div className="flex flex-col gap-3">
-          <span className="font-display text-[34px] font-medium leading-none">
-            {price}
-            <span className="text-sm font-normal text-[#5B6669]"> {unit}</span>
+          <span className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
+            <span className="font-display text-[34px] font-medium leading-none">
+              {price}
+              <span className="text-sm font-normal text-[#5B6669]"> {unit}</span>
+            </span>
+            {dealLabel && (
+              <span className="rounded-full bg-[#111617] px-2 py-0.5 text-[11.5px] font-semibold text-white">{dealLabel}</span>
+            )}
           </span>
           <a
             href={href}
@@ -1113,6 +1133,8 @@ function PlanCard({
 
 function Pricing() {
   const [yearly, setYearly] = useState(true);
+  const deal = useDeal();
+  const dealLabel = deal ? `${deal.percent}% off first payment` : undefined;
   return (
     <section
       id="pricing"
@@ -1151,6 +1173,18 @@ function Pricing() {
         </span>
       </div>
       </div>
+      {deal && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-[14px] bg-[#111617] px-5 py-4 text-white sm:px-6">
+          <p className="text-[15px] leading-snug">
+            <b className="font-semibold">Cyber deal:</b> {deal.percent}% off your first payment for the first 10 customers. Code{" "}
+            <b className="rounded-[4px] bg-white/15 px-1.5 py-0.5 font-mono text-[14px] font-semibold tracking-wide">{deal.code}</b>{" "}
+            is added for you at checkout.
+          </p>
+          <span className="rounded-full bg-white px-3 py-1 text-[13px] font-semibold text-[#111617]">
+            {deal.left} of 10 left
+          </span>
+        </div>
+      )}
       <div className="grid items-start gap-5 md:grid-cols-3">
         <PlanCard
           name="Free"
@@ -1161,6 +1195,7 @@ function Pricing() {
           href="/download"
           note="First launch: System Settings → Privacy & Security → Open Anyway."
           features={[
+            "Mac app download",
             "Spam and Noise filtering",
             "One email account",
             "30 smart summaries a month",
@@ -1175,8 +1210,10 @@ function Pricing() {
           unit={yearly ? "/ year" : "/ month"}
           cta="Start 3-day free trial"
           href={`/api/checkout?plan=${yearly ? "yearly" : "monthly"}`}
+          dealLabel={dealLabel}
           features={[
             "Everything in Free",
+            "Mac and iPhone app downloads, any time",
             "Unlimited accounts and summaries",
             "Describe-it search and file finder",
             "Quick replies and Send later",
@@ -1190,7 +1227,8 @@ function Pricing() {
           unit="/ once"
           cta="Buy Lifetime"
           href="/api/checkout?plan=lifetime"
-          features={["Everything in Premium", "No subscription", "All future updates"]}
+          dealLabel={dealLabel}
+          features={["Everything in Premium", "Mac and iPhone downloads forever", "No subscription", "All future updates"]}
         />
       </div>
     </section>
@@ -1201,6 +1239,10 @@ const FAQS: [string, string][] = [
   [
     "Is my email stored on your servers?",
     "No. Mailbox connects straight from your device to your email provider and keeps your mail on your device. With Smart sorting on (you can turn it off in Settings), the sender, subject and a short preview of each new email (up to about 600 characters) are sent to Mailbox's server to sort it, write its one-line summary and suggest replies. That text is processed for the answer and not stored.",
+  ],
+  [
+    "How do I get the iPhone app?",
+    "Premium and Lifetime include the iPhone app as a direct download. After you buy, your personal download page has the Mac app, the iPhone app and a step-by-step install guide: add Mailbox to AltStore or SideStore in one tap and it updates by itself, or install it from your computer with Sideloadly. You can download again any time.",
   ],
   [
     "Why does my Mac say Mailbox can't be opened?",
@@ -1376,9 +1418,12 @@ function CtaAndFooter() {
         />
         <div className="flex flex-wrap justify-between gap-3 text-[13.5px] text-white/80">
           <span>© 2026 Mailbox. No ads. No selling your data.</span>
-          <a href="/privacy" className="hover:text-white">
-            Privacy Policy
-          </a>
+          <span className="flex flex-wrap items-center gap-5">
+            <a href="/privacy" className="hover:text-white">
+              Privacy Policy
+            </a>
+            <AnalyticsBadge onDark />
+          </span>
         </div>
       </footer>
     </section>
@@ -1514,6 +1559,19 @@ function MoreFeatures() {
       </div>
     </section>
   );
+}
+
+type Deal = { active: boolean; left: number; code: string; percent: number };
+/** The launch deal, live from Stripe (via /api/deal). Hidden until it answers, and once it's over. */
+function useDeal(): Deal | null {
+  const [deal, setDeal] = useState<Deal | null>(null);
+  useEffect(() => {
+    fetch("/api/deal")
+      .then((r) => r.json())
+      .then((d: Deal) => setDeal(d.active ? d : null))
+      .catch(() => setDeal(null));
+  }, []);
+  return deal;
 }
 
 /** In-page links (Features, Pricing, Get Mailbox…) glide so the section sits in the

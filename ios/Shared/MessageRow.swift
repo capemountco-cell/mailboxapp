@@ -294,22 +294,21 @@ struct UndoToast: View {
         // A small white card: what just happened, and Undo. Calm, readable, out of the way.
         HStack(spacing: 10) {
             Image(systemName: icon)
-                .font(.system(size: 13, weight: .semibold))
-                .foregroundStyle(color)
+                .font(.system(size: 16, weight: .semibold))
+                .foregroundStyle(tone.ink)
                 .frame(width: 28, height: 28)
-                .background(color.opacity(0.12), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
             Text(action.label)
                 .font(.system(size: 14.5, weight: .medium))
-                .foregroundStyle(Palette.ink)
+                .foregroundStyle(tone.ink)
                 .lineLimit(1)
             Spacer(minLength: 12)
             Button(action: undo) {
                 Text("Undo")
                     .font(.system(size: 14, weight: .semibold))
-                    .foregroundStyle(Palette.blue)
+                    .foregroundStyle(tone.ink)
                     .padding(.horizontal, 12)
                     .frame(minHeight: 32)
-                    .background(Palette.blue.opacity(0.08), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+                    .background(tone.ink.opacity(0.1), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
                     .contentShape(Rectangle())
             }
             .buttonStyle(PressableStyle())
@@ -319,32 +318,30 @@ struct UndoToast: View {
         .padding(.trailing, 8)
         .frame(minHeight: 52)
         .frame(maxWidth: 440)
-        .background(Color.white, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(Palette.hairline))
-        .shadow(color: Color(hex: 0x102828).opacity(0.14), radius: 18, y: 8)
+        .toneBlock(tone)
+        .shadow(color: Color(hex: 0x102828).opacity(0.12), radius: 16, y: 6)
         .padding(.horizontal, Metrics.gutter)
         .transition(.move(edge: .bottom).combined(with: .opacity))
     }
 
     private var icon: String {
         switch action.kind {
-        case .archive: return "checkmark.circle.fill"
-        case .trash: return "trash.fill"
-        case .spam: return "flag.fill"
-        case .notSpam, .toInbox, .unsnooze: return "tray.fill"
-        case .toNoise: return "tray.2.fill"
-        case .snooze: return "clock.fill"
+        case .archive: return "checkmark.circle"
+        case .trash: return "trash"
+        case .spam: return "flag"
+        case .notSpam, .toInbox, .unsnooze: return "tray"
+        case .toNoise: return "tray.2"
+        case .snooze: return "clock"
         }
     }
 
-    private var color: Color {
+    /// Done and safe is green, gone is red, back later is amber, moved aside is neutral.
+    private var tone: Tone {
         switch action.kind {
-        case .archive: return Palette.archive
-        case .trash: return Palette.trash
-        case .spam: return Palette.list
-        case .notSpam, .toInbox, .unsnooze: return Palette.blue
-        case .toNoise: return Palette.list
-        case .snooze: return Palette.snooze
+        case .archive, .notSpam, .toInbox, .unsnooze: return .good
+        case .trash, .spam: return .bad
+        case .snooze: return .warn
+        case .toNoise: return .info
         }
     }
 }

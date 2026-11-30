@@ -1,0 +1,22 @@
+[package]
+name = "sideload-engine"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+description = "The engine behind Sideload: signs Mailbox with the user's Apple ID and installs it on their iPhone."
+publish = false
+
+[dependencies]
+isideload = "0.5.2"
+idevice = { version = "0.1.61", default-features = false, features = ["usbmuxd", "ring"] }
+rustls = { version = "0.23", default-features = false, features = ["ring"] }
+tokio = { version = "1.40.0", features = ["rt-multi-thread", "macros"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tracing = "0.1"
+tracing-subscriber = "0.3"
+
+[profile.release]
+opt-level = "z"
+lto = true
+strip = true

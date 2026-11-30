@@ -78,10 +78,37 @@ export function SiteHeader({ tone = "dark" }: { tone?: "dark" | "light" }) {
   );
 }
 
+/** The Simple Analytics badge (required on the free plan, in the footer of every page).
+ *  Colours match the footer it sits in; the link must stay exactly as is. */
+export function AnalyticsBadge({ onDark = false }: { onDark?: boolean }) {
+  const colours = onDark
+    ? "background=transparent&text=c9d2d1&logo=c9d2d1&border=4a5557&border-width=1&radius=6"
+    : "background=transparent&text=6A7477&logo=6A7477&border=d5dcdc&border-width=1&radius=6";
+  return (
+    <a
+      href="https://www.simpleanalytics.com?utm_source=mailbox.omniiii.com&utm_content=badge"
+      referrerPolicy="origin"
+      target="_blank"
+      className="inline-flex shrink-0"
+    >
+      <img
+        src={`https://simpleanalyticsbadges.com/mailbox.omniiii.com?${colours}&counter=false`}
+        width="168"
+        height="40"
+        alt="Simple Analytics"
+        loading="lazy"
+        referrerPolicy="no-referrer"
+        crossOrigin="anonymous"
+      />
+    </a>
+  );
+}
+
 export function SiteFooter() {
   return (
     <footer className="mx-auto flex max-w-[1240px] flex-col gap-3 border-t border-[#111617]/[0.08] px-5 pb-12 pt-7 text-[13.5px] text-[#6A7477] sm:flex-row sm:items-center sm:justify-between sm:px-6">
       <p>© 2026 Mailbox. No ads. No selling your data.</p>
+      <AnalyticsBadge />
       <nav aria-label="Footer" className="flex gap-6">
         <Link to="/" className="inline-flex min-h-11 items-center hover:text-[#111617]">
           Home

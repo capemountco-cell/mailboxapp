@@ -11,11 +11,16 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as DownloadRouteImport } from './routes/download'
+import { Route as GetRouteImport } from './routes/get'
 import { Route as MeRouteImport } from './routes/me'
 import { Route as PrivacyRouteImport } from './routes/privacy'
+import { Route as ApiAccessRouteImport } from './routes/api/access'
+import { Route as ApiAltstoreRouteImport } from './routes/api/altstore'
 import { Route as ApiAssistRouteImport } from './routes/api/assist'
 import { Route as ApiBillingRouteImport } from './routes/api/billing'
 import { Route as ApiCheckoutRouteImport } from './routes/api/checkout'
+import { Route as ApiDealRouteImport } from './routes/api/deal'
+import { Route as ApiIpaRouteImport } from './routes/api/ipa'
 import { Route as CheckoutCancelRouteImport } from './routes/checkout/cancel'
 import { Route as CheckoutDoneRouteImport } from './routes/checkout/done'
 
@@ -29,6 +34,11 @@ const DownloadRoute = DownloadRouteImport.update({
   path: '/download',
   getParentRoute: () => rootRouteImport,
 } as any)
+const GetRoute = GetRouteImport.update({
+  id: '/get',
+  path: '/get',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const MeRoute = MeRouteImport.update({
   id: '/me',
   path: '/me',
@@ -37,6 +47,16 @@ const MeRoute = MeRouteImport.update({
 const PrivacyRoute = PrivacyRouteImport.update({
   id: '/privacy',
   path: '/privacy',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiAccessRoute = ApiAccessRouteImport.update({
+  id: '/api/access',
+  path: '/api/access',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiAltstoreRoute = ApiAltstoreRouteImport.update({
+  id: '/api/altstore',
+  path: '/api/altstore',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiAssistRoute = ApiAssistRouteImport.update({
@@ -54,6 +74,16 @@ const ApiCheckoutRoute = ApiCheckoutRouteImport.update({
   path: '/api/checkout',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiDealRoute = ApiDealRouteImport.update({
+  id: '/api/deal',
+  path: '/api/deal',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiIpaRoute = ApiIpaRouteImport.update({
+  id: '/api/ipa',
+  path: '/api/ipa',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const CheckoutCancelRoute = CheckoutCancelRouteImport.update({
   id: '/checkout/cancel',
   path: '/checkout/cancel',
@@ -68,22 +98,32 @@ const CheckoutDoneRoute = CheckoutDoneRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/download': typeof DownloadRoute
+  '/get': typeof GetRoute
   '/me': typeof MeRoute
   '/privacy': typeof PrivacyRoute
+  '/api/access': typeof ApiAccessRoute
+  '/api/altstore': typeof ApiAltstoreRoute
   '/api/assist': typeof ApiAssistRoute
   '/api/billing': typeof ApiBillingRoute
   '/api/checkout': typeof ApiCheckoutRoute
+  '/api/deal': typeof ApiDealRoute
+  '/api/ipa': typeof ApiIpaRoute
   '/checkout/cancel': typeof CheckoutCancelRoute
   '/checkout/done': typeof CheckoutDoneRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/download': typeof DownloadRoute
+  '/get': typeof GetRoute
   '/me': typeof MeRoute
   '/privacy': typeof PrivacyRoute
+  '/api/access': typeof ApiAccessRoute
+  '/api/altstore': typeof ApiAltstoreRoute
   '/api/assist': typeof ApiAssistRoute
   '/api/billing': typeof ApiBillingRoute
   '/api/checkout': typeof ApiCheckoutRoute
+  '/api/deal': typeof ApiDealRoute
+  '/api/ipa': typeof ApiIpaRoute
   '/checkout/cancel': typeof CheckoutCancelRoute
   '/checkout/done': typeof CheckoutDoneRoute
 }
@@ -91,11 +131,16 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/download': typeof DownloadRoute
+  '/get': typeof GetRoute
   '/me': typeof MeRoute
   '/privacy': typeof PrivacyRoute
+  '/api/access': typeof ApiAccessRoute
+  '/api/altstore': typeof ApiAltstoreRoute
   '/api/assist': typeof ApiAssistRoute
   '/api/billing': typeof ApiBillingRoute
   '/api/checkout': typeof ApiCheckoutRoute
+  '/api/deal': typeof ApiDealRoute
+  '/api/ipa': typeof ApiIpaRoute
   '/checkout/cancel': typeof CheckoutCancelRoute
   '/checkout/done': typeof CheckoutDoneRoute
 }
@@ -104,33 +149,48 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/download'
+    | '/get'
     | '/me'
     | '/privacy'
+    | '/api/access'
+    | '/api/altstore'
     | '/api/assist'
     | '/api/billing'
     | '/api/checkout'
+    | '/api/deal'
+    | '/api/ipa'
     | '/checkout/cancel'
     | '/checkout/done'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
     | '/download'
+    | '/get'
     | '/me'
     | '/privacy'
+    | '/api/access'
+    | '/api/altstore'
     | '/api/assist'
     | '/api/billing'
     | '/api/checkout'
+    | '/api/deal'
+    | '/api/ipa'
     | '/checkout/cancel'
     | '/checkout/done'
   id:
     | '__root__'
     | '/'
     | '/download'
+    | '/get'
     | '/me'
     | '/privacy'
+    | '/api/access'
+    | '/api/altstore'
     | '/api/assist'
     | '/api/billing'
     | '/api/checkout'
+    | '/api/deal'
+    | '/api/ipa'
     | '/checkout/cancel'
     | '/checkout/done'
   fileRoutesById: FileRoutesById
@@ -138,11 +198,16 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   DownloadRoute: typeof DownloadRoute
+  GetRoute: typeof GetRoute
   MeRoute: typeof MeRoute
   PrivacyRoute: typeof PrivacyRoute
+  ApiAccessRoute: typeof ApiAccessRoute
+  ApiAltstoreRoute: typeof ApiAltstoreRoute
   ApiAssistRoute: typeof ApiAssistRoute
   ApiBillingRoute: typeof ApiBillingRoute
   ApiCheckoutRoute: typeof ApiCheckoutRoute
+  ApiDealRoute: typeof ApiDealRoute
+  ApiIpaRoute: typeof ApiIpaRoute
   CheckoutCancelRoute: typeof CheckoutCancelRoute
   CheckoutDoneRoute: typeof CheckoutDoneRoute
 }
@@ -163,6 +228,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DownloadRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/get': {
+      id: '/get'
+      path: '/get'
+      fullPath: '/get'
+      preLoaderRoute: typeof GetRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/me': {
       id: '/me'
       path: '/me'
@@ -175,6 +247,20 @@ declare module '@tanstack/react-router' {
       path: '/privacy'
       fullPath: '/privacy'
       preLoaderRoute: typeof PrivacyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/access': {
+      id: '/api/access'
+      path: '/api/access'
+      fullPath: '/api/access'
+      preLoaderRoute: typeof ApiAccessRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/altstore': {
+      id: '/api/altstore'
+      path: '/api/altstore'
+      fullPath: '/api/altstore'
+      preLoaderRoute: typeof ApiAltstoreRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/assist': {
@@ -198,6 +284,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiCheckoutRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/deal': {
+      id: '/api/deal'
+      path: '/api/deal'
+      fullPath: '/api/deal'
+      preLoaderRoute: typeof ApiDealRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/ipa': {
+      id: '/api/ipa'
+      path: '/api/ipa'
+      fullPath: '/api/ipa'
+      preLoaderRoute: typeof ApiIpaRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/checkout/cancel': {
       id: '/checkout/cancel'
       path: '/checkout/cancel'
@@ -218,11 +318,16 @@ declare module '@tanstack/react-router' {
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   DownloadRoute: DownloadRoute,
+  GetRoute: GetRoute,
   MeRoute: MeRoute,
   PrivacyRoute: PrivacyRoute,
+  ApiAccessRoute: ApiAccessRoute,
+  ApiAltstoreRoute: ApiAltstoreRoute,
   ApiAssistRoute: ApiAssistRoute,
   ApiBillingRoute: ApiBillingRoute,
   ApiCheckoutRoute: ApiCheckoutRoute,
+  ApiDealRoute: ApiDealRoute,
+  ApiIpaRoute: ApiIpaRoute,
   CheckoutCancelRoute: CheckoutCancelRoute,
   CheckoutDoneRoute: CheckoutDoneRoute,
 }

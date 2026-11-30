@@ -118,6 +118,8 @@ function RootShell({ children }: { children: ReactNode }) {
       <body>
         {children}
         <Scripts />
+        {/* 100% privacy-first analytics */}
+        <script async data-hostname="mailbox.omniiii.com" src="https://scripts.simpleanalyticscdn.com/latest.js" />
       </body>
     </html>
   );

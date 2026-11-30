@@ -15,6 +15,7 @@ const THEME_COLOURS = ["#A7AFB5", "#86B386", "#6FB3BA", "#8C9DB0", "#E0A85C", "#
 const CONFETTI = [...THEME_COLOURS, "#FFFFFF", "#2E6B6A", "#F1DDBD"];
 
 const UNLOCKED = [
+  "The iPhone app download (.ipa), any time",
   "Unlimited email accounts",
   "Unlimited summaries",
   "Describe-it search and the file finder",
@@ -99,6 +100,38 @@ function Confetti({ burst }: { burst: number }) {
 
 function Done() {
   const [burst, setBurst] = useState(0);
+  // The buyer's personal download page, found from the checkout session Stripe sends back.
+  const [downloads, setDownloads] = useState<string | null>(null);
+  const [checking, setChecking] = useState(true);
+  useEffect(() => {
+    const session = new URLSearchParams(window.location.search).get("session_id") ?? "";
+    if (!session) {
+      setChecking(false);
+      return;
+    }
+    let tries = 0;
+    let stop = false;
+    const look = () => {
+      fetch(`/api/access?session=${encodeURIComponent(session)}`)
+        .then((r) => r.json())
+        .then((d: { ok?: boolean; key?: string; pending?: boolean }) => {
+          if (stop) return;
+          if (d.ok && d.key) {
+            setDownloads(`/get?k=${encodeURIComponent(d.key)}`);
+            setChecking(false);
+          } else if (d.pending && tries++ < 10) {
+            setTimeout(look, 3000);
+          } else {
+            setChecking(false);
+          }
+        })
+        .catch(() => !stop && setChecking(false));
+    };
+    look();
+    return () => {
+      stop = true;
+    };
+  }, []);
 
   return (
     <div className={`min-h-screen font-sans text-[#111617] ${PAGE_BG}`}>
@@ -148,6 +181,26 @@ function Done() {
       </section>
 
       <main className="mx-auto -mt-16 grid max-w-[960px] gap-5 px-5 pb-24 sm:-mt-20 sm:grid-cols-2 sm:px-6">
+        <article className={`relative flex flex-col gap-4 rounded-[14px] p-6 sm:col-span-2 sm:flex-row sm:items-center sm:justify-between sm:p-8 ${GLASS}`}>
+          <div>
+            <h2 className="text-[20px] font-medium tracking-[-0.01em]">Your downloads: Mac and iPhone</h2>
+            <p className="mt-1 max-w-[520px] text-[15px] leading-relaxed text-[#4A5557]">
+              {downloads
+                ? "Your personal page has the Mac app, the iPhone app and an easy install guide. Bookmark it to download again any time."
+                : checking
+                  ? "Getting your download page ready…"
+                  : "Open this page from the link Stripe sent you back to after paying to see your downloads."}
+            </p>
+          </div>
+          {downloads && (
+            <a
+              href={downloads}
+              className="inline-flex h-12 shrink-0 items-center justify-center rounded-[10px] bg-[#111617] px-6 text-[15px] font-medium text-white hover:bg-[#263032]"
+            >
+              Open my downloads
+            </a>
+          )}
+        </article>
         <article className={`relative rounded-[14px] p-6 sm:p-8 ${GLASS}`}>
           <h2 className="text-[20px] font-medium tracking-[-0.01em]">Now unlocked</h2>
           <ul className="mt-4 flex flex-col gap-3">
