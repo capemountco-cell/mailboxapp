@@ -372,8 +372,7 @@ struct MacRootView: View {
         let selected = place == item
         return Button { place = item; withAnimation(.easeOut(duration: 0.15)) { showMore = false } } label: {
             HStack(spacing: 12) {
-                Image(systemName: symbol)
-                    .font(.system(size: 15, weight: .medium))
+                AppSymbol(symbol: symbol, size: 15)
                     .foregroundStyle(tint)
                     .frame(width: 20)
                 Text(item.title)

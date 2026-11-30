@@ -177,7 +177,7 @@ struct StatTile: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Image(systemName: symbol).font(.system(size: 13, weight: .bold)).foregroundStyle(color)
+            AppSymbol(symbol: symbol, size: 13, weight: .bold).foregroundStyle(color)
             Text("\(value)")
                 .font(.system(size: 26, weight: .bold, design: .rounded))
                 .foregroundStyle(Palette.ink)

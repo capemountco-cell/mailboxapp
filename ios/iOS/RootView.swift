@@ -419,7 +419,7 @@ struct MoreSheet: View {
     private func row(_ title: String, symbol: String, count: Int, selected: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             HStack(spacing: 14) {
-                Image(systemName: symbol).font(.system(size: 18, weight: .medium)).frame(width: 24)
+                AppSymbol(symbol: symbol, size: 18).frame(width: 24)
                 Text(title).font(.system(size: 17, weight: selected ? .semibold : .regular))
                 Spacer()
                 if count > 0 { Text("\(count)").font(.system(size: 15)).foregroundStyle(Palette.ink2) }
@@ -448,7 +448,7 @@ struct FolderSwitcher: View {
                     withAnimation(.spring(response: 0.3, dampingFraction: 0.85)) { selection = f }
                 } label: {
                     HStack(spacing: 6) {
-                        Image(systemName: f.symbol).font(.system(size: 14, weight: .bold))
+                        AppSymbol(symbol: f.symbol, size: 14, weight: .bold)
                             .foregroundStyle(selection == f ? Palette.cream : (f == .later ? Palette.snoozeInk : Palette.color(for: f)))
                         Text(f.title).font(.system(.subheadline, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.8)
                         let n = badge(f)

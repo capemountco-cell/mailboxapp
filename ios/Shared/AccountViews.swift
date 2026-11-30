@@ -62,8 +62,7 @@ struct OnboardingView: View {
 
     private func feature(_ symbol: String, _ color: Color, _ text: String) -> some View {
         HStack(spacing: 14) {
-            Image(systemName: symbol)
-                .font(.system(size: 15, weight: .bold))
+            AppSymbol(symbol: symbol, size: 15, weight: .bold)
                 .foregroundStyle(color)
                 .frame(width: 36, height: 36)
                 .background(color.opacity(0.12), in: Circle())

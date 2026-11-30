@@ -222,6 +222,47 @@ extension View {
     }
 }
 
+/// The app's own drawn icons (Resources/Assets.xcassets, mb-*), tinted like SF Symbols.
+struct Glyph: View {
+    let name: String
+    var size: CGFloat = 17
+
+    init(_ name: String, size: CGFloat = 17) { self.name = name; self.size = size }
+
+    var body: some View {
+        Image(name)
+            .renderingMode(.template)
+            .resizable()
+            .scaledToFit()
+            .frame(width: size, height: size)
+            .accessibilityHidden(true)
+    }
+}
+
+/// Shows the custom icon where one replaces an SF Symbol, otherwise the SF Symbol.
+struct AppSymbol: View {
+    let symbol: String
+    var size: CGFloat = 17
+    var weight: Font.Weight = .medium
+
+    static func custom(for symbol: String) -> String? {
+        switch symbol {
+        case "tray", "tray.fill": return "mb-inbox"
+        case "creditcard", "creditcard.fill": return "mb-banking"
+        case "paperclip": return "mb-attachment"
+        default: return nil
+        }
+    }
+
+    var body: some View {
+        if let name = Self.custom(for: symbol) {
+            Glyph(name, size: size * 1.15)
+        } else {
+            Image(systemName: symbol).font(.system(size: size, weight: weight))
+        }
+    }
+}
+
 /// One look for every bottom sheet and settings form.
 extension View {
     /// Sheet size: opens at `height` (tall enough for its content) with full height a drag away,
