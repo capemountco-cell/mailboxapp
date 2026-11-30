@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { Children, isValidElement, useEffect, useLayoutEffect, useRef, useState, type ReactElement, type ReactNode } from "react";
 
-import { GLASS, Logo, NIGHT, PAGE_BG, SiteHeader } from "@/components/site";
+import { AnalyticsBadge, GLASS, Logo, NIGHT, PAGE_BG, SiteHeader } from "@/components/site";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -1376,9 +1376,12 @@ function CtaAndFooter() {
         />
         <div className="flex flex-wrap justify-between gap-3 text-[13.5px] text-white/80">
           <span>© 2026 Mailbox. No ads. No selling your data.</span>
-          <a href="/privacy" className="hover:text-white">
-            Privacy Policy
-          </a>
+          <span className="flex flex-wrap items-center gap-5">
+            <a href="/privacy" className="hover:text-white">
+              Privacy Policy
+            </a>
+            <AnalyticsBadge onDark />
+          </span>
         </div>
       </footer>
     </section>
