@@ -3,19 +3,18 @@ import type { ReactNode } from "react";
 
 export const HOT = "linear-gradient(135deg, #FFB03A 0%, #FF4D6D 50%, #CE1E6E 100%)";
 
-/** Calm off-white page. Colour lives in one place (the hero sky) and in small accents. */
-export const PAGE_BG = "bg-[#F6F6F5]";
+/** Warm cream page that sits well next to the app's silver-white screens. */
+export const PAGE_BG = "bg-[#F7F5F1]";
 
-/** The vivid sky band behind the hero: deep blue fading to pale, with soft cloud light. */
-export const SKY =
-  "bg-[radial-gradient(900px_280px_at_78%_30%,rgba(255,255,255,0.5)_0%,rgba(255,255,255,0)_62%),radial-gradient(700px_240px_at_12%_80%,rgba(255,255,255,0.38)_0%,rgba(255,255,255,0)_60%),linear-gradient(180deg,#1D5CCB_0%,#3A85E4_42%,#86BEEE_78%,#D7EAF7_100%)]";
+/** The near-black band behind the hero and the closing section, with a faint silver light. */
+export const NIGHT =
+  "bg-[radial-gradient(900px_420px_at_85%_0%,rgba(167,175,181,0.22)_0%,rgba(167,175,181,0)_65%),linear-gradient(180deg,#0E1011_0%,#121516_100%)]";
 
-/** A plain white card with a hairline edge. */
-export const GLASS =
-  "border border-[#E4E6E6] bg-white shadow-[0_1px_2px_rgba(16,24,24,0.04)]";
+/** A plain white card with a warm hairline edge. */
+export const GLASS = "border border-[#E7E3DC] bg-white shadow-[0_1px_2px_rgba(20,18,14,0.04)]";
 
 export function Eyebrow({ children }: { children: ReactNode }) {
-  return <p className="text-[12.5px] font-semibold uppercase tracking-[0.08em] text-[#1D5CCB]">{children}</p>;
+  return <p className="text-[12.5px] font-semibold uppercase tracking-[0.08em] text-[#2E6B6A]">{children}</p>;
 }
 
 export function Logo({ light = false }: { light?: boolean }) {
@@ -52,31 +51,31 @@ export function SiteHeader() {
   return (
     <div className="sticky top-0 z-30 mx-auto max-w-[1240px] px-4 pt-4 sm:px-6">
       <header
-        className={`flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-lg py-2.5 pl-5 pr-2.5 ${GLASS} shadow-[0_8px_24px_rgba(10,40,90,0.10)]`}
+        className={`flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-lg border border-white/10 bg-[#111617]/95 py-2.5 pl-5 pr-2.5 text-white shadow-[0_8px_24px_rgba(0,0,0,0.18)] backdrop-blur`}
       >
         <Link to="/" className="flex min-h-10 items-center" aria-label="Mailbox home">
-          <Logo />
+          <Logo light />
         </Link>
         <nav
           aria-label="Main"
-          className="order-3 flex w-full gap-6 pb-1 text-[14.5px] text-[#4A5557] sm:order-none sm:w-auto sm:pb-0 sm:gap-7"
+          className="order-3 flex w-full gap-6 pb-1 text-[14.5px] text-white/75 sm:order-none sm:w-auto sm:pb-0 sm:gap-7"
         >
-          <a href="/#features" className="hover:text-[#111617]">
+          <a href="/#features" className="hover:text-white">
             Features
           </a>
-          <a href="/#privacy" className="hover:text-[#111617]">
+          <a href="/#privacy" className="hover:text-white">
             Privacy
           </a>
-          <a href="/#pricing" className="hover:text-[#111617]">
+          <a href="/#pricing" className="hover:text-white">
             Pricing
           </a>
-          <a href="/#faq" className="hover:text-[#111617]">
+          <a href="/#faq" className="hover:text-white">
             FAQ
           </a>
         </nav>
         <a
           href="/#get"
-          className="inline-flex h-10 items-center rounded-md bg-[#111617] px-[18px] text-sm font-medium text-white hover:bg-[#263032]"
+          className="inline-flex h-10 items-center rounded-md bg-white px-[18px] text-sm font-medium text-[#111617] hover:bg-white/90"
         >
           Get Mailbox
         </a>

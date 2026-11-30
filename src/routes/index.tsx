@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useState, type ReactNode } from "react";
 
-import { GLASS, Logo, PAGE_BG, SKY, SiteHeader } from "@/components/site";
+import { GLASS, Logo, NIGHT, PAGE_BG, SiteHeader } from "@/components/site";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -95,8 +95,11 @@ function MacWindow() {
           <span className="h-[11px] w-[11px] rounded-full bg-[#FEBC2E]" />
           <span className="h-[11px] w-[11px] rounded-full bg-[#28C840]" />
         </span>
-        <span className="ml-3 rounded-[5px] bg-[#111617] px-3 py-[6px] text-[12px] font-semibold text-white">
+        <span className="ml-3 flex items-center gap-1.5 rounded-[5px] bg-[#111617] px-3 py-[6px] text-[12px] font-semibold text-white">
           Write
+          <span className="flex h-[15px] min-w-[15px] items-center justify-center rounded-[3px] border border-white/45 px-1 text-[9.5px] text-white/85">
+            C
+          </span>
         </span>
         <span className="flex flex-1 justify-center gap-1 text-[12.5px]">
           <span className="relative px-2.5 py-1.5 font-semibold">
@@ -306,13 +309,13 @@ function PhoneRow({
 function Hero() {
   return (
     // The sky runs up under the sticky header so the top of the page is one band of colour.
-    <section className={`-mt-[130px] pt-[130px] sm:-mt-[84px] sm:pt-[84px] ${SKY}`}>
+    <section className={`-mt-[130px] pt-[130px] sm:-mt-[84px] sm:pt-[84px] ${NIGHT}`}>
       <div className="mx-auto flex max-w-[1240px] flex-col px-5 sm:px-6">
         <div className="flex flex-wrap items-end justify-between gap-x-10 gap-y-8 pb-16 pt-20 text-white sm:pt-24">
           <div className="flex min-w-0 max-w-[640px] flex-[1_1_440px] flex-col gap-[22px]">
             <a
               href="#features"
-              className="inline-flex h-8 items-center self-start rounded-[4px] bg-white/20 px-3 text-[13.5px] font-medium hover:bg-white/30"
+              className="inline-flex h-8 items-center self-start rounded-[4px] border border-white/20 px-3 text-[13.5px] font-medium hover:bg-white/10"
             >
               New · Send later is here →
             </a>
@@ -321,27 +324,27 @@ function Hero() {
             </h1>
           </div>
           <div className="flex min-w-0 max-w-[440px] flex-[1_1_320px] flex-col gap-6">
-            <p className="text-lg leading-relaxed text-white/95">
+            <p className="text-lg leading-relaxed text-white/75">
               Junk stays out, important mail comes first, and everything else waits until you’re
               ready. For iPhone and Mac, with Gmail, iCloud, Yahoo and more.
             </p>
             <div className="flex flex-wrap gap-2.5">
               <a
                 href="#get"
-                className="inline-flex h-[52px] items-center rounded-md bg-[#111617] px-6 text-base font-medium text-white hover:bg-[#263032]"
+                className="inline-flex h-[52px] items-center rounded-md bg-white px-6 text-base font-medium text-[#111617] hover:bg-white/90"
               >
                 Get Mailbox free
               </a>
               <a
                 href="#features"
-                className="inline-flex h-[52px] items-center rounded-md bg-white px-6 text-base font-medium text-[#111617] hover:bg-white/90"
+                className="inline-flex h-[52px] items-center rounded-md border border-white/25 px-6 text-base font-medium text-white hover:bg-white/10"
               >
                 See how it works
               </a>
             </div>
           </div>
         </div>
-        <div className="-mb-28 overflow-hidden rounded-[10px] border border-[#E4E6E6] bg-white shadow-[0_30px_80px_-30px_rgba(10,40,90,0.35)] sm:-mb-36">
+        <div className="-mb-28 overflow-hidden rounded-[10px] border border-[#E4E6E6] bg-white shadow-[0_40px_100px_-30px_rgba(0,0,0,0.5)] sm:-mb-36">
           <MacWindow />
         </div>
       </div>
@@ -363,14 +366,17 @@ function FeatureCard({
   children: ReactNode;
 }) {
   return (
-    <article className="flex flex-col gap-2.5">
-      {icon}
-      <h3 className="text-[19px] font-medium">{title}</h3>
-      <p className="text-[15.5px] leading-relaxed text-[#4A5557]">{body}</p>
-      <div
-        className={`mt-3.5 h-[340px] overflow-hidden rounded-lg px-7 pt-8 font-sans text-[#17171A] ${GLASS} ${tint}`}
-      >
-        {children}
+    // A wide, horizontal showcase: words on one side, the app on the other.
+    <article
+      className={`flex flex-col overflow-hidden rounded-lg md:flex-row md:items-stretch ${GLASS} ${tint}`}
+    >
+      <div className="flex flex-col justify-center gap-3 p-8 md:w-[38%] md:p-12">
+        {icon}
+        <h3 className="text-[24px] font-medium tracking-[-0.02em]">{title}</h3>
+        <p className="text-[16px] leading-relaxed text-[#4A5557]">{body}</p>
+      </div>
+      <div className="flex min-h-[340px] flex-1 items-end justify-center border-t border-[#E7E3DC] bg-[#F3F1EC] px-8 pt-10 font-sans text-[#17171A] md:border-l md:border-t-0 md:px-14 md:pt-12">
+        <div className="w-full max-w-[460px]">{children}</div>
       </div>
     </article>
   );
@@ -381,7 +387,7 @@ const iconProps = {
   height: 26,
   viewBox: "0 0 24 24",
   fill: "none",
-  stroke: "#1D5CCB",
+  stroke: "#2E6B6A",
   strokeWidth: 1.8,
   strokeLinecap: "round" as const,
   strokeLinejoin: "round" as const,
@@ -411,7 +417,7 @@ function Features() {
           </a>
         </div>
       </div>
-      <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+      <div className="flex flex-col gap-5">
         <FeatureCard
           icon={
             <svg {...iconProps}>
@@ -893,16 +899,16 @@ function CtaAndFooter() {
   return (
     <section
       id="get"
-      className="mt-28 scroll-mt-6 bg-[linear-gradient(180deg,rgba(246,246,245,0)_0%,#D7EAF7_16%,#86BEEE_34%,#3A85E4_52%,#1D5CCB_70%,#163F8C_100%)] text-white sm:mt-32"
+      className="mt-28 scroll-mt-6 bg-[#0E1011] text-white sm:mt-32"
     >
       <div className="mx-auto flex max-w-[900px] flex-col items-center gap-[22px] px-6 pb-36 pt-28 text-center">
-        <h2 className="font-display text-[clamp(36px,4.4vw,62px)] font-normal leading-[1.1] tracking-[-0.03em] text-[#111617]">
+        <h2 className="font-display text-[clamp(36px,4.4vw,62px)] font-normal leading-[1.1] tracking-[-0.03em] text-white">
           Your inbox is waiting to be quiet
         </h2>
-        <p className="text-lg leading-relaxed text-[#111617]">
+        <p className="text-lg leading-relaxed text-white/80">
           Free to start on iPhone and Mac. Premium free for 3 days.
         </p>
-        <p className="text-[15px] text-[#111617]/75">
+        <p className="text-[15px] text-white/60">
           Mailbox is in early access for iPhone (iOS 17+) and Mac (macOS 14+).
         </p>
       </div>
@@ -956,7 +962,7 @@ function CtaAndFooter() {
 }
 
 const THEMES: [string, string, string, boolean][] = [
-  ["Porcelain", "#F8F8F6", "#E8ECEB", false],
+  ["Porcelain", "#E9ECEE", "#C9CFD3", false],
   ["Sage", "#EDF3EC", "#D5E3D5", true],
   ["Sky", "#EFF6F8", "#D3E8E8", true],
   ["Slate", "#F1F3F5", "#DCE1E5", true],
