@@ -195,9 +195,9 @@ struct MacRootView: View {
                         }
                         .font(.system(size: 14, weight: .semibold))
                         .foregroundStyle(.white)
-                        .padding(.horizontal, 16)
-                        .frame(height: 38)
-                        .background(AccentFill(radius: 6))
+                        .padding(.horizontal, 14)
+                        .frame(height: Self.barControlHeight)
+                        .background(AccentFill(radius: 8))
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(PressableStyle())
@@ -210,13 +210,18 @@ struct MacRootView: View {
             tabBar
         }
         .padding(.horizontal, 16)
-        .frame(height: 68)
+        .frame(height: Self.barHeight)
+        // The red/yellow/green window buttons sit on the bar's centre line, level with Write and the tabs.
+        .background(TrafficLightAligner(barHeight: Self.barHeight))
         // When More is open the bar turns the same white as the menu, so the two read as one sheet.
         .background(showMore ? Self.menuWhite : Color.clear)
         .animation(Self.menuMotion, value: showMore)
     }
 
     static let menuWhite = Color(hex: 0xFAFAF9)
+    static let barHeight: CGFloat = 60
+    /// Write, the tab pill and the account button share one height, so the bar reads as one line.
+    static let barControlHeight: CGFloat = 34
 
     private var tabBar: some View {
         HStack(spacing: 2) {
@@ -266,7 +271,7 @@ struct MacRootView: View {
             // The place you're in is a dark pill with light text — the same as the iPhone's bottom bar.
             .foregroundStyle(selected ? Palette.cream : Color(hex: 0x3C4749))
             .padding(.horizontal, 14)
-            .frame(height: 32)
+            .frame(height: Self.barControlHeight)
             .background {
                 if selected {
                     AccentFill(radius: 8)
@@ -297,7 +302,7 @@ struct MacRootView: View {
                     .foregroundStyle(moreSelected ? Palette.cream.opacity(0.8) : Palette.ink2)
             }
             .padding(.horizontal, 14)
-            .frame(height: 32)
+            .frame(height: Self.barControlHeight)
             .background {
                 // A place picked from More gets the same dark pill as the other tabs.
                 if moreSelected {
@@ -462,7 +467,7 @@ struct MacRootView: View {
                 Image(systemName: "chevron.down").font(.system(size: 10, weight: .bold)).foregroundStyle(Palette.ink2)
             }
             .padding(.horizontal, 6)
-            .frame(height: 38)
+            .frame(height: Self.barControlHeight)
             .contentShape(Rectangle())
         }
         .buttonStyle(PressableStyle(scale: 0.96))
@@ -780,5 +785,61 @@ struct ClickAwayUnfocus: ViewModifier {
                 if let monitor { NSEvent.removeMonitor(monitor) }
                 monitor = nil
             }
+    }
+}
+
+/// Moves the window's red/yellow/green buttons down so they're centred in the top bar,
+/// instead of sitting high in the corner. Re-applied whenever the window resizes or changes.
+struct TrafficLightAligner: NSViewRepresentable {
+    let barHeight: CGFloat
+
+    func makeNSView(context: Context) -> NSView {
+        let v = AlignerView()
+        v.barHeight = barHeight
+        return v
+    }
+
+    func updateNSView(_ v: NSView, context: Context) {
+        (v as? AlignerView)?.barHeight = barHeight
+        (v as? AlignerView)?.align()
+    }
+
+    final class AlignerView: NSView {
+        var barHeight: CGFloat = 60
+        private var observers: [NSObjectProtocol] = []
+
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            observers.forEach(NotificationCenter.default.removeObserver)
+            observers = []
+            guard let window else { return }
+            for name in [NSWindow.didResizeNotification, NSWindow.didEndLiveResizeNotification,
+                         NSWindow.didExitFullScreenNotification, NSWindow.didBecomeKeyNotification] {
+                observers.append(NotificationCenter.default.addObserver(forName: name, object: window, queue: .main) { [weak self] _ in
+                    self?.align()
+                })
+            }
+            DispatchQueue.main.async { self.align() }
+        }
+
+        func align() {
+            guard let window, !window.styleMask.contains(.fullScreen),
+                  let close = window.standardWindowButton(.closeButton),
+                  let container = close.superview?.superview else { return }
+            // Make the title bar area as tall as our bar, then centre each button in it.
+            var frame = container.frame
+            frame.size.height = barHeight
+            frame.origin.y = window.frame.height - barHeight
+            container.frame = frame
+            close.superview?.frame = container.bounds
+            for kind in [NSWindow.ButtonType.closeButton, .miniaturizeButton, .zoomButton] {
+                guard let b = window.standardWindowButton(kind) else { continue }
+                var f = b.frame
+                f.origin.y = (barHeight - f.height) / 2
+                b.setFrameOrigin(f.origin)
+            }
+        }
+
+        deinit { observers.forEach(NotificationCenter.default.removeObserver) }
     }
 }
