@@ -172,8 +172,8 @@ struct MacMessageRow: View {
                 .font(.system(size: 13, weight: .semibold))
                 .foregroundStyle(tint)
                 .frame(width: 30, height: 30)
-                .background(Palette.paper, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-                .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(Palette.hairline))
+                .background(Palette.paper, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 6, style: .continuous).strokeBorder(Palette.hairline))
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -241,7 +241,7 @@ struct MacMessageRow: View {
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 14)
-        .background(selected ? Palette.raised : .clear, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .background(selected ? Palette.raised : .clear, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
         .contentShape(Rectangle())
         .onHover { h in withAnimation(.easeOut(duration: 0.12)) { hovering = h } }
         .accessibilityElement(children: .combine)

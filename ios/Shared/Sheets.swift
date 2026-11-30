@@ -37,8 +37,8 @@ struct SnoozePicker: View {
                             }
                             .padding(16)
                             .frame(maxWidth: .infinity, minHeight: 112, alignment: .topLeading)
-                            .background(Palette.raised, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-                            .contentShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+                            .background(Palette.raised, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                            .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                         }
                         .buttonStyle(.plain)
                     }
@@ -50,8 +50,8 @@ struct SnoozePicker: View {
                         }
                         .padding(16)
                         .frame(maxWidth: .infinity, minHeight: 112, alignment: .topLeading)
-                        .background(Palette.raised, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-                        .contentShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+                        .background(Palette.raised, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                        .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                     }
                     .buttonStyle(.plain)
                 }
@@ -425,7 +425,7 @@ struct RecoveredBanner: View {
         }
         .foregroundStyle(Palette.cream)
         .padding(14)
-        .background(Palette.ink, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .background(Palette.ink, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
         .shadow(color: .black.opacity(0.2), radius: 16, y: 8)
     }
 }
@@ -591,7 +591,7 @@ struct SendLaterPicker: View {
         }
         .padding(14)
         .frame(maxWidth: .infinity, minHeight: 104, alignment: .topLeading)
-        .background(Palette.raised, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .background(Palette.raised, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
         .contentShape(Rectangle())
     }
 }

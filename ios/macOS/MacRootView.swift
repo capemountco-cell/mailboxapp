@@ -85,8 +85,8 @@ struct MacRootView: View {
             }
             .background(Color.white.opacity(0.6))
             .background(.ultraThinMaterial)
-            .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(Color.white.opacity(0.9)))
+            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Palette.ink.opacity(0.12)))
             .shadow(color: Color(hex: 0x102828).opacity(0.14), radius: 30, y: 16)
             .padding([.horizontal, .bottom], 12)
             .blur(radius: showMore ? 3 : 0)
@@ -182,7 +182,7 @@ struct MacRootView: View {
                         .foregroundStyle(.white)
                         .padding(.horizontal, 16)
                         .frame(height: 38)
-                        .background(Palette.ink, in: RoundedRectangle(cornerRadius: 11, style: .continuous))
+                        .background(Palette.ink, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
@@ -239,8 +239,8 @@ struct MacRootView: View {
             .frame(height: 42)
             .background {
                 if selected {
-                    RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Palette.paper)
-                        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Palette.hairlineStrong))
+                    RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Palette.paper)
+                        .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(Palette.hairlineStrong))
                         .shadow(color: .black.opacity(0.05), radius: 1, y: 1)
                 }
             }
@@ -270,8 +270,8 @@ struct MacRootView: View {
             .frame(height: 42)
             .background {
                 if moreSelected || showMore {
-                    RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Palette.paper)
-                        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Palette.hairlineStrong))
+                    RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Palette.paper)
+                        .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(Palette.hairlineStrong))
                 }
             }
             .overlay(alignment: .topTrailing) {
@@ -311,7 +311,7 @@ struct MacRootView: View {
                             .foregroundStyle(Palette.ink)
                             .padding(.horizontal, 12)
                             .frame(height: 40)
-                            .background(Palette.raised, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                            .background(Palette.raised, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
                             .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
@@ -321,7 +321,7 @@ struct MacRootView: View {
                             .foregroundStyle(Palette.ink)
                             .padding(.horizontal, 12)
                             .frame(height: 40)
-                            .background(Palette.raised, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                            .background(Palette.raised, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
                             .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
@@ -331,8 +331,8 @@ struct MacRootView: View {
         }
         .padding(.horizontal, 30)
         .padding(.vertical, 26)
-        .background(Palette.paper, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Palette.hairline))
+        .background(Palette.paper, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(Palette.hairline))
         .shadow(color: .black.opacity(0.10), radius: 20, y: 12)
     }
 
@@ -351,13 +351,13 @@ struct MacRootView: View {
                     .foregroundStyle(Palette.cream)
                     .frame(maxWidth: .infinity)
                     .frame(height: 40)
-                    .background(Palette.ink, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                    .background(Palette.ink, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
         }
         .padding(16)
-        .background(Palette.raised, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .background(Palette.raised, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
     }
 
     private func panelHeader(_ text: String) -> some View {
@@ -384,7 +384,7 @@ struct MacRootView: View {
             }
             .padding(.horizontal, 12)
             .frame(minHeight: 42)
-            .background(selected ? Palette.sunk : .clear, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .background(selected ? Palette.sunk : .clear, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -420,8 +420,8 @@ struct MacRootView: View {
             .padding(.leading, 6)
             .padding(.trailing, 10)
             .frame(height: 38)
-            .background(Color.white.opacity(0.8), in: RoundedRectangle(cornerRadius: 11, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 11, style: .continuous).strokeBorder(Palette.hairline))
+            .background(Color.white.opacity(0.8), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(Palette.hairline))
         }
         .menuStyle(.borderlessButton)
         .menuIndicator(.hidden)
@@ -532,7 +532,7 @@ struct MacRootView: View {
             }
             .padding(.horizontal, 12)
             .frame(height: 30)
-            .background(selected ? Color(hex: 0xEFEDE8) : .clear, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+            .background(selected ? Color(hex: 0xEFEDE8) : .clear, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -567,8 +567,8 @@ struct MacRootView: View {
         }
         .padding(.horizontal, 14)
         .frame(height: 40)
-        .background(Palette.raised, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous)
+        .background(Palette.raised, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 7, style: .continuous)
             .strokeBorder(searchFocused ? Palette.ink : .clear, lineWidth: 1.5))
         .background {
             Button("") { searchFocused = true }

@@ -333,8 +333,8 @@ struct SecureOrPlainCodeField: View {
         .autocorrectionDisabled(true)
         .padding(.horizontal, 18)
         .frame(minHeight: 56)
-        .background(Palette.paper, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(border, lineWidth: border == Palette.hairlineStrong ? 1 : 1.5))
+        .background(Palette.paper, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(border, lineWidth: border == Palette.hairlineStrong ? 1 : 1.5))
         .accessibilityLabel("Code")
     }
 }
@@ -454,8 +454,8 @@ struct InputField: View {
             .autocorrectionDisabled(kind != .name)
             .padding(.horizontal, 16)
             .frame(minHeight: 54)
-            .background(Palette.paper, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(Palette.hairline))
+            .background(Palette.paper, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(Palette.hairline))
         }
     }
 }

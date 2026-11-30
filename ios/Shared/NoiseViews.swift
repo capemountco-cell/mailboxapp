@@ -72,7 +72,7 @@ struct NoiseView: View {
                         .foregroundStyle(Palette.ink)
                         .padding(12)
                         .frame(maxWidth: .infinity, alignment: .leading)
-                        .background(Palette.raised, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                        .background(Palette.raised, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
                         .padding(.horizontal, Metrics.gutter)
                         .padding(.top, 12)
                 }
@@ -245,8 +245,8 @@ struct ScreenerStrip: View {
                         }
                     }
                     .padding(12)
-                    .background(Palette.raised, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-                    .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(Palette.hairline))
+                    .background(Palette.raised, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(Palette.hairline))
                 }
             }
             .padding(.horizontal, Metrics.gutter)

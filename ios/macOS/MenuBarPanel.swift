@@ -44,7 +44,7 @@ struct MenuBarPanel: View {
                 }
             }
             .padding(18)
-            .background(Palette.ink, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .background(Palette.ink, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
 
             VStack(alignment: .leading, spacing: 12) {
             if model.hasAccounts {
@@ -57,7 +57,7 @@ struct MenuBarPanel: View {
                     }
                     .padding(12)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(Palette.snooze.opacity(0.12), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    .background(Palette.snooze.opacity(0.12), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
                 }
 
                 if !summary.topImportant.isEmpty {
@@ -92,7 +92,7 @@ struct MenuBarPanel: View {
                     .foregroundStyle(Palette.ink)
                     .padding(.horizontal, 12)
                     .frame(minHeight: 44)
-                    .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(Color(hex: 0x968872)))
+                    .overlay(RoundedRectangle(cornerRadius: 7, style: .continuous).strokeBorder(Color(hex: 0x968872)))
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
@@ -127,8 +127,8 @@ struct MenuBarPanel: View {
             .font(.system(.footnote, weight: .medium))
             }
             .padding(14)
-            .background(Palette.paper, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Palette.hairline))
+            .background(Palette.paper, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(Palette.hairline))
         }
         .padding(8)
         .frame(width: 380)
@@ -165,7 +165,7 @@ struct DarkStat: View {
         }
         .padding(10)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Palette.cream.opacity(0.08), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+        .background(Palette.cream.opacity(0.08), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
     }
 }
 
@@ -186,8 +186,8 @@ struct StatTile: View {
         }
         .padding(12)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Palette.paper, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(Palette.hairline))
+        .background(Palette.paper, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(Palette.hairline))
     }
 }
 
@@ -218,7 +218,7 @@ struct PanelRow: View {
         }
         .padding(.horizontal, 8)
         .frame(minHeight: 44)
-        .background(hovering ? Palette.sunk : .clear, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .background(hovering ? Palette.sunk : .clear, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
         .contentShape(Rectangle())
         .onHover { hovering = $0 }
         .onTapGesture(perform: open)

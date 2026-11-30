@@ -257,7 +257,7 @@ struct MakeRuleSheet: View {
             .padding(.horizontal, 16)
             .padding(.vertical, 13)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(on ? Palette.ink : Palette.raised, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .background(on ? Palette.ink : Palette.raised, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -276,7 +276,7 @@ struct MakeRuleSheet: View {
                 .font(.system(size: 14, weight: .semibold))
                 .foregroundStyle(Palette.ink)
                 .frame(maxWidth: .infinity, minHeight: 46)
-                .background(Palette.raised, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .background(Palette.raised, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

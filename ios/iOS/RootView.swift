@@ -272,7 +272,7 @@ struct RootView: View {
             }
         }
         .padding(10)
-        .glass(26, opacity: 0.62)
+        .glass(12, opacity: 0.62)
         .padding(.horizontal, 10)
         .padding(.bottom, 4)
         .onChange(of: searchFocused) { _, focused in
@@ -389,7 +389,7 @@ struct MoreSheet: View {
                 }
                 .foregroundStyle(Palette.ink)
                 .padding(14)
-                .background(Palette.raised, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                .background(Palette.raised, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
@@ -421,7 +421,7 @@ struct MoreSheet: View {
             .foregroundStyle(Palette.ink)
             .padding(.horizontal, 12)
             .frame(minHeight: 52)
-            .background(selected ? Palette.sunk : .clear, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .background(selected ? Palette.sunk : .clear, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

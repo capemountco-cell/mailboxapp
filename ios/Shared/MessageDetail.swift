@@ -91,7 +91,7 @@ struct MessageDetail: View {
                     .foregroundStyle(Palette.cream)
                     .padding(.horizontal, 16)
                     .frame(height: 40)
-                    .background(Palette.ink, in: RoundedRectangle(cornerRadius: 11, style: .continuous))
+                    .background(Palette.ink, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
@@ -190,7 +190,7 @@ struct MessageDetail: View {
                                         .foregroundStyle(Palette.cream)
                                         .padding(.horizontal, 18)
                                         .frame(height: 40)
-                                        .background(Palette.ink, in: RoundedRectangle(cornerRadius: 11, style: .continuous))
+                                        .background(Palette.ink, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
                                 }
                                 .padding(.leading, 4)
                                 .contentShape(Rectangle())
@@ -198,7 +198,7 @@ struct MessageDetail: View {
                             .buttonStyle(.plain)
                         }
                         .padding(12)
-                        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Palette.hairline))
+                        .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(Palette.hairline))
                         .padding(.top, 24)
                     }
                 }
@@ -222,7 +222,7 @@ struct MessageDetail: View {
             .font(.system(size: 14, weight: .medium))
             .padding(.horizontal, 14)
             .frame(height: 40)
-            .overlay(RoundedRectangle(cornerRadius: 11, style: .continuous).strokeBorder(Palette.hairline))
+            .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(Palette.hairline))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -375,16 +375,16 @@ struct MessageDetail: View {
             }
             .buttonStyle(.plain)
             .accessibilityHint("Shows options for this sender")
-            Divider().overlay(Palette.ink.opacity(0.06))
+            Divider().overlay(Palette.hairline)
             if !m.to.isEmpty {
                 headerLine("To") { Text(m.to.map(\.displayName).joined(separator: ", ")) }
-                Divider().overlay(Palette.ink.opacity(0.06))
+                Divider().overlay(Palette.hairline)
             }
             headerLine("Subject") { Text(m.subject.isEmpty ? "(no subject)" : m.subject).fontWeight(.semibold) }
-            Divider().overlay(Palette.ink.opacity(0.06))
+            Divider().overlay(Palette.hairline)
             headerLine("Sent") { Text(m.date.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day().year().hour().minute())) }
         }
-        .glass(16, opacity: 0.62)
+        .glass(10, opacity: 0.62)
     }
 
     private func headerLine<V: View>(_ label: String, @ViewBuilder _ value: () -> V) -> some View {
@@ -597,8 +597,8 @@ struct MessageDetail: View {
             }
             .padding(.horizontal, 12)
             .padding(.vertical, 10)
-            .background(Palette.paper, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Palette.hairline))
+            .background(Palette.paper, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(Palette.hairline))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -655,7 +655,7 @@ struct MessageDetail: View {
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 6)
-        .glass(26, opacity: 0.62)
+        .glass(12, opacity: 0.62)
         .padding(.horizontal, 10)
         .padding(.bottom, 4)
     }
@@ -709,8 +709,8 @@ struct ActionButton: View {
             }
             .foregroundStyle(filled ? Palette.cream : tint)
             .frame(maxWidth: .infinity, minHeight: 58)
-            .background(filled ? tint : tint.opacity(0.1), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-            .contentShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+            .background(filled ? tint : tint.opacity(0.1), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
         }
         .buttonStyle(.plain)
         .accessibilityLabel(title)
@@ -786,7 +786,7 @@ struct SummaryToggle: View {
     let gist: String
     @State private var open = false
 
-    private var outline: Color { Palette.ink.opacity(0.16) }
+    private var outline: Color { Palette.hairlineStrong }
 
     var body: some View {
         if open {
@@ -822,7 +822,7 @@ struct SummaryToggle: View {
             .padding(.top, 6)
             .padding(.bottom, 14)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(outline, lineWidth: 1))
+            .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(outline, lineWidth: 1))
             .transition(.opacity)
         } else {
             Button {

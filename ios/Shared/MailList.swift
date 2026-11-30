@@ -89,7 +89,7 @@ struct MailList: View {
                     .frame(height: 24)
                     .background(Color.white.opacity(0.55))
                     .overlay(alignment: .top) { Rectangle().fill(Color.white.opacity(0.9)).frame(height: 1) }
-                    .overlay(alignment: .bottom) { Rectangle().fill(Palette.ink.opacity(0.06)).frame(height: 1) }
+                    .overlay(alignment: .bottom) { Rectangle().fill(Palette.ink.opacity(0.13)).frame(height: 1) }
                     #if os(iOS)
                     .listRowInsets(EdgeInsets())
                     #endif
