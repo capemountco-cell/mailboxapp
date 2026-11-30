@@ -46,8 +46,8 @@ enum Palette {
     static let ink = Color(hex: 0x111617)
     static let ink2 = Color(hex: 0x5B6669)
     static let ink3 = Color(hex: 0x6E787B)
-    static let hairline = Color(hex: 0xE1E7E6)
-    static let hairlineStrong = Color(hex: 0xD5DCDC)
+    static let hairline = Color(hex: 0xC9D2D1)
+    static let hairlineStrong = Color(hex: 0xB8C2C1)
 
     static let blue = Color(hex: 0x2E6B6A)       // the one accent: unread, links (deep teal)
     static let archive = Color(hex: 0x1F8A4C)    // money & security, archive, verified
@@ -113,13 +113,32 @@ struct AppBackground: View {
 
 extension View {
     /// Frosted glass panel: blurred, see-through white with a fine white edge and a long soft shadow.
-    func glass(_ radius: CGFloat = 20, opacity: Double = 0.6) -> some View {
+    func glass(_ radius: CGFloat = 12, opacity: Double = 0.6) -> some View {
         let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
         return self
             .background(.ultraThinMaterial, in: shape)
             .background(Color.white.opacity(opacity), in: shape)
-            .overlay(shape.strokeBorder(Color.white.opacity(0.9), lineWidth: 1))
-            .shadow(color: Color(hex: 0x102828).opacity(0.12), radius: 24, y: 14)
+            .overlay(shape.strokeBorder(Color(hex: 0x111617).opacity(0.12), lineWidth: 1))
+            .shadow(color: Color(hex: 0x102828).opacity(0.10), radius: 16, y: 10)
+    }
+}
+
+/// One look for every bottom sheet and settings form.
+extension View {
+    /// Sheet size: opens at `height` (tall enough for its content) with full height a drag away,
+    /// or straight to full height when nil. Always shows the grabber.
+    func sheetSize(_ height: CGFloat?) -> some View {
+        self
+            .presentationDetents(height.map { [.height($0), .large] } ?? [.large])
+            .presentationDragIndicator(.visible)
+            .presentationCornerRadius(16)
+    }
+
+    /// Settings-style forms and lists on the app's own background instead of system grey.
+    func mailboxForm() -> some View {
+        self
+            .scrollContentBackground(.hidden)
+            .background(AppBackground())
     }
 }
 
@@ -174,7 +193,8 @@ extension MailCategory {
     /// Short label for chips.
     var shortTitle: String {
         switch self {
-        case .alert: return "Money"
+        case .alert: return "Alerts"
+        case .everyday: return "Other"
         default: return title
         }
     }
@@ -359,8 +379,8 @@ struct Card<Content: View>: View {
         content
             .padding(18)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Palette.raised, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(Palette.hairline, lineWidth: 1))
+            .background(Palette.raised, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(Palette.hairline, lineWidth: 1))
     }
 }
 
@@ -471,8 +491,17 @@ struct ProblemBanner: View {
             .accessibilityLabel("Dismiss")
         }
         .padding(.leading, 14)
-        .background(Palette.snooze.opacity(0.14), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .background(Palette.snooze.opacity(0.14), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
         .padding(.horizontal, Metrics.gutter)
         .padding(.bottom, 8)
+    }
+}
+
+
+/// A small, calm colour per account (by the account's colour index).
+enum AccountColor {
+    private static let tones: [UInt32] = [0x2E6B6A, 0xB0632A, 0x5B57A8, 0x9E3D5E, 0x3D6FA8, 0x6B7A2E]
+    static func of(_ account: MailAccount?) -> Color {
+        Color(hex: tones[abs(account?.colorIndex ?? 0) % tones.count])
     }
 }

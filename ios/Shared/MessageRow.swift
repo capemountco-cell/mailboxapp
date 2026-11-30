@@ -13,7 +13,15 @@ enum CompactList { static let key = "compactList" }
 
 /// BlackBerry-style dense row: time · sender · subject on one line, with small status marks.
 struct CompactRow: View {
+    #if os(macOS)
+    static let senderWidth: CGFloat = 120
+    static let rowHeight: CGFloat = 28
+    #else
+    static let senderWidth: CGFloat = 90
+    static let rowHeight: CGFloat = 34
+    #endif
     let message: MailMessage
+    @Environment(MailboxModel.self) private var model
 
     private var timeText: String {
         if message.folder == .later, let until = message.snoozedUntil { return Formatters.wake(until) }
@@ -34,6 +42,10 @@ struct CompactRow: View {
 
     var body: some View {
         HStack(spacing: 8) {
+            if model.showsAccountDots {
+                Circle().fill(AccountColor.of(model.account(for: message))).frame(width: 6, height: 6)
+                    .accessibilityLabel(model.account(for: message)?.email ?? "")
+            }
             // BlackBerry-style status mark: closed envelope = unopened, open = read, check = sent.
             Image(systemName: statusSymbol)
                 .font(.system(size: 12, weight: message.isRead ? .regular : .semibold))
@@ -48,7 +60,7 @@ struct CompactRow: View {
             Text(message.folder == .sent ? "To: " + (message.to.first?.displayName ?? "") : message.from.displayName)
                 .font(.system(size: 13.5, weight: message.isRead ? .regular : .bold))
                 .foregroundStyle(message.isRead ? Color(hex: 0x3C4749) : Palette.ink)
-                .frame(width: 90, alignment: .leading)
+                .frame(width: CompactRow.senderWidth, alignment: .leading)
                 .lineLimit(1)
             Text(message.subject.isEmpty ? "(no subject)" : message.subject)
                 .font(.system(size: 13.5, weight: message.isRead ? .regular : .semibold))
@@ -63,7 +75,7 @@ struct CompactRow: View {
                     .accessibilityLabel("Important")
             }
         }
-        .frame(minHeight: 34)
+        .frame(minHeight: CompactRow.rowHeight)
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
         .accessibilityLabel("\(statusLabel). \(message.from.displayName). \(message.subject).")
@@ -160,8 +172,8 @@ struct MacMessageRow: View {
                 .font(.system(size: 13, weight: .semibold))
                 .foregroundStyle(tint)
                 .frame(width: 30, height: 30)
-                .background(Palette.paper, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-                .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(Palette.hairline))
+                .background(Palette.paper, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 6, style: .continuous).strokeBorder(Palette.hairline))
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -229,7 +241,7 @@ struct MacMessageRow: View {
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 14)
-        .background(selected ? Palette.raised : .clear, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .background(selected ? Palette.raised : .clear, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
         .contentShape(Rectangle())
         .onHover { h in withAnimation(.easeOut(duration: 0.12)) { hovering = h } }
         .accessibilityElement(children: .combine)

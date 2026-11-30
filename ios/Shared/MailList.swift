@@ -15,14 +15,8 @@ struct MailList: View {
     var onSearch: (String) -> Void = { _ in }
     @State private var makeRule: MailMessage?
 
-    /// iPhone uses the BlackBerry-style dense list by default; the Mac keeps its own rows.
-    private var compact: Bool {
-        #if os(iOS)
-        return compactSetting
-        #else
-        return false
-        #endif
-    }
+    /// BlackBerry-style dense one-line list (default on iPhone and Mac; Settings › Appearance).
+    private var compact: Bool { compactSetting }
 
     /// Rows grouped by day ("Today", "Yesterday", "Earlier this week", then month).
     private var groups: [(title: String, items: [MailMessage])] {
@@ -75,6 +69,7 @@ struct MailList: View {
             .environment(\.defaultMinListHeaderHeight, 24)
         #else
         List { rows }
+            .environment(\.defaultMinListRowHeight, compact ? 26 : 44)
         #endif
     }
 
@@ -94,7 +89,7 @@ struct MailList: View {
                     .frame(height: 24)
                     .background(Color.white.opacity(0.55))
                     .overlay(alignment: .top) { Rectangle().fill(Color.white.opacity(0.9)).frame(height: 1) }
-                    .overlay(alignment: .bottom) { Rectangle().fill(Palette.ink.opacity(0.06)).frame(height: 1) }
+                    .overlay(alignment: .bottom) { Rectangle().fill(Palette.ink.opacity(0.13)).frame(height: 1) }
                     #if os(iOS)
                     .listRowInsets(EdgeInsets())
                     #endif
@@ -110,7 +105,8 @@ struct MailList: View {
                 row(message)
                     .tag(message.id)
                     #if os(macOS)
-                    .listRowInsets(EdgeInsets(top: 1, leading: 10, bottom: 1, trailing: 10))
+                    .listRowInsets(compact ? EdgeInsets(top: 0, leading: 6, bottom: 0, trailing: 6)
+                                           : EdgeInsets(top: 1, leading: 10, bottom: 1, trailing: 10))
                     .listRowBackground(Color.clear)
                     .listRowSeparator(.hidden)
                     #else
@@ -133,9 +129,18 @@ struct MailList: View {
             if compact { CompactRow(message: message) } else { MessageRow(message: message) }
         }
         #else
-        MacMessageRow(message: message, selected: selection == message.id,
-                      onArchive: { archiveFromRow(message) }, onLater: { onSnooze(message) })
-            .onTapGesture { selection = message.id }
+        if compact {
+            CompactRow(message: message)
+                .padding(.horizontal, 8)
+                .background(selection == message.id ? Palette.blue.opacity(0.12) : Color.clear,
+                            in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+                .contentShape(Rectangle())
+                .onTapGesture { selection = message.id }
+        } else {
+            MacMessageRow(message: message, selected: selection == message.id,
+                          onArchive: { archiveFromRow(message) }, onLater: { onSnooze(message) })
+                .onTapGesture { selection = message.id }
+        }
         #endif
     }
 
@@ -236,15 +241,15 @@ struct CategoryBar: View {
 
     /// Quiet text tabs with an underline (same as the Mac), instead of heavy chips.
     var body: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 22) {
-                tab("All", selected: category == nil) { category = nil }
-                ForEach([MailCategory.important, .alert, .everyday], id: \.self) { c in
-                    tab(c.shortTitle, selected: category == c) { category = (category == c ? nil : c) }
-                }
+        // Four short tabs, centred (they always fit on one line).
+        HStack(spacing: 26) {
+            tab("All", selected: category == nil) { category = nil }
+            ForEach([MailCategory.important, .alert, .everyday], id: \.self) { c in
+                tab(c.shortTitle, selected: category == c) { category = (category == c ? nil : c) }
             }
-            .padding(.horizontal, Metrics.gutter)
         }
+        .frame(maxWidth: .infinity)
+        .padding(.horizontal, Metrics.gutter)
         .overlay(alignment: .bottom) { Rectangle().fill(Palette.hairline).frame(height: 1) }
         .sensoryFeedback(.selection, trigger: category)
     }

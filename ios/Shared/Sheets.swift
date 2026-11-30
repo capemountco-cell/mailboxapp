@@ -37,8 +37,8 @@ struct SnoozePicker: View {
                             }
                             .padding(16)
                             .frame(maxWidth: .infinity, minHeight: 112, alignment: .topLeading)
-                            .background(Palette.raised, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-                            .contentShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+                            .background(Palette.raised, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                            .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                         }
                         .buttonStyle(.plain)
                     }
@@ -50,8 +50,8 @@ struct SnoozePicker: View {
                         }
                         .padding(16)
                         .frame(maxWidth: .infinity, minHeight: 112, alignment: .topLeading)
-                        .background(Palette.raised, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-                        .contentShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+                        .background(Palette.raised, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                        .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                     }
                     .buttonStyle(.plain)
                 }
@@ -73,10 +73,11 @@ struct SnoozePicker: View {
                     .buttonStyle(PillButtonStyle(kind: .secondary))
             }
             .padding(Metrics.gutter)
+            .padding(.top, 12)
         }
-        .background(Palette.paper)
-        .presentationDetents([.medium, .large])
-        .presentationDragIndicator(.visible)
+        .scrollBounceBehavior(.basedOnSize)
+        .background(AppBackground())
+        .sheetSize(nil)
         #if os(macOS)
         .frame(width: 440, height: 560)
         #endif
@@ -104,8 +105,10 @@ struct NotificationPrimer: View {
                 .buttonStyle(PillButtonStyle(kind: .secondary))
         }
         .padding(28)
-        .background(Palette.paper)
-        .presentationDetents([.medium])
+        .padding(.top, 8)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .background(AppBackground())
+        .sheetSize(440)
         #if os(macOS)
         .frame(width: 420)
         #endif
@@ -127,6 +130,8 @@ struct ComposeDraft: Identifiable {
     var accountID: String?
 
     init() {}
+    /// A new email sent from a chosen account (nil = the default one).
+    init(accountID: String?) { self.accountID = accountID }
 
     /// Reopens a saved draft.
     init(_ d: Draft, recovered: Bool = false) {
@@ -192,7 +197,7 @@ struct ComposeView: View {
     }
 
     private var account: MailAccount? {
-        model.accounts.first { $0.id == draft.accountID } ?? model.accounts.first
+        model.accounts.first { $0.id == draft.accountID } ?? model.shownAccount ?? model.accounts.first
     }
 
     private var recipients: [EmailAddress] { AddressParser.parseList(draft.to) }
@@ -318,7 +323,7 @@ struct ComposeView: View {
                 model.scheduleSend(draft, at: date)
                 dismiss()
             }
-            .presentationDetents([.medium, .large])
+            .sheetSize(520)
         }
         #if os(macOS)
         .frame(minWidth: 560, minHeight: 520)
@@ -423,7 +428,7 @@ struct RecoveredBanner: View {
         }
         .foregroundStyle(Palette.cream)
         .padding(14)
-        .background(Palette.ink, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .background(Palette.ink, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
         .shadow(color: .black.opacity(0.2), radius: 16, y: 8)
     }
 }
@@ -456,7 +461,7 @@ struct DraftVersionsView: View {
             .navigationTitle("Earlier versions")
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Done") { dismiss() } } }
         }
-        .presentationDetents([.medium, .large])
+        .sheetSize(nil)
         #if os(macOS)
         .frame(minWidth: 420, minHeight: 420)
         #endif
@@ -529,6 +534,7 @@ struct SendLaterPicker: View {
     @State private var picking = false
 
     var body: some View {
+        ScrollView {
         VStack(alignment: .leading, spacing: 18) {
             HStack {
                 Text("Send later").font(.system(size: 20, weight: .bold)).foregroundStyle(Palette.ink)
@@ -565,7 +571,10 @@ struct SendLaterPicker: View {
                 .multilineTextAlignment(.center)
         }
         .padding(20)
-        .background(Palette.paper)
+        .padding(.top, 12)
+        }
+        .scrollBounceBehavior(.basedOnSize)
+        .background(AppBackground())
         #if os(macOS)
         .frame(width: 440)
         #endif
@@ -589,7 +598,7 @@ struct SendLaterPicker: View {
         }
         .padding(14)
         .frame(maxWidth: .infinity, minHeight: 104, alignment: .topLeading)
-        .background(Palette.raised, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .background(Palette.raised, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
         .contentShape(Rectangle())
     }
 }

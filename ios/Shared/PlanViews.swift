@@ -103,7 +103,7 @@ struct PlansSheet: View {
                 .foregroundStyle(Palette.cream)
                 .frame(maxWidth: .infinity)
                 .frame(height: 50)
-                .background(Palette.ink, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .background(Palette.ink, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
@@ -152,7 +152,7 @@ struct PlansSheet: View {
         }
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Palette.raised, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .background(Palette.raised, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
 
         if model.premiumPlan != .lifetime {
             Button { Task { await manage() } } label: {
@@ -164,7 +164,7 @@ struct PlansSheet: View {
                 .foregroundStyle(Palette.ink)
                 .frame(maxWidth: .infinity)
                 .frame(height: 48)
-                .background(Palette.sunk, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .background(Palette.sunk, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
@@ -246,8 +246,8 @@ struct PlansSheet: View {
             }
             .padding(.horizontal, 14)
             .frame(minHeight: 58)
-            .background(selected ? Palette.sunk : Palette.paper, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous)
+            .background(selected ? Palette.sunk : Palette.paper, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous)
                 .strokeBorder(selected ? Palette.ink : Palette.hairline, lineWidth: selected ? 1.5 : 1))
             .contentShape(Rectangle())
         }
@@ -306,7 +306,7 @@ struct UsageBanner: View {
             .padding(.leading, 16)
             .padding(.trailing, 6)
             .padding(.vertical, 12)
-            .background(Palette.raised, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .background(Palette.raised, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
             .transition(.opacity.combined(with: .move(edge: .top)))
             .accessibilityElement(children: .contain)
         }

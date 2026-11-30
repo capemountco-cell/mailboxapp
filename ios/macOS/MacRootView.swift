@@ -37,7 +37,7 @@ enum ListFilter: Hashable, CaseIterable {
         case .all: return "All"
         case .unread: return "Unread"
         case .important: return "Important"
-        case .money: return "Money"
+        case .money: return "Alerts"
         case .files: return "Files"
         }
     }
@@ -85,8 +85,8 @@ struct MacRootView: View {
             }
             .background(Color.white.opacity(0.6))
             .background(.ultraThinMaterial)
-            .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(Color.white.opacity(0.9)))
+            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Palette.ink.opacity(0.12)))
             .shadow(color: Color(hex: 0x102828).opacity(0.14), radius: 30, y: 16)
             .padding([.horizontal, .bottom], 12)
             .blur(radius: showMore ? 3 : 0)
@@ -106,6 +106,7 @@ struct MacRootView: View {
             }
         }
         .background(AppBackground())
+        .background { blackBerryKeys }
         .onExitCommand { if showMore { withAnimation { showMore = false } } }
         .sheet(isPresented: $showPlans) { PlansSheet().environment(model) }
         .background(WindowDragEnabler())
@@ -122,7 +123,7 @@ struct MacRootView: View {
         .sheet(item: $draft) { ComposeView(draft: $0).environment(model) }
         .sheet(isPresented: $showAddAccount) { AddAccountView().environment(model) }
         .sheet(isPresented: $model.showNotificationPrimer) { NotificationPrimer().environment(model) }
-        .onReceive(NotificationCenter.default.publisher(for: .mailboxCompose)) { _ in draft = ComposeDraft() }
+        .onReceive(NotificationCenter.default.publisher(for: .mailboxCompose)) { _ in draft = ComposeDraft(accountID: model.shownAccount?.id) }
         .onReceive(NotificationCenter.default.publisher(for: .mailboxShowNoise)) { _ in place = .folder(.noise) }
         .onChange(of: place) { _, _ in selection = nil; search = ""; filter = .all }
         .onChange(of: selection) { _, id in
@@ -135,30 +136,61 @@ struct MacRootView: View {
         }
     }
 
+    // MARK: BlackBerry one-key shortcuts
+
+    /// N next · P previous · T top · B bottom · C write · S search. Off while typing in search.
+    @ViewBuilder private var blackBerryKeys: some View {
+        let on = !searchFocused && draft == nil
+        ZStack {
+            Button("") { step(1) }.modifier(SingleKeyShortcut(key: "n", enabled: on))
+            Button("") { step(-1) }.modifier(SingleKeyShortcut(key: "p", enabled: on))
+            Button("") { selection = visibleMessages.first?.id }.modifier(SingleKeyShortcut(key: "t", enabled: on))
+            Button("") { selection = visibleMessages.last?.id }.modifier(SingleKeyShortcut(key: "b", enabled: on))
+            Button("") { draft = ComposeDraft(accountID: model.shownAccount?.id) }.modifier(SingleKeyShortcut(key: "c", enabled: on))
+            Button("") { searchFocused = true }.modifier(SingleKeyShortcut(key: "s", enabled: on))
+        }
+        .frame(width: 0, height: 0)
+        .opacity(0)
+        .accessibilityHidden(true)
+    }
+
+    /// Move the open email up or down the list (opens the first one if none is open).
+    private func step(_ delta: Int) {
+        let list = visibleMessages
+        guard !list.isEmpty else { return }
+        guard let current = selection, let i = list.firstIndex(where: { $0.id == current }) else {
+            selection = list.first?.id; return
+        }
+        selection = list[max(0, min(list.count - 1, i + delta))].id
+    }
+
     // MARK: Top band
 
     private var topBar: some View {
         ZStack {
             HStack(spacing: 0) {
-                HStack(spacing: 10) {
+                HStack(spacing: 12) {
                     Color.clear.frame(width: 70, height: 1) // window buttons
-                    AppMark(size: 28)
-                }
-                Spacer()
-                HStack(spacing: 8) {
-                    accountMenu
-                    Button { draft = ComposeDraft() } label: {
-                        Label("Compose", systemImage: "square.and.pencil")
-                            .font(.system(size: 14, weight: .semibold))
-                            .foregroundStyle(Palette.cream)
-                            .padding(.horizontal, 16)
-                            .frame(height: 40)
-                            .background(Palette.ink, in: RoundedRectangle(cornerRadius: 11, style: .continuous))
-                            .contentShape(Rectangle())
+                    // Write sits first, where the eye starts (also C or ⌘N).
+                    Button { draft = ComposeDraft(accountID: model.shownAccount?.id) } label: {
+                        HStack(spacing: 8) {
+                            Image(systemName: "square.and.pencil").font(.system(size: 14, weight: .semibold))
+                            Text("Write")
+                            Text("C").font(.system(size: 11)).foregroundStyle(Color(hex: 0xB9C2C3))
+                        }
+                        .font(.system(size: 14, weight: .semibold))
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 16)
+                        .frame(height: 38)
+                        .background(Palette.ink, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                        .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
-                    .help("New email (⌘N)")
+                    .help("Write a new email (C or ⌘N)")
+                    .accessibilityLabel("Write a new email")
                 }
+                Spacer()
+                accountMenu
             }
             tabBar
         }
@@ -207,8 +239,8 @@ struct MacRootView: View {
             .frame(height: 42)
             .background {
                 if selected {
-                    RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Palette.paper)
-                        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Palette.hairlineStrong))
+                    RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Palette.paper)
+                        .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(Palette.hairlineStrong))
                         .shadow(color: .black.opacity(0.05), radius: 1, y: 1)
                 }
             }
@@ -238,8 +270,8 @@ struct MacRootView: View {
             .frame(height: 42)
             .background {
                 if moreSelected || showMore {
-                    RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Palette.paper)
-                        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Palette.hairlineStrong))
+                    RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Palette.paper)
+                        .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(Palette.hairlineStrong))
                 }
             }
             .overlay(alignment: .topTrailing) {
@@ -279,7 +311,7 @@ struct MacRootView: View {
                             .foregroundStyle(Palette.ink)
                             .padding(.horizontal, 12)
                             .frame(height: 40)
-                            .background(Palette.raised, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                            .background(Palette.raised, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
                             .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
@@ -289,7 +321,7 @@ struct MacRootView: View {
                             .foregroundStyle(Palette.ink)
                             .padding(.horizontal, 12)
                             .frame(height: 40)
-                            .background(Palette.raised, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                            .background(Palette.raised, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
                             .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
@@ -299,8 +331,8 @@ struct MacRootView: View {
         }
         .padding(.horizontal, 30)
         .padding(.vertical, 26)
-        .background(Palette.paper, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Palette.hairline))
+        .background(Palette.paper, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(Palette.hairline))
         .shadow(color: .black.opacity(0.10), radius: 20, y: 12)
     }
 
@@ -319,13 +351,13 @@ struct MacRootView: View {
                     .foregroundStyle(Palette.cream)
                     .frame(maxWidth: .infinity)
                     .frame(height: 40)
-                    .background(Palette.ink, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                    .background(Palette.ink, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
         }
         .padding(16)
-        .background(Palette.raised, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .background(Palette.raised, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
     }
 
     private func panelHeader(_ text: String) -> some View {
@@ -352,34 +384,73 @@ struct MacRootView: View {
             }
             .padding(.horizontal, 12)
             .frame(minHeight: 42)
-            .background(selected ? Palette.sunk : .clear, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .background(selected ? Palette.sunk : .clear, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
     }
 
+    /// Switch between All accounts and one account at a time. The list, counts and new emails follow it.
     private var accountMenu: some View {
         Menu {
-            ForEach(model.accounts) { a in
+            if model.accounts.count > 1 {
+                Section("Show") {
+                    accountChoice(nil, title: "All accounts")
+                    ForEach(model.accounts) { a in accountChoice(a.id, title: a.email) }
+                }
+            } else if let a = model.accounts.first {
                 Text(a.email)
             }
             Divider()
             Button("Add an account…") { showAddAccount = true }
             SettingsLink { Text("Settings…") }
         } label: {
-            Text(String(model.accounts.first?.email.prefix(1).uppercased() ?? "M"))
-                .font(.system(size: 13, weight: .bold))
-                .foregroundStyle(Color(hex: 0x1F4FB8))
-                .frame(width: 28, height: 28)
-                .background(Color(hex: 0xE3EBFD), in: Circle())
-                .frame(width: 40, height: 40)
-                .background(Palette.paper, in: RoundedRectangle(cornerRadius: 11, style: .continuous))
-                .overlay(RoundedRectangle(cornerRadius: 11, style: .continuous).strokeBorder(Palette.hairlineStrong))
+            HStack(spacing: 8) {
+                Text(accountInitial)
+                    .font(.system(size: 12, weight: .bold))
+                    .foregroundStyle(.white)
+                    .frame(width: 26, height: 26)
+                    .background(model.shownAccount.map { AccountColor.of($0) } ?? Palette.ink, in: Circle())
+                Text(accountTitle)
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(Palette.ink)
+                    .lineLimit(1)
+                Image(systemName: "chevron.down").font(.system(size: 10, weight: .bold)).foregroundStyle(Palette.ink2)
+            }
+            .padding(.leading, 6)
+            .padding(.trailing, 10)
+            .frame(height: 38)
+            .background(Color.white.opacity(0.8), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(Palette.hairline))
         }
         .menuStyle(.borderlessButton)
         .menuIndicator(.hidden)
         .fixedSize()
-        .help(model.accounts.first?.email ?? "Account")
+        .help("Switch accounts")
+    }
+
+    private func accountChoice(_ id: String?, title: String) -> some View {
+        let n = model.newCount(account: id)
+        return Button {
+            model.accountFilter = id
+            selection = nil
+        } label: {
+            if model.accountFilter == id || (id == nil && model.shownAccount == nil) {
+                Label(n > 0 ? "\(title)   \(n) new" : title, systemImage: "checkmark")
+            } else {
+                Text(n > 0 ? "\(title)   \(n) new" : title)
+            }
+        }
+    }
+
+    private var accountTitle: String {
+        if let a = model.shownAccount { return a.email }
+        return model.accounts.count > 1 ? "All accounts" : (model.accounts.first?.email ?? "Account")
+    }
+
+    private var accountInitial: String {
+        if let a = model.shownAccount { return String(a.email.prefix(1)).uppercased() }
+        return model.accounts.count > 1 ? "A" : String(model.accounts.first?.email.prefix(1) ?? "M").uppercased()
     }
 
     // MARK: List
@@ -436,7 +507,8 @@ struct MacRootView: View {
                     NoiseView(search: search, onOpen: { selection = $0.id }, onShowSpam: { place = .folder(.spam) })
                 } else {
                     MailList(messages: visibleMessages, folder: place.folder, selection: $selection,
-                             onSnooze: { snoozing = $0 }, onArchived: advance)
+                             onSnooze: { snoozing = $0 }, onArchived: advance,
+                             onSearch: { search = $0; searchFocused = false })
                 }
             }
             .frame(maxHeight: .infinity)
@@ -460,7 +532,7 @@ struct MacRootView: View {
             }
             .padding(.horizontal, 12)
             .frame(height: 30)
-            .background(selected ? Color(hex: 0xEFEDE8) : .clear, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+            .background(selected ? Color(hex: 0xEFEDE8) : .clear, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -495,8 +567,8 @@ struct MacRootView: View {
         }
         .padding(.horizontal, 14)
         .frame(height: 40)
-        .background(Palette.raised, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous)
+        .background(Palette.raised, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 7, style: .continuous)
             .strokeBorder(searchFocused ? Palette.ink : .clear, lineWidth: 1.5))
         .background {
             Button("") { searchFocused = true }
@@ -577,7 +649,8 @@ struct MacRootView: View {
     @ViewBuilder private var detailColumn: some View {
         if let selection {
             MessageDetail(messageID: selection, onSnooze: { snoozing = $0 }, onReply: reply,
-                          onClose: advance, shortcutsEnabled: !searchFocused)
+                          onClose: advance, shortcutsEnabled: !searchFocused,
+                          neighbors: visibleMessages.map(\.id), onNavigate: { self.selection = $0 })
                 .id(selection)
         } else {
             VStack(spacing: 14) {

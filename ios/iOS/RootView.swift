@@ -14,6 +14,7 @@ struct RootView: View {
     @State private var showMore = false
     @State private var showPlans = false
     @State private var searching = false
+    @State private var showAddAccount = false
     @FocusState private var searchFocused: Bool
     @Namespace private var placesNS
 
@@ -74,6 +75,7 @@ struct RootView: View {
         .sheet(isPresented: $showSettings) { NavigationStack { SettingsView().toolbar { doneButton } } }
         .sheet(isPresented: $model.showNotificationPrimer) { NotificationPrimer() }
         .sheet(isPresented: $showPlans) { PlansSheet() }
+        .sheet(isPresented: $showAddAccount) { AddAccountView() }
         .sheet(isPresented: $showMore) {
             MoreSheet(current: folder, onPick: { f in
                 showMore = false
@@ -85,7 +87,8 @@ struct RootView: View {
                 showMore = false
                 Task { try? await Task.sleep(nanoseconds: 400_000_000); showSettings = true }
             })
-            .presentationDetents([.medium, .large])
+            // Tall enough to show everything at once; drag up for more room.
+            .sheetSize(MoreSheet.fittedHeight)
         }
         .sheet(isPresented: $showDrafts) {
             NavigationStack {
@@ -133,19 +136,26 @@ struct RootView: View {
                 .accessibilityLabel(model.drafts.isEmpty ? "Folders, plan and settings" : "Folders, plan and settings, \(model.drafts.count) drafts")
                 Spacer()
                 // BlackBerry-style centred title band: place, then account · how many new.
-                VStack(spacing: 1) {
-                    HStack(spacing: 6) {
-                        Text(folder.title).font(.system(size: 17, weight: .bold)).foregroundStyle(Palette.ink)
-                        if model.isSyncing { ProgressView().controlSize(.mini) }
+                // With more than one account, tap it to switch accounts.
+                // Tap the title to switch accounts or add another one.
+                Menu {
+                    if model.accounts.count > 1 {
+                        Picker("Show", selection: Binding(get: { model.shownAccount?.id ?? "" },
+                                                          set: { model.accountFilter = $0.isEmpty ? nil : $0 })) {
+                            Text("All accounts").tag("")
+                            ForEach(model.accounts) { a in Text(a.email).tag(a.id) }
+                        }
+                    } else if let a = model.accounts.first {
+                        Label(a.email, systemImage: "checkmark")
                     }
-                    Text(bandSubtitle)
-                        .font(.system(size: 11.5))
-                        .foregroundStyle(Palette.ink2)
-                        .lineLimit(1)
+                    Divider()
+                    Button { showAddAccount = true } label: { Label("Add an account…", systemImage: "plus") }
+                } label: {
+                    titleBand
                 }
-                .accessibilityElement(children: .combine)
+                .accessibilityHint("Switch accounts or add one")
                 Spacer()
-                Button { draft = ComposeDraft() } label: {
+                Button { draft = ComposeDraft(accountID: model.shownAccount?.id) } label: {
                     Image(systemName: "square.and.pencil")
                         .font(.system(size: 20, weight: .regular))
                         .foregroundStyle(Palette.ink)
@@ -161,11 +171,28 @@ struct RootView: View {
         .padding(.bottom, 6)
     }
 
+    private var titleBand: some View {
+        VStack(spacing: 1) {
+            HStack(spacing: 5) {
+                Text(folder.title).font(.system(size: 17, weight: .bold)).foregroundStyle(Palette.ink)
+                if model.isSyncing { ProgressView().controlSize(.mini) }
+            }
+            HStack(spacing: 4) {
+                Text(bandSubtitle)
+                Image(systemName: "chevron.down").font(.system(size: 9, weight: .bold))
+            }
+                .font(.system(size: 11.5))
+                .foregroundStyle(Palette.ink2)
+                .lineLimit(1)
+        }
+        .frame(minHeight: 44)
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .combine)
+    }
+
+    /// Just which account is showing; the down arrow says it opens the account menu.
     private var bandSubtitle: String {
-        let unread = model.count(folder)
-        let email = model.accounts.count == 1 ? (model.accounts.first?.email ?? "") : "All accounts"
-        if folder == .later { return "\(model.count(.later, unreadOnly: false)) waiting" }
-        return unread > 0 ? "\(email) · \(unread) new" : email
+        model.shownAccount?.email ?? (model.accounts.count == 1 ? (model.accounts.first?.email ?? "Add an account") : "All accounts")
     }
 
     private var currentIDs: [String] {
@@ -173,7 +200,7 @@ struct RootView: View {
     }
 
     private var accountInitial: String {
-        let a = model.accounts.first
+        let a = model.shownAccount ?? model.accounts.first
         let name = (a?.displayName.isEmpty == false ? a?.displayName : a?.email) ?? "M"
         return String(name.prefix(1)).uppercased()
     }
@@ -243,7 +270,18 @@ struct RootView: View {
             }
         }
         .padding(10)
-        .glass(26, opacity: 0.62)
+        .glass(12, opacity: 0.62)
+        // Swipe left or right anywhere on the bar (search field included) to switch places.
+        .contentShape(Rectangle())
+        .simultaneousGesture(
+            DragGesture(minimumDistance: 20)
+                .onEnded { value in
+                    guard !searching,
+                          abs(value.translation.width) > abs(value.translation.height),
+                          abs(value.translation.width) > 40 else { return }
+                    step(value.translation.width < 0 ? 1 : -1)
+                }
+        )
         .padding(.horizontal, 10)
         .padding(.bottom, 4)
         .onChange(of: searchFocused) { _, focused in
@@ -259,14 +297,6 @@ struct RootView: View {
         }
         .frame(height: 44)
         .contentShape(Rectangle())
-        .gesture(
-            DragGesture(minimumDistance: 20)
-                .onEnded { value in
-                    guard abs(value.translation.width) > abs(value.translation.height),
-                          abs(value.translation.width) > 40 else { return }
-                    step(value.translation.width < 0 ? 1 : -1)
-                }
-        )
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Places. Swipe left or right to switch.")
     }
@@ -337,9 +367,13 @@ struct MoreSheet: View {
     let onSettings: () -> Void
     @State private var showPlans = false
 
+    /// Header + plan card + six rows + divider, with room for the grabber and the home bar.
+    static let fittedHeight: CGFloat = 560
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(model.accounts.first?.email ?? "Mailbox")
+        ScrollView {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(model.shownAccount?.email ?? (model.accounts.count > 1 ? "All accounts" : (model.accounts.first?.email ?? "Mailbox")))
                 .font(.system(size: 17, weight: .semibold))
                 .lineLimit(1)
                 .foregroundStyle(Palette.ink)
@@ -360,7 +394,7 @@ struct MoreSheet: View {
                 }
                 .foregroundStyle(Palette.ink)
                 .padding(14)
-                .background(Palette.raised, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                .background(Palette.raised, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
@@ -372,12 +406,13 @@ struct MoreSheet: View {
             row("Trash", symbol: MailFolder.trash.symbolOutline, count: 0, selected: current == .trash) { onPick(.trash) }
             Divider().overlay(Palette.hairline).padding(.vertical, 6)
             row("Settings", symbol: "gearshape", count: 0, selected: false, action: onSettings)
-            Spacer(minLength: 0)
         }
         .padding(.horizontal, 12)
-        .padding(.top, 36)
-        .background(Palette.paper)
-        .presentationDragIndicator(.visible)
+        .padding(.top, 28)
+        .padding(.bottom, 16)
+        }
+        .scrollBounceBehavior(.basedOnSize)
+        .background(AppBackground())
         .sheet(isPresented: $showPlans) { PlansSheet() }
     }
 
@@ -391,8 +426,8 @@ struct MoreSheet: View {
             }
             .foregroundStyle(Palette.ink)
             .padding(.horizontal, 12)
-            .frame(minHeight: 52)
-            .background(selected ? Palette.sunk : .clear, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .frame(minHeight: 48)
+            .background(selected ? Palette.sunk : .clear, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

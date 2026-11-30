@@ -91,7 +91,7 @@ struct MessageDetail: View {
                     .foregroundStyle(Palette.cream)
                     .padding(.horizontal, 16)
                     .frame(height: 40)
-                    .background(Palette.ink, in: RoundedRectangle(cornerRadius: 11, style: .continuous))
+                    .background(Palette.ink, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
@@ -101,9 +101,28 @@ struct MessageDetail: View {
                     .modifier(SingleKeyShortcut(key: "l", enabled: shortcutsEnabled))
                 macButton("Reply", key: "R", symbol: "arrowshape.turn.up.left", tint: Palette.ink) { onReply(m, nil) }
                     .modifier(SingleKeyShortcut(key: "r", enabled: shortcutsEnabled))
+                macButton("Forward", key: "F", symbol: "arrowshape.turn.up.right", tint: Palette.ink) { forward(m) }
+                    .modifier(SingleKeyShortcut(key: "f", enabled: shortcutsEnabled))
+                // BlackBerry: U flips opened / unopened.
+                Button("") { model.markRead(m, !m.isRead) }
+                    .modifier(SingleKeyShortcut(key: "u", enabled: shortcutsEnabled))
+                    .frame(width: 0, height: 0).opacity(0).accessibilityHidden(true)
                 iconButton(m.isFlagged ? "star.fill" : "star", tint: m.isFlagged ? Palette.snoozeInk : Palette.ink,
                            help: m.isFlagged ? "Unstar" : "Star") { model.toggleFlag(m) }
                 Spacer(minLength: 8)
+                if let i = neighbors.firstIndex(of: m.id), neighbors.count > 1 {
+                    Text("\(i + 1) of \(neighbors.count)")
+                        .font(.system(size: 12.5).monospacedDigit())
+                        .foregroundStyle(Palette.ink2)
+                    iconButton("chevron.up", tint: Palette.ink, help: "Previous email (P)") {
+                        if i > 0 { onNavigate(neighbors[i - 1]) }
+                    }
+                    .disabled(i == 0)
+                    iconButton("chevron.down", tint: Palette.ink, help: "Next email (N)") {
+                        if i + 1 < neighbors.count { onNavigate(neighbors[i + 1]) }
+                    }
+                    .disabled(i + 1 >= neighbors.count)
+                }
                 moreMenu(m)
                 Rectangle().fill(Palette.hairline).frame(width: 1, height: 22).padding(.horizontal, 4)
                 // Risky actions live alone at the far end.
@@ -131,7 +150,7 @@ struct MessageDetail: View {
                             .background(tag.1.opacity(0.12), in: Capsule())
                             .padding(.bottom, 14)
                     }
-                    header(m)
+                    labelledHeader(m)
                     VStack(alignment: .leading, spacing: 16) {
                         if m.folder == .spam { spamCard(m) }
                         if m.isNewSender { screenerCard(m) }
@@ -171,7 +190,7 @@ struct MessageDetail: View {
                                         .foregroundStyle(Palette.cream)
                                         .padding(.horizontal, 18)
                                         .frame(height: 40)
-                                        .background(Palette.ink, in: RoundedRectangle(cornerRadius: 11, style: .continuous))
+                                        .background(Palette.ink, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
                                 }
                                 .padding(.leading, 4)
                                 .contentShape(Rectangle())
@@ -179,7 +198,7 @@ struct MessageDetail: View {
                             .buttonStyle(.plain)
                         }
                         .padding(12)
-                        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Palette.hairline))
+                        .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(Palette.hairline))
                         .padding(.top, 24)
                     }
                 }
@@ -203,7 +222,7 @@ struct MessageDetail: View {
             .font(.system(size: 14, weight: .medium))
             .padding(.horizontal, 14)
             .frame(height: 40)
-            .overlay(RoundedRectangle(cornerRadius: 11, style: .continuous).strokeBorder(Palette.hairline))
+            .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(Palette.hairline))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -356,16 +375,16 @@ struct MessageDetail: View {
             }
             .buttonStyle(.plain)
             .accessibilityHint("Shows options for this sender")
-            Divider().overlay(Palette.ink.opacity(0.06))
+            Divider().overlay(Palette.hairline)
             if !m.to.isEmpty {
                 headerLine("To") { Text(m.to.map(\.displayName).joined(separator: ", ")) }
-                Divider().overlay(Palette.ink.opacity(0.06))
+                Divider().overlay(Palette.hairline)
             }
             headerLine("Subject") { Text(m.subject.isEmpty ? "(no subject)" : m.subject).fontWeight(.semibold) }
-            Divider().overlay(Palette.ink.opacity(0.06))
+            Divider().overlay(Palette.hairline)
             headerLine("Sent") { Text(m.date.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day().year().hour().minute())) }
         }
-        .glass(16, opacity: 0.62)
+        .glass(10, opacity: 0.62)
     }
 
     private func headerLine<V: View>(_ label: String, @ViewBuilder _ value: () -> V) -> some View {
@@ -383,7 +402,7 @@ struct MessageDetail: View {
     private func label(for m: MailMessage) -> (String, Color)? {
         if m.folder == .later, let until = m.snoozedUntil { return ("Back \(Formatters.wake(until))", Palette.snoozeInk) }
         switch m.category {
-        case .alert: return ("Money", Palette.color(for: .alert))
+        case .alert: return ("Alert", Palette.color(for: .alert))
         case .important: return ("Important", Color(hex: 0xA8331F))
         default: return nil
         }
@@ -578,8 +597,8 @@ struct MessageDetail: View {
             }
             .padding(.horizontal, 12)
             .padding(.vertical, 10)
-            .background(Palette.paper, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Palette.hairline))
+            .background(Palette.paper, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(Palette.hairline))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -636,7 +655,7 @@ struct MessageDetail: View {
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 6)
-        .glass(26, opacity: 0.62)
+        .glass(12, opacity: 0.62)
         .padding(.horizontal, 10)
         .padding(.bottom, 4)
     }
@@ -690,8 +709,8 @@ struct ActionButton: View {
             }
             .foregroundStyle(filled ? Palette.cream : tint)
             .frame(maxWidth: .infinity, minHeight: 58)
-            .background(filled ? tint : tint.opacity(0.1), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-            .contentShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+            .background(filled ? tint : tint.opacity(0.1), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
         }
         .buttonStyle(.plain)
         .accessibilityLabel(title)
@@ -767,7 +786,7 @@ struct SummaryToggle: View {
     let gist: String
     @State private var open = false
 
-    private var outline: Color { Palette.ink.opacity(0.16) }
+    private var outline: Color { Palette.hairlineStrong }
 
     var body: some View {
         if open {
@@ -803,7 +822,7 @@ struct SummaryToggle: View {
             .padding(.top, 6)
             .padding(.bottom, 14)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(outline, lineWidth: 1))
+            .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(outline, lineWidth: 1))
             .transition(.opacity)
         } else {
             Button {
