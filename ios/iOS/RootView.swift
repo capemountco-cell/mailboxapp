@@ -88,7 +88,7 @@ struct RootView: View {
                 Task { try? await Task.sleep(nanoseconds: 400_000_000); showSettings = true }
             })
             // Tall enough to show everything at once; drag up for more room.
-            .presentationDetents([.height(MoreSheet.fittedHeight), .large])
+            .sheetSize(MoreSheet.fittedHeight)
         }
         .sheet(isPresented: $showDrafts) {
             NavigationStack {
@@ -409,8 +409,7 @@ struct MoreSheet: View {
         .padding(.bottom, 16)
         }
         .scrollBounceBehavior(.basedOnSize)
-        .background(Palette.paper)
-        .presentationDragIndicator(.visible)
+        .background(AppBackground())
         .sheet(isPresented: $showPlans) { PlansSheet() }
     }
 

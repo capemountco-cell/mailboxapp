@@ -123,6 +123,25 @@ extension View {
     }
 }
 
+/// One look for every bottom sheet and settings form.
+extension View {
+    /// Sheet size: opens at `height` (tall enough for its content) with full height a drag away,
+    /// or straight to full height when nil. Always shows the grabber.
+    func sheetSize(_ height: CGFloat?) -> some View {
+        self
+            .presentationDetents(height.map { [.height($0), .large] } ?? [.large])
+            .presentationDragIndicator(.visible)
+            .presentationCornerRadius(16)
+    }
+
+    /// Settings-style forms and lists on the app's own background instead of system grey.
+    func mailboxForm() -> some View {
+        self
+            .scrollContentBackground(.hidden)
+            .background(AppBackground())
+    }
+}
+
 enum Metrics {
     /// Minimum comfortable tap target.
     static let tap: CGFloat = 48

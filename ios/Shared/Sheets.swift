@@ -73,10 +73,11 @@ struct SnoozePicker: View {
                     .buttonStyle(PillButtonStyle(kind: .secondary))
             }
             .padding(Metrics.gutter)
+            .padding(.top, 12)
         }
-        .background(Palette.paper)
-        .presentationDetents([.medium, .large])
-        .presentationDragIndicator(.visible)
+        .scrollBounceBehavior(.basedOnSize)
+        .background(AppBackground())
+        .sheetSize(nil)
         #if os(macOS)
         .frame(width: 440, height: 560)
         #endif
@@ -104,8 +105,10 @@ struct NotificationPrimer: View {
                 .buttonStyle(PillButtonStyle(kind: .secondary))
         }
         .padding(28)
-        .background(Palette.paper)
-        .presentationDetents([.medium])
+        .padding(.top, 8)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .background(AppBackground())
+        .sheetSize(440)
         #if os(macOS)
         .frame(width: 420)
         #endif
@@ -320,7 +323,7 @@ struct ComposeView: View {
                 model.scheduleSend(draft, at: date)
                 dismiss()
             }
-            .presentationDetents([.medium, .large])
+            .sheetSize(520)
         }
         #if os(macOS)
         .frame(minWidth: 560, minHeight: 520)
@@ -458,7 +461,7 @@ struct DraftVersionsView: View {
             .navigationTitle("Earlier versions")
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Done") { dismiss() } } }
         }
-        .presentationDetents([.medium, .large])
+        .sheetSize(nil)
         #if os(macOS)
         .frame(minWidth: 420, minHeight: 420)
         #endif
@@ -531,6 +534,7 @@ struct SendLaterPicker: View {
     @State private var picking = false
 
     var body: some View {
+        ScrollView {
         VStack(alignment: .leading, spacing: 18) {
             HStack {
                 Text("Send later").font(.system(size: 20, weight: .bold)).foregroundStyle(Palette.ink)
@@ -567,7 +571,10 @@ struct SendLaterPicker: View {
                 .multilineTextAlignment(.center)
         }
         .padding(20)
-        .background(Palette.paper)
+        .padding(.top, 12)
+        }
+        .scrollBounceBehavior(.basedOnSize)
+        .background(AppBackground())
         #if os(macOS)
         .frame(width: 440)
         #endif

@@ -50,6 +50,7 @@ struct RulesView: View {
                 }
             }
         }
+        .mailboxForm()
         .navigationTitle("Rules")
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
@@ -128,7 +129,7 @@ struct RuleEditor: View {
             }
             Section("Then…") {
                 Picker("Put it in", selection: $rule.place) {
-                    Text("Leave it where it lands").tag(MailRule.Place.keep)
+                    Text("Where it lands").tag(MailRule.Place.keep)
                     Text("Inbox").tag(MailRule.Place.inbox)
                     Text("Noise").tag(MailRule.Place.noise)
                     Text("Archive").tag(MailRule.Place.archive)
@@ -162,6 +163,7 @@ struct RuleEditor: View {
             }
         }
         .tint(Palette.ink)
+        .mailboxForm()
         .navigationTitle(isNew ? "New rule" : "Edit rule")
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
@@ -200,6 +202,7 @@ struct MakeRuleSheet: View {
     private var draft: MailRule { MailRule.from(message, basis: basis) }
 
     var body: some View {
+        ScrollView {
         VStack(alignment: .leading, spacing: 16) {
             VStack(alignment: .leading, spacing: 4) {
                 Text("Make a rule from this email")
@@ -232,9 +235,11 @@ struct MakeRuleSheet: View {
             }
         }
         .padding(20)
-        .background(Palette.paper)
-        .presentationDetents([.medium, .large])
-        .presentationDragIndicator(.visible)
+        .padding(.top, 12)
+        }
+        .scrollBounceBehavior(.basedOnSize)
+        .background(AppBackground())
+        .sheetSize(640)
         #if os(macOS)
         .frame(width: 420)
         #endif
@@ -257,7 +262,8 @@ struct MakeRuleSheet: View {
             .padding(.horizontal, 16)
             .padding(.vertical, 13)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(on ? Palette.ink : Palette.raised, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .background(on ? Palette.ink : Color.white.opacity(0.75), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(on ? Color.clear : Palette.hairline))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -276,7 +282,8 @@ struct MakeRuleSheet: View {
                 .font(.system(size: 14, weight: .semibold))
                 .foregroundStyle(Palette.ink)
                 .frame(maxWidth: .infinity, minHeight: 46)
-                .background(Palette.raised, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                .background(Color.white.opacity(0.75), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(Palette.hairline))
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

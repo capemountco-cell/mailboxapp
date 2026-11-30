@@ -173,7 +173,7 @@ struct AddAccountView: View {
             }
             .sheet(isPresented: $showHelp) {
                 CodeHelpSheet(provider: provider, email: email) { url in openURL(url) }
-                    .presentationDetents([.medium, .large])
+                    .sheetSize(nil)
             }
         }
         #if os(macOS)
