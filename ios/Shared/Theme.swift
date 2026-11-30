@@ -31,6 +31,45 @@ extension Color {
     }
 }
 
+/// How a notification feels. The whole block takes the colour, so good or bad reads at a
+/// glance without hunting for the icon; the icon and words use a darker shade of the same hue.
+enum Tone {
+    case good, bad, warn, info
+
+    var fill: Color {
+        switch self {
+        case .good: return Color(hex: 0xE1EFE3)
+        case .bad: return Color(hex: 0xF9E4E1)
+        case .warn: return Color(hex: 0xFBF0DA)
+        case .info: return Color(hex: 0xE5EDEF)
+        }
+    }
+    var ink: Color {
+        switch self {
+        case .good: return Color(hex: 0x2E5A34)
+        case .bad: return Color(hex: 0x8C2A1F)
+        case .warn: return Color(hex: 0x744B08)
+        case .info: return Color(hex: 0x2C4A52)
+        }
+    }
+    var edge: Color {
+        switch self {
+        case .good: return Color(hex: 0xC7DECC)
+        case .bad: return Color(hex: 0xF0C9C3)
+        case .warn: return Color(hex: 0xEFDDB7)
+        case .info: return Color(hex: 0xCCDCE0)
+        }
+    }
+}
+
+extension View {
+    /// The block every notification sits in: its tone's fill and a fine edge of the same hue.
+    func toneBlock(_ tone: Tone, radius: CGFloat = 8) -> some View {
+        background(tone.fill, in: RoundedRectangle(cornerRadius: radius, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: radius, style: .continuous).strokeBorder(tone.edge))
+    }
+}
+
 enum Palette {
     // Captain-style structure, always light: a warm sand frame ("chrome") with content on
     // a lighter paper sheet, small shade steps instead of shadows, and black ink as the one
@@ -927,16 +966,15 @@ struct ProblemBanner: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            Image(systemName: problem.fixInSettings ? "lock" : "arrow.uturn.backward")
-                .font(.system(size: 13, weight: .semibold))
-                .foregroundStyle(Color(hex: 0x9A5418))
+            Image(systemName: problem.fixInSettings ? "exclamationmark.circle" : "arrow.uturn.backward.circle")
+                .font(.system(size: 18, weight: .medium))
+                .foregroundStyle(Tone.bad.ink)
                 .frame(width: 30, height: 30)
-                .background(Color(hex: 0xFBEFE3), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
             VStack(alignment: .leading, spacing: 1) {
-                Text(problem.title).font(.system(size: 13.5, weight: .semibold)).foregroundStyle(Palette.ink)
+                Text(problem.title).font(.system(size: 13.5, weight: .semibold)).foregroundStyle(Tone.bad.ink)
                     .fixedSize(horizontal: false, vertical: true)
                 if let detail = problem.detail {
-                    Text(detail).font(.system(size: 12)).foregroundStyle(Palette.ink2).lineLimit(1)
+                    Text(detail).font(.system(size: 12)).foregroundStyle(Tone.bad.ink.opacity(0.8)).lineLimit(1)
                 }
             }
             Spacer(minLength: 4)
@@ -944,12 +982,12 @@ struct ProblemBanner: View {
                 Button(action: fix) {
                     Text("Fix").font(.system(size: 13, weight: .semibold)).foregroundStyle(.white)
                         .padding(.horizontal, 12).frame(height: 32)
-                        .background(AccentFill(radius: 6))
+                        .background(Tone.bad.ink, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
                 }
                 .buttonStyle(PressableStyle())
             } else {
                 Button(action: dismiss) {
-                    Image(systemName: "xmark").font(.system(size: 11, weight: .bold)).foregroundStyle(Palette.ink2)
+                    Image(systemName: "xmark").font(.system(size: 11, weight: .bold)).foregroundStyle(Tone.bad.ink)
                         .frame(width: 32, height: 32)
                 }
                 .buttonStyle(.plain)
@@ -957,9 +995,7 @@ struct ProblemBanner: View {
             }
         }
         .padding(.vertical, 10).padding(.leading, 12).padding(.trailing, 10)
-        .background(.white, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 7, style: .continuous).stroke(Palette.hairline, lineWidth: 1))
-        .shadow(color: Color(hex: 0x102828).opacity(0.06), radius: 6, y: 3)
+        .toneBlock(.bad, radius: 7)
         .padding(.horizontal, Metrics.gutter)
         .padding(.bottom, 8)
         .transition(.move(edge: .top).combined(with: .opacity))

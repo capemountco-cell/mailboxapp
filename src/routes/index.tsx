@@ -369,17 +369,18 @@ function AppBand({ children }: { children: ReactNode }) {
   );
 }
 
-/** The app's Undo bar: a small white card with the action's icon, what happened, and Undo. */
+/** The app's Undo bar: the whole block takes the colour of what happened (red for spam, as in
+ *  the app), with the icon and words in a darker shade of it, and Undo on the right. */
 function UndoBar({ children }: { children: ReactNode }) {
   return (
-    <div className="flex min-h-[52px] items-center gap-2.5 rounded-lg border border-[#C9D2D1] bg-white pl-2.5 pr-2 shadow-[0_8px_18px_rgba(16,40,40,0.14)]">
-      <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-[#8A5A2B]/[0.12]">
-        <svg aria-hidden width="13" height="13" viewBox="0 0 24 24" fill="#8A5A2B">
-          <path d="M5 22V3h12l-2 4.5L17 12H7v10z" />
+    <div className="flex min-h-[52px] items-center gap-2.5 rounded-lg border border-[#F0C9C3] bg-[#F9E4E1] pl-2.5 pr-2 text-[#8C2A1F] shadow-[0_6px_16px_rgba(16,40,40,0.12)]">
+      <span className="flex h-7 w-7 shrink-0 items-center justify-center">
+        <svg aria-hidden width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round">
+          <path d="M5 22V3h12l-2 4.5L17 12H5" />
         </svg>
       </span>
       <span className="min-w-0 flex-1 truncate text-[14.5px] font-medium">{children}</span>
-      <span className="flex h-8 shrink-0 items-center rounded-md px-3 text-[14px] font-semibold" style={{ color: TEAL, background: `${TEAL}14` }}>
+      <span className="flex h-8 shrink-0 items-center rounded-md bg-[#8C2A1F]/10 px-3 text-[14px] font-semibold">
         Undo
       </span>
     </div>

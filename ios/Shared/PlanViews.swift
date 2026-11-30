@@ -319,25 +319,27 @@ struct UsageBanner: View {
         if let level = model.usageBannerLevel {
             let used = min(model.summariesThisMonth, model.freeSummaryLimit)
             let reset = model.summariesResetDate.formatted(.dateTime.month(.abbreviated).day())
+            let tone: Tone = level == 100 ? .bad : .warn
             HStack(alignment: .top, spacing: 14) {
                 Image(systemName: "exclamationmark.triangle")
                     .font(.system(size: 20, weight: .semibold))
-                    .foregroundStyle(level == 100 ? Palette.importantInk : Palette.snoozeInk)
+                    .foregroundStyle(tone.ink)
                     .padding(.top, 2)
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 4) {
                     Text(level == 100 ? "All \(model.freeSummaryLimit) smart summaries used" : "\(used) of \(model.freeSummaryLimit) smart summaries used")
                         .font(.system(size: 15, weight: .semibold))
-                        .foregroundStyle(Palette.ink)
+                        .foregroundStyle(tone.ink)
                     Text(level == 100 ? "New emails won’t get a one-line summary until \(reset)."
                                       : "When you run out, new emails won’t get a summary until \(reset).")
                         .font(.system(size: 13.5))
-                        .foregroundStyle(Palette.ink2)
+                        .foregroundStyle(tone.ink.opacity(0.85))
                         .fixedSize(horizontal: false, vertical: true)
                     Button(action: onUpgrade) {
                         Text("Upgrade for unlimited")
                             .font(.system(size: 13.5, weight: .semibold))
-                            .foregroundStyle(Palette.blue)
+                            .foregroundStyle(tone.ink)
+                            .underline()
                             .frame(minHeight: 32)
                             .contentShape(Rectangle())
                     }
@@ -347,7 +349,7 @@ struct UsageBanner: View {
                 Button { withAnimation(.easeOut(duration: 0.2)) { model.dismissUsageBanner() } } label: {
                     Image(systemName: "xmark")
                         .font(.system(size: 14, weight: .semibold))
-                        .foregroundStyle(Palette.ink2)
+                        .foregroundStyle(tone.ink)
                         .frame(width: 36, height: 36)
                         .contentShape(Rectangle())
                 }
@@ -357,7 +359,7 @@ struct UsageBanner: View {
             .padding(.leading, 16)
             .padding(.trailing, 6)
             .padding(.vertical, 12)
-            .background(Palette.raised, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+            .toneBlock(tone, radius: 7)
             .transition(.opacity.combined(with: .move(edge: .top)))
             .accessibilityElement(children: .contain)
         }

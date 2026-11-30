@@ -559,25 +559,24 @@ struct RecoveredBanner: View {
 
     var body: some View {
         HStack(alignment: .top, spacing: 12) {
-            Image(systemName: "checkmark.shield.fill").foregroundStyle(Color(hex: 0x7FD69A)).font(.system(size: 18))
+            Image(systemName: "checkmark.circle").foregroundStyle(Tone.good.ink).font(.system(size: 18, weight: .medium))
             VStack(alignment: .leading, spacing: 3) {
                 Text("Your draft is safe").font(.system(size: 15, weight: .bold))
                 Text("Mailbox closed unexpectedly. Everything you typed is here, up to your last word.")
-                    .font(.system(size: 13)).foregroundStyle(Color(hex: 0xCFC5B5))
+                    .font(.system(size: 13)).foregroundStyle(Tone.good.ink.opacity(0.85))
                     .fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 4)
             Button(action: dismiss) {
-                Image(systemName: "xmark").font(.system(size: 12, weight: .bold)).foregroundStyle(Color(hex: 0xCFC5B5))
+                Image(systemName: "xmark").font(.system(size: 12, weight: .bold)).foregroundStyle(Tone.good.ink)
                     .frame(width: 32, height: 32)
             }
             .buttonStyle(.plain)
             .accessibilityLabel("Dismiss")
         }
-        .foregroundStyle(Palette.cream)
+        .foregroundStyle(Tone.good.ink)
         .padding(14)
-        .background(Palette.ink, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-        .shadow(color: .black.opacity(0.2), radius: 16, y: 8)
+        .toneBlock(.good)
     }
 }
 
