@@ -98,7 +98,7 @@ function MacWindow() {
         <span className="ml-3 flex items-center gap-1.5 rounded-[5px] bg-[#111617] px-3 py-[6px] text-[12px] font-semibold text-white">
           Write
           <span className="flex h-[16px] min-w-[16px] items-center justify-center rounded-[4px] border border-white/30 bg-white/15 px-1 text-[9.5px] font-semibold text-white">
-            C
+            ⌘N
           </span>
         </span>
         <span className="flex flex-1 justify-center gap-1 text-[12.5px]">
@@ -1088,7 +1088,7 @@ const MORE: [string, string][] = [
   ],
   [
     "One-key shortcuts on Mac",
-    "N next, P previous, R reply, F forward, E archive, L later, C write, S search — each shown as a small key on its button. Off while you type.",
+    "⌘N new email, ⌘K search, E archive, L later, R reply, F forward, N next, P previous, ⌘↩ send — each shown as a small key on its button. Single keys are off while you type.",
   ],
   [
     "Every account, one place",

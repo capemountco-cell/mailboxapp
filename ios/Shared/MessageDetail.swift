@@ -240,7 +240,7 @@ struct MessageDetail: View {
                     .modifier(SingleKeyShortcut(key: "u", enabled: shortcutsEnabled))
                     .frame(width: 0, height: 0).opacity(0).accessibilityHidden(true)
                 iconButton(m.isFlagged ? "star.fill" : "star", tint: m.isFlagged ? Palette.snoozeInk : Palette.ink,
-                           help: m.isFlagged ? "Unstar" : "Star") { model.toggleFlag(m) }
+                           help: m.isFlagged ? "Unstar (marks it not important)" : "Star (marks it important)") { model.toggleFlag(m) }
                 Spacer(minLength: 8)
                 if let i = neighbors.firstIndex(of: m.id), neighbors.count > 1 {
                     Text("\(i + 1) of \(neighbors.count)")

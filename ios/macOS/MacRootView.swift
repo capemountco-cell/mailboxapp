@@ -152,7 +152,7 @@ struct MacRootView: View {
 
     // MARK: BlackBerry one-key shortcuts
 
-    /// N next · P previous · T top · B bottom · C write · S search. Off while typing in search.
+    /// N next · P previous · T top · B bottom · S search. Off while typing in search. (New email is ⌘N, from the menu.)
     @ViewBuilder private var blackBerryKeys: some View {
         let on = !searchFocused && draft == nil
         ZStack {
@@ -160,7 +160,6 @@ struct MacRootView: View {
             Button("") { step(-1) }.modifier(SingleKeyShortcut(key: "p", enabled: on))
             Button("") { selection = visibleMessages.first?.id }.modifier(SingleKeyShortcut(key: "t", enabled: on))
             Button("") { selection = visibleMessages.last?.id }.modifier(SingleKeyShortcut(key: "b", enabled: on))
-            Button("") { draft = ComposeDraft(accountID: model.shownAccount?.id) }.modifier(SingleKeyShortcut(key: "c", enabled: on))
             Button("") { searchFocused = true }.modifier(SingleKeyShortcut(key: "s", enabled: on))
         }
         .frame(width: 0, height: 0)
@@ -185,12 +184,12 @@ struct MacRootView: View {
             HStack(spacing: 0) {
                 HStack(spacing: 12) {
                     Color.clear.frame(width: 70, height: 1) // window buttons
-                    // Write sits first, where the eye starts (also C or ⌘N).
+                    // Write sits first, where the eye starts (⌘N).
                     Button { draft = ComposeDraft(accountID: model.shownAccount?.id) } label: {
                         HStack(spacing: 8) {
                             Image(systemName: "square.and.pencil").font(.system(size: 14, weight: .semibold))
                             Text("Write")
-                            KeyCap("C", dark: true)
+                            KeyCap("⌘N", dark: true)
                         }
                         .font(.system(size: 14, weight: .semibold))
                         .foregroundStyle(.white)
@@ -200,7 +199,7 @@ struct MacRootView: View {
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(PressableStyle())
-                    .help("Write a new email (C or ⌘N)")
+                    .help("Write a new email (⌘N)")
                     .accessibilityLabel("Write a new email")
                 }
                 Spacer()
@@ -679,12 +678,7 @@ struct MacRootView: View {
                 .focused($searchFocused)
                 .onExitCommand { search = ""; searchFocused = false }
             if search.isEmpty {
-                Text("⌘K")
-                    .font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(Palette.ink2)
-                    .padding(.horizontal, 5)
-                    .padding(.vertical, 1)
-                    .overlay(RoundedRectangle(cornerRadius: 4).strokeBorder(Palette.hairlineStrong))
+                KeyCap("⌘K")
             } else {
                 Button { search = "" } label: {
                     Image(systemName: "xmark.circle.fill").foregroundStyle(Palette.ink3)
