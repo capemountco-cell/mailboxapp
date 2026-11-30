@@ -68,6 +68,8 @@ struct MacRootView: View {
     @State private var snoozing: MailMessage?
     @State private var draft: ComposeDraft?
     @State private var showMore = false
+    /// The More menu opens and closes on one smooth ease, like apple.com — no spring, no bounce.
+    static let menuMotion = Animation.timingCurve(0.32, 0.72, 0, 1, duration: 0.34)
     @State private var showAddAccount = false
     @State private var showPlans = false
     @State private var showAccountPanel = false
@@ -100,12 +102,12 @@ struct MacRootView: View {
                     Color.white.opacity(0.25)
                         .padding([.horizontal, .bottom], 8)
                         .contentShape(Rectangle())
-                        .onTapGesture { withAnimation(.easeOut(duration: 0.15)) { showMore = false } }
+                        .onTapGesture { withAnimation(Self.menuMotion) { showMore = false } }
                 }
             }
             if showMore {
                 morePanel
-                    .transition(.asymmetric(insertion: .move(edge: .top), removal: .move(edge: .top).combined(with: .opacity)))
+                    .transition(.move(edge: .top).combined(with: .opacity))
                     .zIndex(1)
             }
             }
@@ -114,7 +116,7 @@ struct MacRootView: View {
         .background(AppBackground())
         .modifier(ClickAwayUnfocus())
         .background { blackBerryKeys }
-        .onExitCommand { if showMore { withAnimation(.spring(response: 0.35, dampingFraction: 0.9)) { showMore = false } } }
+        .onExitCommand { if showMore { withAnimation(Self.menuMotion) { showMore = false } } }
         .sheet(isPresented: $showPlans) { PlansSheet().environment(model).dismissOnOutsideClick() }
         .background(WindowDragEnabler())
         .ignoresSafeArea()
@@ -211,7 +213,7 @@ struct MacRootView: View {
         .frame(height: 68)
         // When More is open the bar turns the same white as the menu, so the two read as one sheet.
         .background(showMore ? Self.menuWhite : Color.clear)
-        .animation(.easeOut(duration: 0.22), value: showMore)
+        .animation(Self.menuMotion, value: showMore)
     }
 
     static let menuWhite = Color(hex: 0xFAFAF9)
@@ -235,7 +237,7 @@ struct MacRootView: View {
 
     private func tab(_ item: SidebarItem, count: Int, highlightCount: Bool) -> some View {
         let selected = place == item
-        return Button { withAnimation(.spring(response: 0.32, dampingFraction: 0.86)) { place = item } } label: {
+        return Button { withAnimation(Self.menuMotion) { place = item } } label: {
             HStack(spacing: 7) {
                 Text(item.title)
                     .font(.system(size: 14.5, weight: selected ? .semibold : .regular))
@@ -286,7 +288,7 @@ struct MacRootView: View {
     }
 
     private var moreButton: some View {
-        Button { withAnimation(.spring(response: 0.4, dampingFraction: 0.88)) { showMore.toggle() } } label: {
+        Button { withAnimation(Self.menuMotion) { showMore.toggle() } } label: {
             HStack(spacing: 6) {
                 Text(moreSelected ? place.title : "More")
                     .font(.system(size: 14.5, weight: moreSelected || showMore ? .semibold : .regular))
@@ -363,7 +365,7 @@ struct MacRootView: View {
     }
 
     private func bigLink(_ item: SidebarItem, count: Int) -> some View {
-        Button { place = item; withAnimation(.easeOut(duration: 0.15)) { showMore = false } } label: {
+        Button { place = item; withAnimation(Self.menuMotion) { showMore = false } } label: {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 Text(item.title).font(.system(size: 22, weight: .semibold)).tracking(-0.3)
                 if count > 0 { Text("\(count)").font(.system(size: 14).monospacedDigit()).foregroundStyle(Palette.ink2) }
@@ -376,7 +378,7 @@ struct MacRootView: View {
     }
 
     private func smallLink(_ item: SidebarItem, count: Int) -> some View {
-        Button { place = item; withAnimation(.easeOut(duration: 0.15)) { showMore = false } } label: {
+        Button { place = item; withAnimation(Self.menuMotion) { showMore = false } } label: {
             HStack(alignment: .firstTextBaseline, spacing: 6) {
                 Text(item.title).font(.system(size: 15, weight: .medium))
                 if count > 0 { Text("\(count)").font(.system(size: 12.5).monospacedDigit()).foregroundStyle(Palette.ink2) }
@@ -425,7 +427,7 @@ struct MacRootView: View {
 
     private func panelRow(_ item: SidebarItem, symbol: String, tint: Color, count: Int) -> some View {
         let selected = place == item
-        return Button { place = item; withAnimation(.easeOut(duration: 0.15)) { showMore = false } } label: {
+        return Button { place = item; withAnimation(Self.menuMotion) { showMore = false } } label: {
             HStack(spacing: 12) {
                 AppSymbol(symbol: symbol, size: 15)
                     .foregroundStyle(tint)
