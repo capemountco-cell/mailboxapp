@@ -469,6 +469,7 @@ struct SettingsView: View {
     @AppStorage(CompactList.key) private var compactList = true
     @AppStorage("showOriginalDesign") private var showOriginalDesign = false
     @AppStorage(OfflineLine.key) private var showOffline = false
+    @AppStorage("showRowIcons") private var showRowIcons = false
     @State private var showPlans = false
     @State private var plansPreview: BackgroundTheme?
     @State private var showAdd = false
@@ -607,6 +608,16 @@ struct SettingsView: View {
                                 Text(showOriginalDesign
                                      ? "Emails look the way the sender designed them, with images. Senders may be able to tell when you open them."
                                      : "Emails are shown as clean text, so senders can’t tell when you open them.")
+                                    .font(.system(.footnote)).foregroundStyle(Palette.ink2)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
+                        }
+                        .tint(Palette.blue)
+                        Divider().overlay(Palette.hairline).padding(.vertical, 6)
+                        Toggle(isOn: $showRowIcons) {
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text("Show icons in the email list").font(.system(.body, weight: .semibold)).foregroundStyle(Palette.ink)
+                                Text("Small icons at the end of a row for bank alerts, bills due, packages, things to sign and important emails.")
                                     .font(.system(.footnote)).foregroundStyle(Palette.ink2)
                                     .fixedSize(horizontal: false, vertical: true)
                             }
