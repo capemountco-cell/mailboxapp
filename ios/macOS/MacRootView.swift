@@ -195,7 +195,7 @@ struct MacRootView: View {
                         .foregroundStyle(.white)
                         .padding(.horizontal, 16)
                         .frame(height: 38)
-                        .background(Palette.ink, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+                        .background(AccentFill(radius: 6))
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(PressableStyle())
@@ -241,13 +241,17 @@ struct MacRootView: View {
                     .font(.system(size: 14.5, weight: selected ? .semibold : .regular))
                 if count > 0 {
                     if highlightCount {
-                        // Inbox's count: a small teal chip, as on iPhone.
+                        // Inbox's count: a small chip, as on iPhone.
                         Text("\(min(count, 999))")
                             .font(.system(size: 11.5, weight: .bold).monospacedDigit())
                             .foregroundStyle(.white)
                             .padding(.horizontal, 6)
                             .frame(minHeight: 18)
-                            .background(Palette.blue, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+                            .background {
+                                // On the active pill: a soft light chip. Elsewhere: the theme colour.
+                                if selected { RoundedRectangle(cornerRadius: 6, style: .continuous).fill(Color.white.opacity(0.22)) }
+                                else { AccentFill(radius: 6) }
+                            }
                             .contentTransition(.numericText())
                     } else {
                         Text("\(count)")
@@ -263,7 +267,7 @@ struct MacRootView: View {
             .frame(height: 32)
             .background {
                 if selected {
-                    RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Palette.ink)
+                    AccentFill(radius: 8)
                         .matchedGeometryEffect(id: "macPlacePill", in: placePillNS)
                 }
             }
@@ -295,7 +299,7 @@ struct MacRootView: View {
             .background {
                 // A place picked from More gets the same dark pill as the other tabs.
                 if moreSelected {
-                    RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Palette.ink)
+                    AccentFill(radius: 8)
                         .matchedGeometryEffect(id: "macPlacePill", in: placePillNS)
                 }
             }
@@ -400,7 +404,7 @@ struct MacRootView: View {
                     .foregroundStyle(.white)
                     .frame(maxWidth: .infinity)
                     .frame(height: 38)
-                    .background(Palette.ink, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+                    .background(AccentFill(radius: 6))
                     .contentShape(Rectangle())
             }
             .buttonStyle(PressableStyle(scale: 0.98))

@@ -280,7 +280,7 @@ struct CategoryBar: View {
                 .padding(.top, 8)
                 .padding(.bottom, 10)
                 .overlay(alignment: .bottom) {
-                    Rectangle().fill(selected ? Palette.ink : .clear).frame(height: 2)
+                    (selected ? AnyView(AccentFill(radius: 1)) : AnyView(Color.clear)).frame(height: 2)
                 }
                 .frame(minHeight: 44)
                 .contentShape(Rectangle())

@@ -242,6 +242,26 @@ struct QuietIconButton: View {
     }
 }
 
+/// The fill for every active or primary button (Write, Archive, Upgrade, the place you're in…):
+/// the theme's own deep colour — slate on Porcelain, green on Sage — never black or blue.
+struct AccentFill: View {
+    var radius: CGFloat = 8
+    @AppStorage(BackgroundTheme.storageKey) private var themeRaw = BackgroundTheme.porcelain.rawValue
+    @AppStorage("mailboxPremium") private var premium = false
+    var body: some View {
+        RoundedRectangle(cornerRadius: radius, style: .continuous)
+            .fill(Color(hex: BackgroundTheme.effective(themeRaw, premium: premium).focus))
+    }
+}
+
+struct AccentCircle: View {
+    @AppStorage(BackgroundTheme.storageKey) private var themeRaw = BackgroundTheme.porcelain.rawValue
+    @AppStorage("mailboxPremium") private var premium = false
+    var body: some View {
+        Circle().fill(Color(hex: BackgroundTheme.effective(themeRaw, premium: premium).focus))
+    }
+}
+
 /// A keyboard shortcut shown on a button, in a small outlined key ("⌘K" style). Mac only.
 struct KeyCap: View {
     let key: String
@@ -768,7 +788,7 @@ struct Chip: View {
             .padding(.horizontal, 16)
             .frame(minHeight: 40)
             .foregroundStyle(selected ? Palette.cream : Palette.ink)
-            .background(selected ? Palette.ink : Palette.raised, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+            .background { if selected { AccentFill(radius: 8) } else { RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Palette.raised) } }
             .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(selected ? .clear : Palette.hairlineStrong, lineWidth: 1))
             .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
         }
@@ -923,7 +943,7 @@ struct ProblemBanner: View {
                 Button(action: fix) {
                     Text("Fix").font(.system(size: 13, weight: .semibold)).foregroundStyle(.white)
                         .padding(.horizontal, 12).frame(height: 32)
-                        .background(Palette.ink, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+                        .background(AccentFill(radius: 6))
                 }
                 .buttonStyle(PressableStyle())
             } else {

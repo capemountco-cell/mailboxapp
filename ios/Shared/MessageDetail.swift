@@ -223,7 +223,7 @@ struct MessageDetail: View {
                     .padding(.horizontal, labels ? 14 : 0)
                     .frame(minWidth: 36)
                     .frame(height: 36)
-                    .background(Palette.ink, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+                    .background(AccentFill(radius: 6))
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(PressableStyle())
@@ -686,7 +686,7 @@ struct MessageDetail: View {
                     .foregroundStyle(Palette.cream)
                     .padding(.horizontal, 26)
                     .frame(height: 46)
-                    .background(Palette.ink, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                    .background(AccentFill(radius: 8))
                     .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
             }
             .buttonStyle(PressableStyle())

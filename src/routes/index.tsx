@@ -95,18 +95,16 @@ function MacWindow() {
           <span className="h-[11px] w-[11px] rounded-full bg-[#FEBC2E]" />
           <span className="h-[11px] w-[11px] rounded-full bg-[#28C840]" />
         </span>
-        <span className="ml-3 flex items-center gap-1.5 rounded-[5px] bg-[#111617] px-3 py-[6px] text-[12px] font-semibold text-white">
+        <span className="ml-3 flex items-center gap-1.5 rounded-[5px] bg-[#4A5560] px-3 py-[6px] text-[12px] font-semibold text-white">
           Write
           <span className="flex h-[16px] min-w-[16px] items-center justify-center rounded-[4px] border border-white/30 bg-white/15 px-1 text-[9.5px] font-semibold text-white">
             ⌘N
           </span>
         </span>
         <span className="flex flex-1 justify-center gap-1 text-[12.5px]">
-          <span className="flex items-center gap-1.5 rounded-[7px] bg-[#111617] px-3 py-1.5 font-semibold text-white">
+          <span className="flex items-center gap-1.5 rounded-[7px] bg-[#4A5560] px-3 py-1.5 font-semibold text-white">
             Inbox
-            <span className="rounded-[5px] px-1.5 text-[10.5px] font-bold" style={{ background: TEAL }}>
-              13
-            </span>
+            <span className="rounded-[5px] bg-white/25 px-1.5 text-[10.5px] font-bold">13</span>
           </span>
           {[
             ["Later", ""],
@@ -306,11 +304,9 @@ function Iphone() {
           </span>
           <div className="grid h-[34px] grid-cols-3 items-center text-[12.5px]">
             <span className="text-center text-[#4A5557]">Later</span>
-            <span className="flex h-[34px] items-center justify-center gap-1.5 rounded-lg bg-[#111617] font-semibold text-white">
+            <span className="flex h-[34px] items-center justify-center gap-1.5 rounded-lg bg-[#4A5560] font-semibold text-white">
               Inbox
-              <span className="rounded-[5px] px-1.5 text-[10.5px]" style={{ background: TEAL }}>
-                13
-              </span>
+              <span className="rounded-[5px] bg-white/25 px-1.5 text-[10.5px]">13</span>
             </span>
             <span className="text-center text-[#4A5557]">
               Noise <span className="text-[11px]">99</span>
@@ -518,7 +514,7 @@ function Features() {
               ).map(([t, w, on]) => (
                 <span
                   key={t}
-                  className={`flex flex-col gap-1 rounded-xl p-3 ${on ? "bg-[#17171A] text-white" : "bg-[#F6F4F1]"}`}
+                  className={`flex flex-col gap-1 rounded-xl p-3 ${on ? "bg-[#4A5560] text-white" : "bg-[#F6F4F1]"}`}
                 >
                   <span className="text-[13px] font-semibold">{t}</span>
                   <span className={`text-[11.5px] ${on ? "text-[#C9C7CC]" : "text-[#6B6A70]"}`}>
@@ -527,7 +523,7 @@ function Features() {
                 </span>
               ))}
             </div>
-            <span className="mt-1.5 flex h-[34px] items-center self-center rounded-full bg-[#111617] px-4 text-[12.5px] font-medium text-white">
+            <span className="mt-1.5 flex h-[34px] items-center self-center rounded-full bg-[#4A5560] px-4 text-[12.5px] font-medium text-white">
               Back Mon 8:00 AM
             </span>
           </div>

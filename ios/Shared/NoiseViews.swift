@@ -107,7 +107,7 @@ struct NoiseView: View {
                 .foregroundStyle(selected ? Palette.ink : Palette.ink2)
                 .padding(.top, 8)
                 .padding(.bottom, 10)
-                .overlay(alignment: .bottom) { Rectangle().fill(selected ? Palette.ink : .clear).frame(height: 2) }
+                .overlay(alignment: .bottom) { (selected ? AnyView(AccentFill(radius: 1)) : AnyView(Color.clear)).frame(height: 2) }
                 .frame(minHeight: 44)
                 .contentShape(Rectangle())
         }
@@ -221,7 +221,7 @@ struct SmallActionStyle: ButtonStyle {
             .minimumScaleFactor(0.85)
             .frame(maxWidth: .infinity, minHeight: 44)
             .foregroundStyle(kind == .dark ? Palette.cream : Palette.ink)
-            .background(kind == .dark ? Palette.ink : Palette.track, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+            .background { if kind == .dark { AccentFill(radius: 8) } else { RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Palette.track) } }
             .opacity(configuration.isPressed ? 0.8 : 1)
             .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
     }
