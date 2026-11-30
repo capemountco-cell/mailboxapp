@@ -271,6 +271,17 @@ struct RootView: View {
         }
         .padding(10)
         .glass(12, opacity: 0.62)
+        // Swipe left or right anywhere on the bar (search field included) to switch places.
+        .contentShape(Rectangle())
+        .simultaneousGesture(
+            DragGesture(minimumDistance: 20)
+                .onEnded { value in
+                    guard !searching,
+                          abs(value.translation.width) > abs(value.translation.height),
+                          abs(value.translation.width) > 40 else { return }
+                    step(value.translation.width < 0 ? 1 : -1)
+                }
+        )
         .padding(.horizontal, 10)
         .padding(.bottom, 4)
         .onChange(of: searchFocused) { _, focused in
@@ -286,14 +297,6 @@ struct RootView: View {
         }
         .frame(height: 44)
         .contentShape(Rectangle())
-        .gesture(
-            DragGesture(minimumDistance: 20)
-                .onEnded { value in
-                    guard abs(value.translation.width) > abs(value.translation.height),
-                          abs(value.translation.width) > 40 else { return }
-                    step(value.translation.width < 0 ? 1 : -1)
-                }
-        )
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Places. Swipe left or right to switch.")
     }
