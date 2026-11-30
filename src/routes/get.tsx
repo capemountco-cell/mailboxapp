@@ -16,7 +16,7 @@ type Access = { state: "loading" } | { state: "none" } | { state: "ok"; key: str
 
 function GetPage() {
   const [access, setAccess] = useState<Access>({ state: "loading" });
-  const [method, setMethod] = useState<"altstore" | "sideloadly">("altstore");
+  const [method, setMethod] = useState<"sideload" | "altstore" | "sideloadly">("sideload");
 
   useEffect(() => {
     const k = new URLSearchParams(window.location.search).get("k") ?? "";
@@ -106,11 +106,12 @@ function GetPage() {
               <div className="flex flex-wrap items-end justify-between gap-4">
                 <div>
                   <h2 className="text-[22px] font-medium tracking-[-0.01em]">Install on your iPhone</h2>
-                  <p className="mt-1 text-[15px] text-[#4A5557]">Pick one. Both are free and use your own Apple ID.</p>
+                  <p className="mt-1 text-[15px] text-[#4A5557]">Pick one. All are free and use your own Apple ID.</p>
                 </div>
                 <div role="tablist" aria-label="Install method" className="flex rounded-xl border border-[#D5DCDC] bg-white/60 p-1">
                   {(
                     [
+                      ["sideload", "Sideload (easiest)"],
                       ["altstore", "AltStore / SideStore"],
                       ["sideloadly", "Sideloadly"],
                     ] as const
@@ -129,7 +130,26 @@ function GetPage() {
                 </div>
               </div>
 
-              {method === "altstore" ? (
+              {method === "sideload" ? (
+                <div className="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1fr)_300px]">
+                  <Steps
+                    items={[
+                      <>Download <b>Sideload</b>, our free one-button Mac app, and the iPhone app above.</>,
+                      <>Open Sideload (the first time: System Settings → Privacy &amp; Security → Open Anyway) and plug in your iPhone with a cable.</>,
+                      <>Enter your Apple ID and press <b>Install Mailbox</b>. Type the 6-digit code from Apple if it asks.</>,
+                      <>On the iPhone, open Settings → General → VPN &amp; Device Management and trust your Apple ID.</>,
+                      <>With a free Apple ID the app lasts 7 days: open Sideload and press the button again to renew or update.</>,
+                    ]}
+                  />
+                  <div className="flex flex-col gap-2.5 rounded-[12px] border border-[#111617]/[0.06] bg-white p-4">
+                    <span className="text-[13px] font-medium text-[#5B6669]">On your Mac</span>
+                    <a href="/sideload" className="inline-flex h-11 items-center justify-center rounded-[10px] bg-[#111617] text-[14.5px] font-medium text-white hover:bg-[#263032]">
+                      Download Sideload
+                    </a>
+                    <span className="text-center text-[12px] text-[#5B6669]">Free · macOS 14 or later</span>
+                  </div>
+                </div>
+              ) : method === "altstore" ? (
                 <div className="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1fr)_300px]">
                   <Steps
                     items={[
