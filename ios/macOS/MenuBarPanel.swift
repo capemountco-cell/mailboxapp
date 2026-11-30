@@ -40,7 +40,7 @@ struct MenuBarPanel: View {
                     .font(.system(size: 12.5, weight: .medium))
                 }
 
-                // The emails that need you, one line each, on a glass card.
+                // The emails that need you, one line each, on a white card.
                 if !summary.topImportant.isEmpty {
                     VStack(spacing: 0) {
                         ForEach(Array(summary.topImportant.enumerated()), id: \.element.id) { i, m in
@@ -51,7 +51,9 @@ struct MenuBarPanel: View {
                         }
                     }
                     .padding(4)
-                    .glass(8, opacity: 0.7)
+                    // Solid white with a hairline, like the app's email list.
+                    .background(.white, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(Palette.hairline))
                 } else {
                     Text("You’re all caught up.").font(.system(size: 13)).foregroundStyle(Palette.ink2)
                 }
