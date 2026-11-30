@@ -90,25 +90,54 @@ struct NotificationPrimer: View {
     @Environment(MailboxModel.self) private var model
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 18) {
-            Image(systemName: "bell")
-                .font(.system(size: 30, weight: .medium))
-                .foregroundStyle(Palette.ink)
-            Text("Want a nudge?")
+        VStack(alignment: .leading, spacing: 0) {
+            // A preview of what a Mailbox notification looks like, so the choice is concrete.
+            HStack(alignment: .top, spacing: 10) {
+                AppMark(size: 34)
+                VStack(alignment: .leading, spacing: 2) {
+                    HStack {
+                        Text("Mailbox").font(.system(size: 12.5, weight: .semibold)).foregroundStyle(Palette.ink)
+                        Spacer()
+                        Text("now").font(.system(size: 11.5)).foregroundStyle(Palette.ink3)
+                    }
+                    Text("DocuSign · Lease renewal").font(.system(size: 13, weight: .semibold)).foregroundStyle(Palette.ink)
+                    Text("Sign by Friday to keep your current rent.").font(.system(size: 13)).foregroundStyle(Palette.ink2)
+                }
+            }
+            .padding(12)
+            .background(Color.white, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Palette.hairline))
+            .shadow(color: .black.opacity(0.08), radius: 10, y: 4)
+
+            Text("Only the emails that matter")
                 .font(.system(size: 24, weight: .bold))
+                .tracking(-0.4)
                 .foregroundStyle(Palette.ink)
-            Text("Mailbox can tell you when an important email or a bank, security or account alert arrives, and when a snoozed email comes back. Newsletters and promotions never notify you.")
-                .font(.system(.body)).foregroundStyle(Palette.ink2)
-            Button("Yes, notify me") { model.answerNotificationPrimer(allow: true) }
+                .padding(.top, 22)
+            Text("Get a nudge for important email, bank, security and account alerts, and snoozed emails coming back. Newsletters and promotions never notify you.")
+                .font(.system(size: 15))
+                .foregroundStyle(Palette.ink2)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.top, 8)
+
+            Button("Turn on notifications") { model.answerNotificationPrimer(allow: true) }
                 .buttonStyle(PillButtonStyle(kind: .primary))
+                .padding(.top, 22)
             Button("Not now") { model.answerNotificationPrimer(allow: false) }
-                .buttonStyle(PillButtonStyle(kind: .secondary))
+                .font(.system(size: 15, weight: .medium))
+                .foregroundStyle(Palette.ink2)
+                .buttonStyle(.plain)
+                .frame(maxWidth: .infinity, minHeight: 40)
+                .padding(.top, 6)
+            Text("You can change this any time in Settings › Notifications.")
+                .font(.system(size: 12.5))
+                .foregroundStyle(Palette.ink3)
+                .frame(maxWidth: .infinity)
         }
-        .padding(28)
-        .padding(.top, 8)
+        .padding(26)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background(AppBackground())
-        .sheetSize(440)
+        .sheetSize(480)
         #if os(macOS)
         .frame(width: 420)
         #endif
