@@ -434,26 +434,26 @@ struct MessageDetail: View {
             }
             .buttonStyle(.plain)
             .accessibilityHint("Shows options for this sender")
-            Divider().overlay(Palette.hairline)
+            Rectangle().fill(Palette.ink.opacity(0.06)).frame(height: 1)
             if !m.to.isEmpty {
                 headerLine("To") { Text(m.to.map(\.displayName).joined(separator: ", ")) }
-                Divider().overlay(Palette.hairline)
+                Rectangle().fill(Palette.ink.opacity(0.06)).frame(height: 1)
             }
             headerLine("Subject") { Text(m.subject.isEmpty ? "(no subject)" : m.subject).fontWeight(.semibold) }
-            Divider().overlay(Palette.hairline)
+            Rectangle().fill(Palette.ink.opacity(0.06)).frame(height: 1)
             headerLine("Sent") { Text(m.date.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day().year().hour().minute())) }
         }
-        .glass(7, opacity: 0.62)
+        // Plain information, not a control: no card, no shadow, no outer border, only faint row lines.
+        .overlay(alignment: .bottom) { Rectangle().fill(Palette.ink.opacity(0.08)).frame(height: 1) }
     }
 
     private func headerLine<V: View>(_ label: String, @ViewBuilder _ value: () -> V) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 10) {
-            Text(label).foregroundStyle(Palette.ink2).frame(width: 62, alignment: .leading)
+            Text(label).foregroundStyle(Palette.ink3).frame(width: 62, alignment: .leading)
             value().foregroundStyle(Palette.ink).frame(maxWidth: .infinity, alignment: .leading)
         }
-        .font(.system(size: 14.5))
-        .padding(.horizontal, 14)
-        .padding(.vertical, 10)
+        .font(.system(size: 13.5))
+        .padding(.vertical, 8)
         .contentShape(Rectangle())
     }
 
