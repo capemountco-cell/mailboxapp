@@ -159,6 +159,28 @@ jobs:
           hdiutil create -volname "Sideload" -srcfolder sdmg -fs HFS+ -format UDZO -ov Sideload.dmg
           ls -lh Sideload.dmg
 
+      - name: Screenshot Sideload
+        working-directory: ios
+        continue-on-error: true
+        run: |
+          open build/Build/Products/Release/Sideload.app
+          sleep 6
+          mkdir -p shots
+          # The whole screen, then the Sideload window alone (by its window id).
+          screencapture -x shots/screen.png || true
+          wid=$(osascript -e 'tell application "System Events" to tell process "Sideload" to get value of attribute "AXWindowNumber" of window 1' 2>/dev/null || true)
+          if [ -n "$wid" ]; then screencapture -x -o -l "$wid" shots/sideload-window.png || true; fi
+          osascript -e 'quit app "Sideload"' || true
+          ls -la shots
+
+      - name: Upload Sideload screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Sideload-screenshots
+          path: ios/shots/*.png
+          if-no-files-found: ignore
+
       - name: Upload Sideload
         uses: actions/upload-artifact@v4
         with:
