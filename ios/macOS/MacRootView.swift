@@ -185,7 +185,7 @@ struct MacRootView: View {
                         .background(Palette.ink, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
                         .contentShape(Rectangle())
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(PressableStyle())
                     .help("Write a new email (C or ⌘N)")
                     .accessibilityLabel("Write a new email")
                 }
@@ -294,6 +294,7 @@ struct MacRootView: View {
                 panelRow(.folder(.trash), symbol: "trash", tint: Palette.ink, count: 0)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
+            .staggered(0)
             VStack(alignment: .leading, spacing: 2) {
                 panelHeader("Sorted for you")
                 panelRow(.category(.important), symbol: "star", tint: Palette.trash, count: model.count(.inbox, category: .important))
@@ -301,6 +302,7 @@ struct MacRootView: View {
                 panelRow(.category(.everyday), symbol: "person.2", tint: Palette.blue, count: model.count(.inbox, category: .everyday))
             }
             .frame(maxWidth: .infinity, alignment: .leading)
+            .staggered(1)
             VStack(alignment: .leading, spacing: 10) {
                 panelHeader("Your plan")
                 planCard
@@ -328,6 +330,7 @@ struct MacRootView: View {
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
+            .staggered(2)
         }
         .padding(.horizontal, 30)
         .padding(.vertical, 26)
@@ -651,6 +654,8 @@ struct MacRootView: View {
                           onClose: advance, shortcutsEnabled: !searchFocused,
                           neighbors: visibleMessages.map(\.id), onNavigate: { self.selection = $0 })
                 .id(selection)
+                // Moving between emails crossfades instead of snapping.
+                .transition(.opacity.animation(.easeOut(duration: 0.18)))
         } else {
             VStack(spacing: 14) {
                 AppMark(size: 60)

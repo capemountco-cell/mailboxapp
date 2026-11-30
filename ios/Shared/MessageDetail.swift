@@ -33,6 +33,7 @@ struct MessageDetail: View {
     @State private var downloading: String?
     @State private var fileProblem: String?
     @State private var makeRule: MailMessage?
+    @State private var replyTaps = 0
 
     var body: some View {
         if let message = model.message(id: messageID) {
@@ -636,7 +637,7 @@ struct MessageDetail: View {
     private func actionBar(_ m: MailMessage) -> some View {
         HStack(spacing: 0) {
             barButton("Forward", symbol: "arrowshape.turn.up.right") { forward(m) }
-            Button { onReply(m, nil) } label: {
+            Button { replyTaps += 1; onReply(m, nil) } label: {
                 Label("Reply", systemImage: "arrowshape.turn.up.left.fill")
                     .labelStyle(.titleAndIcon)
                     .font(.system(size: 15, weight: .semibold))
@@ -646,9 +647,10 @@ struct MessageDetail: View {
                     .background(Palette.ink, in: Capsule())
                     .contentShape(Capsule())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(PressableStyle())
             .frame(maxWidth: .infinity)
             .keyboardShortcut("r", modifiers: .command)
+            .sensoryFeedback(.impact(weight: .light), trigger: replyTaps)
             Menu { phoneMoreMenu(m) } label: { barLabel("Menu", symbol: "ellipsis") }
                 .frame(maxWidth: .infinity)
                 .accessibilityLabel("More: archive, move, unsubscribe, block, trash")
@@ -797,7 +799,7 @@ struct SummaryToggle: View {
                         .foregroundStyle(Palette.blue)
                     Spacer()
                     Button {
-                        withAnimation(.easeOut(duration: 0.2)) { open = false }
+                        withAnimation(.spring(response: 0.35, dampingFraction: 0.9)) { open = false }
                     } label: {
                         HStack(spacing: 4) {
                             Text("Hide")
@@ -823,10 +825,11 @@ struct SummaryToggle: View {
             .padding(.bottom, 14)
             .frame(maxWidth: .infinity, alignment: .leading)
             .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(outline, lineWidth: 1))
-            .transition(.opacity)
+            .transition(.asymmetric(insertion: .opacity.combined(with: .scale(scale: 0.97, anchor: .topLeading)),
+                                    removal: .opacity))
         } else {
             Button {
-                withAnimation(.easeOut(duration: 0.2)) { open = true }
+                withAnimation(.spring(response: 0.4, dampingFraction: 0.85)) { open = true }
             } label: {
                 HStack(spacing: 7) {
                     Image(systemName: "text.alignleft").font(.system(size: 13, weight: .semibold))
@@ -841,7 +844,7 @@ struct SummaryToggle: View {
                 .overlay(Capsule().strokeBorder(outline, lineWidth: 1))
                 .contentShape(Capsule())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(PressableStyle())
             .accessibilityLabel("Show summary")
         }
     }

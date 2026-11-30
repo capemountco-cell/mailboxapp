@@ -263,6 +263,39 @@ struct AppSymbol: View {
     }
 }
 
+// MARK: - Motion (always gentle; Reduce Motion turns movement into simple fades)
+
+/// Rows of a menu arrive one after another, rising slightly — like a menu unfolding.
+struct StaggeredAppear: ViewModifier {
+    let index: Int
+    @State private var shown = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func body(content: Content) -> some View {
+        content
+            .opacity(shown ? 1 : 0)
+            .offset(y: shown || reduceMotion ? 0 : 8)
+            .onAppear {
+                withAnimation(.spring(response: 0.42, dampingFraction: 0.86).delay(Double(index) * 0.035)) { shown = true }
+            }
+    }
+}
+
+extension View {
+    func staggered(_ index: Int) -> some View { modifier(StaggeredAppear(index: index)) }
+}
+
+/// Buttons give a little under the finger and spring back.
+struct PressableStyle: ButtonStyle {
+    var scale: CGFloat = 0.96
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .scaleEffect(configuration.isPressed ? scale : 1)
+            .opacity(configuration.isPressed ? 0.9 : 1)
+            .animation(.spring(response: 0.25, dampingFraction: 0.7), value: configuration.isPressed)
+    }
+}
+
 /// One look for every bottom sheet and settings form.
 extension View {
     /// Sheet size: opens at `height` (tall enough for its content) with full height a drag away,
