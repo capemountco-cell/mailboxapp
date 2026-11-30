@@ -464,7 +464,7 @@ function Hero() {
             </p>
             <div className="grid grid-cols-1 gap-2.5 sm:flex sm:flex-wrap">
               <a
-                href="#get"
+                href="#pricing"
                 className="inline-flex h-[52px] items-center justify-center rounded-md bg-white px-6 text-base font-medium text-[#111617] hover:bg-white/90"
               >
                 Get Mailbox free

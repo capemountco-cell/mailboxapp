@@ -68,7 +68,7 @@ export function SiteHeader({ tone = "dark" }: { tone?: "dark" | "light" }) {
           </a>
         </nav>
         <a
-          href="/#get"
+          href="/#pricing"
           className={`inline-flex h-10 items-center rounded-md px-4 text-sm font-medium sm:px-[18px] ${onDark ? "bg-white text-[#111617] hover:bg-white/90" : "bg-[#111617] text-white hover:bg-[#263032]"}`}
         >
           Get Mailbox
