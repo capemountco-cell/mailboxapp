@@ -60,11 +60,17 @@ export async function fetchReleaseFile(name: string): Promise<Response | null> {
       const rel = await latestRelease();
       const asset = rel?.assets.find((a) => a.name === name);
       if (!asset) return null;
-      const res = await fetch(`https://api.github.com/repos/${REPO}/releases/assets/${asset.id}`, {
+      // GitHub answers with a redirect to its file storage. Follow it by hand, without the
+      // key: the storage link is already signed, and sending the key along makes it refuse.
+      const first = await fetch(`https://api.github.com/repos/${REPO}/releases/assets/${asset.id}`, {
         headers: apiHeaders("application/octet-stream"),
-        redirect: "follow",
+        redirect: "manual",
         signal: AbortSignal.timeout(30_000),
       });
+      if (first.ok && first.body) return first;
+      const location = first.headers.get("location");
+      if (!location) return null;
+      const res = await fetch(location, { redirect: "follow", signal: AbortSignal.timeout(30_000) });
       return res.ok && res.body ? res : null;
     }
     const res = await fetch(`https://github.com/${REPO}/releases/latest/download/${name}`, {
@@ -89,4 +95,32 @@ export async function latestIpa(): Promise<IpaRelease | null> {
     date: rel.date || new Date().toISOString(),
     size: ipa.size || undefined,
   };
+}
+
+/** For the status check: whether a key is set and what GitHub answers, never the key itself. */
+export async function releaseStatus(): Promise<Record<string, unknown>> {
+  const out: Record<string, unknown> = { key: token() !== null };
+  try {
+    const res = await fetch(`https://api.github.com/repos/${REPO}/releases/latest`, {
+      headers: apiHeaders("application/vnd.github+json"),
+      signal: AbortSignal.timeout(10_000),
+    });
+    out.release = res.status;
+    if (res.ok) {
+      const r = (await res.json()) as Record<string, unknown>;
+      out.tag = r["tag_name"];
+      out.files = ((r["assets"] as Record<string, unknown>[] | undefined) ?? []).map((a) => a["name"]);
+    }
+  } catch (e) {
+    out.release = `failed: ${(e as Error).message}`;
+  }
+  cache = null;
+  const file = await fetchReleaseFile("Mailbox.dmg");
+  out.download = file ? "ok" : "failed";
+  try {
+    await file?.body?.cancel();
+  } catch {
+    /* only checking */
+  }
+  return out;
 }
