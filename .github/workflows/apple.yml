@@ -152,7 +152,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           tag="mac-build-${{ github.run_number }}"
-          gh release create "$tag" Mailbox.dmg \
+          # An identical copy the site serves to the owner's own devices, so GitHub's download
+          # count for Mailbox.dmg is visitors only.
+          cp Mailbox.dmg Mailbox-owner.dmg
+          gh release create "$tag" Mailbox.dmg Mailbox-owner.dmg \
             --repo "${{ github.repository }}" \
             --target "${{ github.sha }}" \
             --title "Mailbox for Mac — build ${{ github.run_number }}" \
