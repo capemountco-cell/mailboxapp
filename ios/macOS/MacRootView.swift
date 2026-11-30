@@ -405,14 +405,11 @@ struct MacRootView: View {
                 }
                 Image(systemName: "chevron.down").font(.system(size: 10, weight: .bold)).foregroundStyle(Palette.ink2)
             }
-            .padding(.leading, 6)
-            .padding(.trailing, 10)
+            .padding(.horizontal, 6)
             .frame(height: 38)
-            .background(Color.white.opacity(0.8), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 6, style: .continuous).strokeBorder(Palette.hairline))
             .contentShape(Rectangle())
         }
-        .buttonStyle(PressableStyle(scale: 0.98))
+        .buttonStyle(PressableStyle(scale: 0.96))
         .help(model.isPremium ? "\(accountTitle) · Accounts and plan" : "\(accountTitle) · \(usedSummaries) of \(model.freeSummaryLimit) free summaries used")
         .accessibilityLabel("\(accountTitle). Accounts and plan")
         .popover(isPresented: $showAccountPanel, arrowEdge: .bottom) { accountPanel }
