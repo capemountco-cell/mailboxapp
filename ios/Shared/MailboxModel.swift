@@ -338,6 +338,7 @@ final class MailboxModel {
             if let i = index[incoming.id] {
                 var existing = snapshot.messages[i]
                 existing.isRead = incoming.isRead
+                if existing.isFlagged && !incoming.isFlagged { existing.unstarred(isKnownContact: isContact(existing)) }
                 existing.isFlagged = incoming.isFlagged
                 snapshot.messages[i] = existing
             } else {
@@ -555,9 +556,16 @@ final class MailboxModel {
         serverFlag("\\Seen", on: read, message: message)
     }
 
+    private func isContact(_ m: MailMessage) -> Bool {
+        snapshot.senderLists.contacts.contains(m.from.address.lowercased())
+    }
+
     func toggleFlag(_ message: MailMessage) {
         let on = !message.isFlagged
-        update(message.id) { $0.isFlagged = on; if on { $0.category = .important } }
+        update(message.id) { m in
+            m.isFlagged = on
+            if on { m.starred() } else { m.unstarred(isKnownContact: isContact(m)) }
+        }
         persist()
         serverFlag("\\Flagged", on: on, message: message)
     }
@@ -1166,5 +1174,21 @@ final class MailboxModel {
         ]
         model.snapshot = snap
         return model
+    }
+}
+
+
+extension MailMessage {
+    /// Starring makes an email Important; remember what it was so unstarring can undo that.
+    mutating func starred() {
+        if category != .important { categoryBeforeStar = category }
+        category = .important
+    }
+
+    /// Taking the star off puts the email back under its own label (Alerts, Other…).
+    mutating func unstarred(isKnownContact: Bool) {
+        guard category == .important else { categoryBeforeStar = nil; return }
+        category = categoryBeforeStar ?? Categorizer.categoryIgnoringStar(self, isKnownContact: isKnownContact)
+        categoryBeforeStar = nil
     }
 }

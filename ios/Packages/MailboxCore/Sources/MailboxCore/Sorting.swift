@@ -96,6 +96,14 @@ public enum Categorizer {
         return authenticated(headers)
     }
 
+    /// The label an email gets on its own merits, ignoring a star (used when a star is taken off).
+    public static func categoryIgnoringStar(_ m: MailMessage, isKnownContact: Bool) -> MailCategory {
+        let c = categorize(from: m.from, subject: m.subject, snippet: m.snippet, headers: MailHeaders(),
+                           spam: SpamVerdict(score: 0, reasons: []), isKnownContact: isKnownContact,
+                           isFlagged: false, toMe: true)
+        return c.belongsInInbox ? c : .everyday
+    }
+
     public static func categorize(
         from: EmailAddress, subject: String, snippet: String, headers: MailHeaders,
         spam: SpamVerdict, isKnownContact: Bool, isFlagged: Bool, toMe: Bool
