@@ -66,6 +66,14 @@ struct ReadableBody: View {
             .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(Palette.hairline))
         case .divider:
             Rectangle().fill(Palette.ink.opacity(0.08)).frame(height: 1)
+        case .footer(let lines):
+            // Small print: read-only in feel — small, quiet grey, links not underlined.
+            VStack(alignment: .leading, spacing: 4) {
+                ForEach(Array(lines.enumerated()), id: \.offset) { _, runs in footerLine(runs) }
+            }
+            .padding(.top, 14)
+            .overlay(alignment: .top) { Rectangle().fill(Palette.ink.opacity(0.07)).frame(height: 1) }
+            .padding(.top, 8)
         }
     }
 
@@ -86,6 +94,21 @@ struct ReadableBody: View {
             .tracking(0.1)
             .foregroundStyle(Color(hex: 0x1F2729))
             .tint(Palette.blue)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private func footerLine(_ runs: [ReadableText.Run]) -> some View {
+        var s = AttributedString()
+        for r in runs {
+            var piece = AttributedString(r.text)
+            if let url = r.url { piece.link = url }
+            s += piece
+        }
+        return Text(s)
+            .font(.system(size: 11.5))
+            .lineSpacing(2)
+            .foregroundStyle(Palette.ink3)
+            .tint(Palette.ink3)
             .fixedSize(horizontal: false, vertical: true)
     }
 

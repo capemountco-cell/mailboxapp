@@ -95,28 +95,20 @@ function MacWindow() {
           <span className="h-[11px] w-[11px] rounded-full bg-[#FEBC2E]" />
           <span className="h-[11px] w-[11px] rounded-full bg-[#28C840]" />
         </span>
-        <span className="ml-3 flex items-center gap-1.5 rounded-[5px] bg-[#4A5560] px-3 py-[6px] text-[12px] font-semibold text-white">
+        <span className="ml-3 flex items-center gap-1.5 rounded-[7px] border border-[#B8C2C1] bg-white px-3 py-[5px] text-[12px] font-semibold text-[#111617]">
           Write
-          <span className="flex h-[16px] min-w-[16px] items-center justify-center rounded-[4px] border border-white/30 bg-white/15 px-1 text-[9.5px] font-semibold text-white">
+          <span className="flex h-[16px] min-w-[16px] items-center justify-center rounded-[4px] border border-[#B8C2C1] px-1 text-[9.5px] font-semibold text-[#4A5557]">
             ⌘N
           </span>
         </span>
-        <span className="flex flex-1 justify-center gap-1 text-[12.5px]">
+        <span className="flex flex-1 items-center justify-center gap-1 text-[12.5px]">
+          <span className="hidden px-2.5 py-1.5 text-[#3C4749] sm:inline">Later</span>
           <span className="flex items-center gap-1.5 rounded-[7px] bg-[#4A5560] px-3 py-1.5 font-semibold text-white">
             Inbox
             <span className="rounded-[5px] bg-white/25 px-1.5 text-[10.5px] font-bold">13</span>
           </span>
-          {[
-            ["Later", ""],
-            ["Noise", "111"],
-            ["Archive", ""],
-            ["Sent", ""],
-            ["More ⌄", ""],
-          ].map(([t, n]) => (
-            <span key={t} className="hidden px-2.5 py-1.5 text-[#3C4749] sm:inline">
-              {t} {n && <span className="text-[11px] text-[#4A5557]">{n}</span>}
-            </span>
-          ))}
+          <span className="hidden px-2.5 py-1.5 text-[#3C4749] sm:inline">Sent</span>
+          <span className="hidden px-2.5 py-1.5 text-[#3C4749] sm:inline">More ⌄</span>
         </span>
         <span className="flex items-center gap-1.5">
           <svg width="16" height="16" viewBox="0 0 20 20" aria-hidden>
@@ -464,7 +456,7 @@ function Features() {
         >
           <div className="flex flex-col rounded-t-[14px] bg-white pb-4 pt-3.5 shadow-[0_12px_40px_rgba(16,40,40,0.10)]">
             <div className="flex gap-2 px-4 pb-3">
-              {["✓ Clear all", "Spam"].map((t) => (
+              {["Archive All", "Spam"].map((t) => (
                 <span key={t} className="flex h-[30px] items-center rounded-[7px] border border-[#B8C2C1] bg-white px-3 text-[12px] font-semibold">
                   {t}
                 </span>

@@ -68,12 +68,15 @@ struct MacRootView: View {
     @State private var snoozing: MailMessage?
     @State private var draft: ComposeDraft?
     @State private var showMore = false
+    /// The More menu opens and closes on one smooth ease, like apple.com — no spring, no bounce.
+    static let menuMotion = Animation.timingCurve(0.32, 0.72, 0, 1, duration: 0.34)
     @State private var showAddAccount = false
     @State private var showPlans = false
     @State private var showAccountPanel = false
     @FocusState private var searchFocused: Bool
 
-    private let tabs: [MailFolder] = [.inbox, .later, .noise, .archive, .sent]
+    /// Later · Inbox · Sent sit in the bar (Inbox in the middle of the window); Noise and Archive live in More.
+    private let tabs: [MailFolder] = [.later, .inbox, .sent]
 
     var body: some View {
         @Bindable var model = model
@@ -100,12 +103,12 @@ struct MacRootView: View {
                     Color.white.opacity(0.25)
                         .padding([.horizontal, .bottom], 8)
                         .contentShape(Rectangle())
-                        .onTapGesture { withAnimation(.easeOut(duration: 0.15)) { showMore = false } }
+                        .onTapGesture { withAnimation(Self.menuMotion) { showMore = false } }
                 }
             }
             if showMore {
                 morePanel
-                    .transition(.asymmetric(insertion: .move(edge: .top), removal: .move(edge: .top).combined(with: .opacity)))
+                    .transition(.move(edge: .top).combined(with: .opacity))
                     .zIndex(1)
             }
             }
@@ -114,7 +117,7 @@ struct MacRootView: View {
         .background(AppBackground())
         .modifier(ClickAwayUnfocus())
         .background { blackBerryKeys }
-        .onExitCommand { if showMore { withAnimation(.spring(response: 0.35, dampingFraction: 0.9)) { showMore = false } } }
+        .onExitCommand { if showMore { withAnimation(Self.menuMotion) { showMore = false } } }
         .sheet(isPresented: $showPlans) { PlansSheet().environment(model).dismissOnOutsideClick() }
         .background(WindowDragEnabler())
         .ignoresSafeArea()
@@ -189,13 +192,15 @@ struct MacRootView: View {
                         HStack(spacing: 8) {
                             Image(systemName: "square.and.pencil").font(.system(size: 14, weight: .semibold))
                             Text("Write")
-                            KeyCap("⌘N", dark: true)
+                            KeyCap("⌘N")
                         }
                         .font(.system(size: 14, weight: .semibold))
-                        .foregroundStyle(.white)
-                        .padding(.horizontal, 16)
-                        .frame(height: 38)
-                        .background(AccentFill(radius: 6))
+                        .foregroundStyle(Palette.ink)
+                        .padding(.horizontal, 14)
+                        .frame(height: Self.barControlHeight)
+                        // Outlined, not filled, so it doesn't compete with the Inbox pill in the middle.
+                        .background(Color.white.opacity(0.85), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                        .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(Palette.hairlineStrong, lineWidth: 1))
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(PressableStyle())
@@ -208,20 +213,35 @@ struct MacRootView: View {
             tabBar
         }
         .padding(.horizontal, 16)
-        .frame(height: 68)
+        .frame(height: Self.barHeight)
+        // The red/yellow/green window buttons sit on the bar's centre line, level with Write and the tabs.
+        .background(TrafficLightAligner(barHeight: Self.barHeight))
         // When More is open the bar turns the same white as the menu, so the two read as one sheet.
         .background(showMore ? Self.menuWhite : Color.clear)
-        .animation(.easeOut(duration: 0.22), value: showMore)
+        .animation(Self.menuMotion, value: showMore)
     }
 
     static let menuWhite = Color(hex: 0xFAFAF9)
+    static let barHeight: CGFloat = 60
+    /// Write, the tab pill and the account button share one height, so the bar reads as one line.
+    static let barControlHeight: CGFloat = 34
 
     private var tabBar: some View {
+        // Inbox is pinned to the exact centre of the window: Later fills in to its left,
+        // Sent and More to its right.
         HStack(spacing: 2) {
-            ForEach(tabs, id: \.self) { f in
-                tab(.folder(f), count: tabCount(f), highlightCount: f == .inbox)
+            HStack(spacing: 2) {
+                Spacer(minLength: 0)
+                tab(.folder(.later), count: tabCount(.later), highlightCount: false)
             }
-            moreButton
+            .frame(maxWidth: .infinity)
+            tab(.folder(.inbox), count: tabCount(.inbox), highlightCount: true)
+            HStack(spacing: 2) {
+                tab(.folder(.sent), count: tabCount(.sent), highlightCount: false)
+                moreButton
+                Spacer(minLength: 0)
+            }
+            .frame(maxWidth: .infinity)
         }
     }
 
@@ -235,7 +255,7 @@ struct MacRootView: View {
 
     private func tab(_ item: SidebarItem, count: Int, highlightCount: Bool) -> some View {
         let selected = place == item
-        return Button { withAnimation(.spring(response: 0.32, dampingFraction: 0.86)) { place = item } } label: {
+        return Button { withAnimation(Self.menuMotion) { place = item } } label: {
             HStack(spacing: 7) {
                 Text(item.title)
                     .font(.system(size: 14.5, weight: selected ? .semibold : .regular))
@@ -264,7 +284,7 @@ struct MacRootView: View {
             // The place you're in is a dark pill with light text — the same as the iPhone's bottom bar.
             .foregroundStyle(selected ? Palette.cream : Color(hex: 0x3C4749))
             .padding(.horizontal, 14)
-            .frame(height: 32)
+            .frame(height: Self.barControlHeight)
             .background {
                 if selected {
                     AccentFill(radius: 8)
@@ -286,7 +306,7 @@ struct MacRootView: View {
     }
 
     private var moreButton: some View {
-        Button { withAnimation(.spring(response: 0.4, dampingFraction: 0.88)) { showMore.toggle() } } label: {
+        Button { withAnimation(Self.menuMotion) { showMore.toggle() } } label: {
             HStack(spacing: 6) {
                 Text(moreSelected ? place.title : "More")
                     .font(.system(size: 14.5, weight: moreSelected || showMore ? .semibold : .regular))
@@ -295,7 +315,7 @@ struct MacRootView: View {
                     .foregroundStyle(moreSelected ? Palette.cream.opacity(0.8) : Palette.ink2)
             }
             .padding(.horizontal, 14)
-            .frame(height: 32)
+            .frame(height: Self.barControlHeight)
             .background {
                 // A place picked from More gets the same dark pill as the other tabs.
                 if moreSelected {
@@ -323,9 +343,11 @@ struct MacRootView: View {
             VStack(alignment: .leading, spacing: 14) {
                 Text("Folders").font(.system(size: 12, weight: .medium)).foregroundStyle(Palette.ink2)
                     .padding(.bottom, 2).staggered(0)
-                bigLink(.drafts, count: model.drafts.count).staggered(1)
-                bigLink(.folder(.spam), count: model.count(.spam)).staggered(2)
-                bigLink(.folder(.trash), count: 0).staggered(3)
+                bigLink(.folder(.noise), count: model.count(.noise)).staggered(1)
+                bigLink(.folder(.archive), count: 0).staggered(2)
+                bigLink(.drafts, count: model.drafts.count).staggered(3)
+                bigLink(.folder(.spam), count: model.count(.spam)).staggered(4)
+                bigLink(.folder(.trash), count: 0).staggered(5)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             VStack(alignment: .leading, spacing: 14) {
@@ -363,7 +385,7 @@ struct MacRootView: View {
     }
 
     private func bigLink(_ item: SidebarItem, count: Int) -> some View {
-        Button { place = item; withAnimation(.easeOut(duration: 0.15)) { showMore = false } } label: {
+        Button { place = item; withAnimation(Self.menuMotion) { showMore = false } } label: {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 Text(item.title).font(.system(size: 22, weight: .semibold)).tracking(-0.3)
                 if count > 0 { Text("\(count)").font(.system(size: 14).monospacedDigit()).foregroundStyle(Palette.ink2) }
@@ -376,7 +398,7 @@ struct MacRootView: View {
     }
 
     private func smallLink(_ item: SidebarItem, count: Int) -> some View {
-        Button { place = item; withAnimation(.easeOut(duration: 0.15)) { showMore = false } } label: {
+        Button { place = item; withAnimation(Self.menuMotion) { showMore = false } } label: {
             HStack(alignment: .firstTextBaseline, spacing: 6) {
                 Text(item.title).font(.system(size: 15, weight: .medium))
                 if count > 0 { Text("\(count)").font(.system(size: 12.5).monospacedDigit()).foregroundStyle(Palette.ink2) }
@@ -425,7 +447,7 @@ struct MacRootView: View {
 
     private func panelRow(_ item: SidebarItem, symbol: String, tint: Color, count: Int) -> some View {
         let selected = place == item
-        return Button { place = item; withAnimation(.easeOut(duration: 0.15)) { showMore = false } } label: {
+        return Button { place = item; withAnimation(Self.menuMotion) { showMore = false } } label: {
             HStack(spacing: 12) {
                 AppSymbol(symbol: symbol, size: 15)
                     .foregroundStyle(tint)
@@ -460,7 +482,7 @@ struct MacRootView: View {
                 Image(systemName: "chevron.down").font(.system(size: 10, weight: .bold)).foregroundStyle(Palette.ink2)
             }
             .padding(.horizontal, 6)
-            .frame(height: 38)
+            .frame(height: Self.barControlHeight)
             .contentShape(Rectangle())
         }
         .buttonStyle(PressableStyle(scale: 0.96))
@@ -778,5 +800,61 @@ struct ClickAwayUnfocus: ViewModifier {
                 if let monitor { NSEvent.removeMonitor(monitor) }
                 monitor = nil
             }
+    }
+}
+
+/// Moves the window's red/yellow/green buttons down so they're centred in the top bar,
+/// instead of sitting high in the corner. Re-applied whenever the window resizes or changes.
+struct TrafficLightAligner: NSViewRepresentable {
+    let barHeight: CGFloat
+
+    func makeNSView(context: Context) -> NSView {
+        let v = AlignerView()
+        v.barHeight = barHeight
+        return v
+    }
+
+    func updateNSView(_ v: NSView, context: Context) {
+        (v as? AlignerView)?.barHeight = barHeight
+        (v as? AlignerView)?.align()
+    }
+
+    final class AlignerView: NSView {
+        var barHeight: CGFloat = 60
+        private var observers: [NSObjectProtocol] = []
+
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            observers.forEach(NotificationCenter.default.removeObserver)
+            observers = []
+            guard let window else { return }
+            for name in [NSWindow.didResizeNotification, NSWindow.didEndLiveResizeNotification,
+                         NSWindow.didExitFullScreenNotification, NSWindow.didBecomeKeyNotification] {
+                observers.append(NotificationCenter.default.addObserver(forName: name, object: window, queue: .main) { [weak self] _ in
+                    self?.align()
+                })
+            }
+            DispatchQueue.main.async { self.align() }
+        }
+
+        func align() {
+            guard let window, !window.styleMask.contains(.fullScreen),
+                  let close = window.standardWindowButton(.closeButton),
+                  let container = close.superview?.superview else { return }
+            // Make the title bar area as tall as our bar, then centre each button in it.
+            var frame = container.frame
+            frame.size.height = barHeight
+            frame.origin.y = window.frame.height - barHeight
+            container.frame = frame
+            close.superview?.frame = container.bounds
+            for kind in [NSWindow.ButtonType.closeButton, .miniaturizeButton, .zoomButton] {
+                guard let b = window.standardWindowButton(kind) else { continue }
+                var f = b.frame
+                f.origin.y = (barHeight - f.height) / 2
+                b.setFrameOrigin(f.origin)
+            }
+        }
+
+        deinit { observers.forEach(NotificationCenter.default.removeObserver) }
     }
 }

@@ -75,6 +75,8 @@ struct MailList: View {
         #else
         List { rows }
             .environment(\.defaultMinListRowHeight, compact ? 26 : 44)
+            // No blue system focus ring around the list or a row; the selected email has its own outline.
+            .focusEffectDisabled()
         #endif
     }
 

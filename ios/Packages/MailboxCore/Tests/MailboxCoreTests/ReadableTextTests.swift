@@ -32,11 +32,41 @@ final class ReadableTextTests: XCTestCase {
         XCTAssertEqual(b[3], .heading("Verification code"))
         XCTAssertEqual(b[4], .code("518495"))
         XCTAssertEqual(b[5], .paragraph([.init("This code expires in 10 minutes.")]))
-        guard case .paragraph(let links) = b[6] else { return XCTFail("links paragraph") }
+        guard case .footer(let footer) = b[6], let links = footer.first else { return XCTFail("links become the small footer") }
         XCTAssertEqual(links.first?.text, "Terms")
         XCTAssertEqual(links.first?.url?.absoluteString, "https://lovable.dev/terms", "tracking parameters are removed")
         XCTAssertTrue(links.contains { $0.text == "Privacy" && $0.url != nil })
         XCTAssertFalse(b.contains { if case .paragraph(let r) = $0 { return r.contains { $0.text.contains("utm_") } }; return false })
+    }
+
+    func testSmallPrintAtTheEndBecomesOneFooter() {
+        let mail = """
+        Hi there, your project is ready to share with the world today.
+
+        Open it any time from your dashboard.
+
+        Terms ( https://lovable.dev/terms ) Privacy ( https://lovable.dev/privacy )
+
+        X ( https://x.com/lovable )
+
+        Instagram ( https://instagram.com/lovable )
+
+        LinkedIn ( https://linkedin.com/company/lovable )
+
+        Lovable Labs Incorporated 1111b South Governors Ave Dover, DE USA
+        """
+        let b = ReadableText.blocks(from: mail)
+        XCTAssertEqual(b.count, 3, "two paragraphs, then one footer")
+        guard case .footer(let lines) = b[2] else { return XCTFail("footer") }
+        XCTAssertEqual(lines.count, 2, "all the links on one line, then the address")
+        XCTAssertEqual(lines[0].filter { $0.url != nil }.map(\.text), ["Terms", "Privacy", "X", "Instagram", "LinkedIn"])
+        XCTAssertEqual(lines[1].map(\.text).joined(), "Lovable Labs Incorporated 1111b South Governors Ave Dover, DE USA")
+    }
+
+    func testOrdinaryLastParagraphIsNotAFooter() {
+        let b = ReadableText.blocks(from: "Are you free on Thursday?\n\nLet me know by tonight so I can book the table.")
+        XCTAssertEqual(b.count, 2)
+        if case .footer = b[1] { XCTFail("a normal sentence is not small print") }
     }
 
     func testBareLinksShowShortAndListsStayLists() {

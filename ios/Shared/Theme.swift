@@ -452,9 +452,10 @@ struct StaggeredAppear: ViewModifier {
     func body(content: Content) -> some View {
         content
             .opacity(shown ? 1 : 0)
-            .offset(y: shown || reduceMotion ? 0 : 8)
+            .offset(y: shown || reduceMotion ? 0 : 6)
             .onAppear {
-                withAnimation(.spring(response: 0.42, dampingFraction: 0.86).delay(Double(index) * 0.035)) { shown = true }
+                // A plain ease-out (no spring), so items glide in and settle without bouncing.
+                withAnimation(.easeOut(duration: 0.32).delay(0.06 + Double(index) * 0.03)) { shown = true }
             }
     }
 }
