@@ -402,6 +402,31 @@ struct SecureOrPlainCodeField: View {
     }
 }
 
+/// One numbered reason in the help sheet, with its fix underneath.
+private struct HelpReason<Action: View>: View {
+    let number: Int
+    let title: String
+    let detail: String
+    @ViewBuilder let action: () -> Action
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 14) {
+            Text("\(number)")
+                .font(.system(size: 13, weight: .bold))
+                .foregroundStyle(Palette.ink)
+                .frame(width: 26, height: 26)
+                .background(Color.white.opacity(0.85), in: Circle())
+                .overlay(Circle().strokeBorder(Palette.hairline))
+            VStack(alignment: .leading, spacing: 8) {
+                Text(title).font(.system(size: 17, weight: .semibold)).foregroundStyle(Palette.ink)
+                Text(detail).font(.system(size: 15)).foregroundStyle(Palette.ink2)
+                    .fixedSize(horizontal: false, vertical: true)
+                action().padding(.top, 4)
+            }
+        }
+    }
+}
+
 /// Short help, only for people who need it.
 struct CodeHelpSheet: View {
     let provider: MailProvider
@@ -414,26 +439,43 @@ struct CodeHelpSheet: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 22) {
                     if provider == .gmail {
-                        Text("Google only shows the code page once 2-Step Verification is on.")
-                            .font(.system(size: 17)).foregroundStyle(Palette.ink)
+                        Text("If Google says “The setting you are looking for is not available for your account”, it’s usually one of these.")
+                            .font(.system(size: 16)).foregroundStyle(Palette.ink2)
                             .fixedSize(horizontal: false, vertical: true)
-                        if let url = provider.appPasswordSteps.first.flatMap({ provider.url(for: $0, email: email) }) {
-                            Button { open(url) } label: {
-                                HStack(spacing: 10) {
-                                    Text("Turn on 2-Step Verification")
-                                    Image(systemName: "arrow.up.right").font(.system(size: 14, weight: .bold))
+                        HelpReason(number: 1,
+                                   title: "Google opened a different account",
+                                   detail: "Your browser may be signed into another Google account, like a work one. Sign in as \(email.isEmpty ? "the account you’re connecting" : email) and the code page opens for it.") {
+                            if let url = provider.appPasswordSteps.last.flatMap({ provider.url(for: $0, email: email) }) {
+                                Button { open(url) } label: {
+                                    HStack(spacing: 10) {
+                                        Text(email.isEmpty ? "Choose the right account" : "Sign in as \(email)")
+                                            .lineLimit(1).truncationMode(.middle)
+                                        Image(systemName: "arrow.up.right").font(.system(size: 14, weight: .bold))
+                                    }
                                 }
+                                .buttonStyle(PillButtonStyle(kind: .primary))
                             }
-                            .buttonStyle(PillButtonStyle(kind: .primary))
                         }
-                        Text("Then come back and tap “Get code from Google” again. If Google shows a different account, switch to \(email.isEmpty ? "the one you’re connecting" : email) in the top corner.")
-                            .font(.system(size: 15)).foregroundStyle(Palette.ink2)
+                        HelpReason(number: 2,
+                                   title: "2-Step Verification is off",
+                                   detail: "Google only shows the code page once it’s on. Turn it on, then come back and get your code.") {
+                            if let url = provider.appPasswordSteps.first.flatMap({ provider.url(for: $0, email: email) }) {
+                                Button { open(url) } label: {
+                                    HStack(spacing: 10) {
+                                        Text("Turn on 2-Step Verification")
+                                        Image(systemName: "arrow.up.right").font(.system(size: 14, weight: .bold))
+                                    }
+                                }
+                                .buttonStyle(PillButtonStyle(kind: .secondary))
+                            }
+                        }
                         VStack(alignment: .leading, spacing: 8) {
                             Text("Still not available?").font(.system(size: 15, weight: .semibold)).foregroundStyle(Palette.ink)
                             Text("Work and school accounts may have codes switched off by whoever runs your email. Accounts that only use security keys need another 2-Step method, like your phone, first.")
                                 .font(.system(size: 15)).foregroundStyle(Palette.ink2)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
+                        .padding(.leading, 40)
                     } else if let step = provider.appPasswordSteps.last {
                         Text(step.detail)
                             .font(.system(size: 17)).foregroundStyle(Palette.ink)
