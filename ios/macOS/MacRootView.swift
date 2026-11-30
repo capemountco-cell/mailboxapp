@@ -75,7 +75,8 @@ struct MacRootView: View {
     @State private var showAccountPanel = false
     @FocusState private var searchFocused: Bool
 
-    private let tabs: [MailFolder] = [.inbox, .later, .noise, .archive, .sent]
+    /// Later · Inbox · Sent sit in the bar (Inbox in the middle of the window); Noise and Archive live in More.
+    private let tabs: [MailFolder] = [.later, .inbox, .sent]
 
     var body: some View {
         @Bindable var model = model
@@ -224,11 +225,21 @@ struct MacRootView: View {
     static let barControlHeight: CGFloat = 34
 
     private var tabBar: some View {
+        // Inbox is pinned to the exact centre of the window: Later fills in to its left,
+        // Sent and More to its right.
         HStack(spacing: 2) {
-            ForEach(tabs, id: \.self) { f in
-                tab(.folder(f), count: tabCount(f), highlightCount: f == .inbox)
+            HStack(spacing: 2) {
+                Spacer(minLength: 0)
+                tab(.folder(.later), count: tabCount(.later), highlightCount: false)
             }
-            moreButton
+            .frame(maxWidth: .infinity)
+            tab(.folder(.inbox), count: tabCount(.inbox), highlightCount: true)
+            HStack(spacing: 2) {
+                tab(.folder(.sent), count: tabCount(.sent), highlightCount: false)
+                moreButton
+                Spacer(minLength: 0)
+            }
+            .frame(maxWidth: .infinity)
         }
     }
 
@@ -330,9 +341,11 @@ struct MacRootView: View {
             VStack(alignment: .leading, spacing: 14) {
                 Text("Folders").font(.system(size: 12, weight: .medium)).foregroundStyle(Palette.ink2)
                     .padding(.bottom, 2).staggered(0)
-                bigLink(.drafts, count: model.drafts.count).staggered(1)
-                bigLink(.folder(.spam), count: model.count(.spam)).staggered(2)
-                bigLink(.folder(.trash), count: 0).staggered(3)
+                bigLink(.folder(.noise), count: model.count(.noise)).staggered(1)
+                bigLink(.folder(.archive), count: 0).staggered(2)
+                bigLink(.drafts, count: model.drafts.count).staggered(3)
+                bigLink(.folder(.spam), count: model.count(.spam)).staggered(4)
+                bigLink(.folder(.trash), count: 0).staggered(5)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             VStack(alignment: .leading, spacing: 14) {

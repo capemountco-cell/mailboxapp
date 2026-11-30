@@ -101,22 +101,14 @@ function MacWindow() {
             ⌘N
           </span>
         </span>
-        <span className="flex flex-1 justify-center gap-1 text-[12.5px]">
+        <span className="flex flex-1 items-center justify-center gap-1 text-[12.5px]">
+          <span className="hidden px-2.5 py-1.5 text-[#3C4749] sm:inline">Later</span>
           <span className="flex items-center gap-1.5 rounded-[7px] bg-[#4A5560] px-3 py-1.5 font-semibold text-white">
             Inbox
             <span className="rounded-[5px] bg-white/25 px-1.5 text-[10.5px] font-bold">13</span>
           </span>
-          {[
-            ["Later", ""],
-            ["Noise", "111"],
-            ["Archive", ""],
-            ["Sent", ""],
-            ["More ⌄", ""],
-          ].map(([t, n]) => (
-            <span key={t} className="hidden px-2.5 py-1.5 text-[#3C4749] sm:inline">
-              {t} {n && <span className="text-[11px] text-[#4A5557]">{n}</span>}
-            </span>
-          ))}
+          <span className="hidden px-2.5 py-1.5 text-[#3C4749] sm:inline">Sent</span>
+          <span className="hidden px-2.5 py-1.5 text-[#3C4749] sm:inline">More ⌄</span>
         </span>
         <span className="flex items-center gap-1.5">
           <svg width="16" height="16" viewBox="0 0 20 20" aria-hidden>
