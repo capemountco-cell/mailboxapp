@@ -1003,6 +1003,7 @@ function PlanCard({
   price,
   unit,
   cta,
+  href,
   features,
   featured,
 }: {
@@ -1011,12 +1012,14 @@ function PlanCard({
   price: string;
   unit: string;
   cta: string;
+  /** Free downloads the Mac app; paid plans open Stripe checkout. */
+  href: string;
   features: string[];
   featured?: boolean;
 }) {
   return (
     <div
-      className={`overflow-hidden rounded-[14px] border ${featured ? "border-[#4A5560] bg-white shadow-[0_30px_80px_-24px_rgba(10,40,90,0.22)]" : "border-[#E4E6E6] bg-white"}`}
+      className={`overflow-hidden rounded-[14px] border ${featured ? "border-[#111617] bg-white shadow-[0_30px_80px_-24px_rgba(10,40,90,0.22)]" : "border-[#E4E6E6] bg-white"}`}
     >
       <div
         className="flex flex-col gap-1 px-[22px] pb-0 pt-5"
@@ -1031,8 +1034,8 @@ function PlanCard({
             <span className="text-sm font-normal text-[#5B6669]"> {unit}</span>
           </span>
           <a
-            href="#get"
-            className={`flex h-11 items-center justify-center rounded-[10px] text-[14.5px] font-medium ${featured ? "bg-[#4A5560] text-white hover:bg-[#3E4852]" : "border border-[#D5DCDC] bg-white/70 hover:bg-white"}`}
+            href={href}
+            className="flex h-11 items-center justify-center rounded-[10px] bg-[#111617] text-[14.5px] font-medium text-white hover:bg-[#263032]"
           >
             {cta}
           </a>
@@ -1093,12 +1096,12 @@ function Pricing() {
             role="tab"
             aria-selected={yearly === y}
             onClick={() => setYearly(y)}
-            className={`h-10 rounded-[9px] px-[18px] text-sm font-medium ${yearly === y ? "bg-[#4A5560] text-white" : "text-[#5B6669]"}`}
+            className={`h-10 rounded-[9px] px-[18px] text-sm font-medium ${yearly === y ? "bg-[#111617] text-white" : "text-[#5B6669]"}`}
           >
             {label}
           </button>
         ))}
-        <span className="absolute -right-3.5 -top-3 flex h-[22px] items-center rounded-full bg-[#4A5560] px-2 text-[11px] font-semibold text-white">
+        <span className="absolute -right-3.5 -top-3 flex h-[22px] items-center rounded-full bg-[#111617] px-2 text-[11px] font-semibold text-white">
           Save 16%
         </span>
       </div>
@@ -1109,7 +1112,8 @@ function Pricing() {
           blurb="For anyone who wants a clean inbox without paying a thing."
           price="$0"
           unit="/ forever"
-          cta="Get Mailbox"
+          cta="Download for Mac"
+          href="/download"
           features={[
             "Spam and Noise filtering",
             "One email account",
@@ -1124,6 +1128,7 @@ function Pricing() {
           price={yearly ? "$9.99" : "$0.99"}
           unit={yearly ? "/ year" : "/ month"}
           cta="Start 3-day free trial"
+          href={`/api/checkout?plan=${yearly ? "yearly" : "monthly"}`}
           features={[
             "Everything in Free",
             "Unlimited accounts and summaries",
@@ -1138,6 +1143,7 @@ function Pricing() {
           price="$19.99"
           unit="/ once"
           cta="Buy Lifetime"
+          href="/api/checkout?plan=lifetime"
           features={["Everything in Premium", "No subscription", "All future updates"]}
         />
       </div>

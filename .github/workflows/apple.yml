@@ -13,6 +13,9 @@ jobs:
     name: Test & build (iOS + Mac)
     runs-on: macos-15
     timeout-minutes: 45
+    # Needed only to publish the Mac app as a GitHub release from main.
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v4
 
@@ -98,6 +101,21 @@ jobs:
           name: Mailbox-mac-dmg
           path: ios/Mailbox.dmg
           if-no-files-found: error
+
+      # The website's /download link always serves the newest release's Mailbox.dmg.
+      - name: Publish the Mac app as the latest release (main only)
+        if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+        working-directory: ios
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="mac-build-${{ github.run_number }}"
+          gh release create "$tag" Mailbox.dmg \
+            --repo "${{ github.repository }}" \
+            --target "${{ github.sha }}" \
+            --title "Mailbox for Mac — build ${{ github.run_number }}" \
+            --notes "The newest Mac build from main." \
+            --latest
 
       - name: Upload Mac app
         uses: actions/upload-artifact@v4
