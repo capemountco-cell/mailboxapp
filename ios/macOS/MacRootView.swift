@@ -670,8 +670,7 @@ struct MacRootView: View {
         .padding(.horizontal, 14)
         .frame(height: 40)
         .background(Color.white.opacity(0.75), in: RoundedRectangle(cornerRadius: 5, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 5, style: .continuous)
-            .strokeBorder(searchFocused ? Palette.blue : Palette.hairline, lineWidth: 1))
+        .focusOutline(searchFocused, radius: 5)
         .background {
             Button("") { searchFocused = true }
                 .keyboardShortcut("k", modifiers: .command)

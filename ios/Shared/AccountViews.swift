@@ -432,6 +432,7 @@ struct InputField: View {
     let title: String
     @Binding var text: String
     let kind: Kind
+    @FocusState private var fieldFocused: Bool
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -454,8 +455,9 @@ struct InputField: View {
             .autocorrectionDisabled(kind != .name)
             .padding(.horizontal, 16)
             .frame(minHeight: 54)
+            .focused($fieldFocused)
             .background(Palette.paper, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 7, style: .continuous).strokeBorder(Palette.hairline))
+            .focusOutline(fieldFocused, radius: 7)
         }
     }
 }

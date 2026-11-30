@@ -272,7 +272,7 @@ struct RootView: View {
                 .padding(.trailing, search.isEmpty ? 16 : 4)
                 .frame(height: 48)
                 .background(searching ? Color.white : Palette.ink.opacity(0.05), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-                .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(searching ? Palette.ink : .clear, lineWidth: 1.5))
+                .focusOutline(searching, rest: .clear)
                 if searching {
                     Button { endSearch() } label: {
                         Image(systemName: "xmark")
