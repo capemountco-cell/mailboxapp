@@ -470,6 +470,7 @@ struct SettingsView: View {
     @AppStorage("showOriginalDesign") private var showOriginalDesign = false
     @AppStorage(OfflineLine.key) private var showOffline = false
     @AppStorage("showRowIcons") private var showRowIcons = false
+    @AppStorage(SummaryAutoOpen.key) private var summaryAutoOpen = SummaryAutoOpen.off.rawValue
     @State private var showPlans = false
     @State private var plansPreview: BackgroundTheme?
     @State private var showAdd = false
@@ -517,6 +518,19 @@ struct SettingsView: View {
                         }
                     }
                     .tint(Palette.blue)
+                    Divider().overlay(Palette.hairline).padding(.vertical, 6)
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("Open summaries automatically").font(.system(.body, weight: .semibold)).foregroundStyle(Palette.ink)
+                        Text("Show the one-line summary already open when you read these emails. Otherwise tap Summary to see it.")
+                            .font(.system(.footnote)).foregroundStyle(Palette.ink2)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    Picker("Open summaries automatically", selection: $summaryAutoOpen) {
+                        ForEach(SummaryAutoOpen.allCases) { Text($0.title).tag($0.rawValue) }
+                    }
+                    .pickerStyle(.segmented)
+                    .labelsHidden()
+                    .disabled(!model.smartSorting)
                 }
 
                 section("Filtering") {

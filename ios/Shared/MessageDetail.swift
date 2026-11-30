@@ -116,7 +116,7 @@ struct MessageDetail: View {
                     }
                     .padding(.top, 16)
                     if let gist = m.gist, m.folder != .spam {
-                        SummaryToggle(gist: gist).id(m.id).padding(.top, 20)
+                        SummaryToggle(gist: gist, message: m).id(m.id).padding(.top, 20)
                     }
                     bodyView(m).padding(.top, 24)
                     if m.folder != .spam {
@@ -347,7 +347,7 @@ struct MessageDetail: View {
                 }
                 .padding(.top, 16)
                 if let gist = message.gist, message.folder != .spam {
-                    SummaryToggle(gist: gist).id(message.id).padding(.top, 4)
+                    SummaryToggle(gist: gist, message: message).id(message.id).padding(.top, 4)
                 }
                 bodyView(message).padding(.top, 20)
                 if !replies.isEmpty { quickReplies(message).padding(.top, 24) }
@@ -826,9 +826,40 @@ final class LinkOpener: NSObject, WKNavigationDelegate {
 
 /// The email's short summary. Off by default: a small outlined "Summary" button.
 /// Tap it and the summary opens in place inside a no-fill outlined box; "Hide" closes it.
+/// When summaries open on their own (Settings › Smart sorting). Off by default: tap Summary to see one.
+enum SummaryAutoOpen: String, CaseIterable, Identifiable {
+    case off, important, inbox, all
+    static let key = "summaryAutoOpen"
+    var id: String { rawValue }
+    var title: String {
+        switch self {
+        case .off: return "Off"
+        case .important: return "Important"
+        case .inbox: return "Inbox"
+        case .all: return "All"
+        }
+    }
+    static var current: SummaryAutoOpen {
+        SummaryAutoOpen(rawValue: UserDefaults.standard.string(forKey: key) ?? "") ?? .off
+    }
+    func applies(to m: MailMessage) -> Bool {
+        switch self {
+        case .off: return false
+        case .important: return m.category == .important || m.isFlagged
+        case .inbox: return m.folder == .inbox
+        case .all: return true
+        }
+    }
+}
+
 struct SummaryToggle: View {
     let gist: String
-    @State private var open = false
+    @State private var open: Bool
+
+    init(gist: String, message: MailMessage? = nil) {
+        self.gist = gist
+        _open = State(initialValue: message.map { SummaryAutoOpen.current.applies(to: $0) } ?? false)
+    }
 
     private var outline: Color { Palette.hairlineStrong }
 
