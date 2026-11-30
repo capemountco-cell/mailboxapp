@@ -231,24 +231,24 @@ struct SmallActionStyle: ButtonStyle {
 struct RowTextAction: ButtonStyle {
     var strong = false
     func makeBody(configuration: Configuration) -> some View {
-        Body(configuration: configuration, strong: strong)
+        RowTextActionLabel(configuration: configuration, strong: strong)
     }
+}
 
-    private struct Body: View {
-        let configuration: ButtonStyleConfiguration
-        let strong: Bool
-        @State private var hover = false
-        var body: some View {
-            configuration.label
-                .font(.system(size: 12.5, weight: strong ? .semibold : .medium))
-                .lineLimit(1)
-                .fixedSize()
-                .foregroundStyle(strong || hover ? Palette.ink : Palette.ink2)
-                .frame(minHeight: 24)
-                .contentShape(Rectangle())
-                .opacity(configuration.isPressed ? 0.5 : 1)
-                .onHover { hover = $0 }
-        }
+private struct RowTextActionLabel: View {
+    let configuration: ButtonStyleConfiguration
+    let strong: Bool
+    @State private var hover = false
+    var body: some View {
+        configuration.label
+            .font(.system(size: 12.5, weight: strong ? .semibold : .medium))
+            .lineLimit(1)
+            .fixedSize()
+            .foregroundStyle(strong || hover ? Palette.ink : Palette.ink2)
+            .frame(minHeight: 24)
+            .contentShape(Rectangle())
+            .opacity(configuration.isPressed ? 0.5 : 1)
+            .onHover { hover = $0 }
     }
 }
 
