@@ -87,6 +87,8 @@ struct AddAccountView: View {
     @State private var working = false
     @State private var problem: String?
     @State private var showHelp = false
+    /// Step 1: your email. Step 2: paste the code (or password and servers).
+    @State private var step = 1
 
     private var check: AppPasswordCheck { provider.checkAppPassword(password) }
     private var canConnect: Bool {
@@ -99,72 +101,17 @@ struct AddAccountView: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
-                    Text(provider == .other ? "Connect your email" : "Connect \(provider.title)")
-                        .font(.system(size: 32, weight: .bold))
-                        .tracking(-0.7)
-                        .foregroundStyle(Palette.ink)
-                    promise
-                        .padding(.top, 10)
-
-                    InputField(title: "Email", text: $email, kind: .email)
-                        .padding(.top, 36)
-                        .onChange(of: email) { _, newValue in
-                            let guess = MailProvider.detect(email: newValue)
-                            if guess != .other { provider = guess }
-                        }
-
-                    if email.contains("@"), detected == .other {
-                        providerPicker.padding(.top, 12)
-                    }
-
-                    if let codeURL {
-                        Button { openURL(codeURL) } label: {
-                            HStack(spacing: 10) {
-                                Text("Get code from \(provider.companyName)")
-                                Image(systemName: "arrow.up.right").font(.system(size: 14, weight: .bold))
-                            }
-                        }
-                        .buttonStyle(PillButtonStyle(kind: check == .looksRight ? .secondary : .primary))
-                        .padding(.top, 24)
-                    }
-
-                    codeField.padding(.top, 24)
-
-                    if provider == .other { serverFields.padding(.top, 24) }
-
-                    if let problem {
-                        Label(problem, systemImage: "exclamationmark.triangle.fill")
-                            .font(.system(.subheadline, weight: .medium))
-                            .foregroundStyle(Palette.trash)
-                            .fixedSize(horizontal: false, vertical: true)
-                            .padding(.top, 20)
-                    }
-
-                    Button { Task { await connect() } } label: {
-                        if working {
-                            HStack(spacing: 10) { ProgressView().tint(Palette.cream); Text("Connecting…") }
-                        } else {
-                            Text("Connect")
-                        }
-                    }
-                    .buttonStyle(PillButtonStyle(kind: .primary))
-                    .disabled(!canConnect)
-                    .opacity(canConnect || working ? 1 : 0.4)
-                    .padding(.top, 36)
-
-                    if !provider.appPasswordSteps.isEmpty {
-                        Button(provider == .gmail ? "Google says “not available”?" : "Need help with the code?") { showHelp = true }
-                            .font(.system(size: 15))
-                            .foregroundStyle(Palette.ink2)
-                            .buttonStyle(.plain)
-                            .frame(maxWidth: .infinity, minHeight: 44)
-                            .padding(.top, 8)
-                    }
+                    Text("Step \(step) of 2")
+                        .font(.system(size: 12.5, weight: .semibold))
+                        .foregroundStyle(Palette.ink2)
+                        .padding(.bottom, 8)
+                    if step == 1 { stepOne } else { stepTwo }
                 }
                 .padding(.horizontal, 24)
                 .padding(.vertical, 28)
                 .frame(maxWidth: 520)
                 .frame(maxWidth: .infinity)
+                .animation(.easeOut(duration: 0.22), value: step)
             }
             .background(Palette.chrome)
             .toolbar {
@@ -177,8 +124,121 @@ struct AddAccountView: View {
             }
         }
         #if os(macOS)
-        .frame(width: 500, height: 680)
+        .frame(width: 500, height: provider == .other && step == 2 ? 640 : 460)
         #endif
+    }
+
+    /// Step 1 — just your email, then one button that opens the provider's code page and moves on.
+    @ViewBuilder private var stepOne: some View {
+        Text(provider == .other ? "Connect your email" : "Connect \(provider.title)")
+            .font(.system(size: 30, weight: .bold))
+            .tracking(-0.7)
+            .foregroundStyle(Palette.ink)
+        promise.padding(.top, 10)
+
+        InputField(title: "Email", text: $email, kind: .email)
+            .padding(.top, 28)
+            .onChange(of: email) { _, newValue in
+                let guess = MailProvider.detect(email: newValue)
+                if guess != .other { provider = guess }
+            }
+            .onSubmit { goToStepTwo() }
+
+        if email.contains("@"), detected == .other {
+            providerPicker.padding(.top, 12)
+        }
+
+        Button { goToStepTwo() } label: {
+            HStack(spacing: 10) {
+                if codeURL != nil {
+                    Text("Get code from \(provider.companyName)")
+                    Image(systemName: "arrow.up.right").font(.system(size: 14, weight: .bold))
+                } else {
+                    Text("Continue")
+                }
+            }
+        }
+        .buttonStyle(PillButtonStyle(kind: .primary))
+        .disabled(!email.contains("@"))
+        .opacity(email.contains("@") ? 1 : 0.4)
+        .padding(.top, 24)
+    }
+
+    /// Step 2 — paste the code. The email sits on top with "Change" to go back.
+    @ViewBuilder private var stepTwo: some View {
+        Button { step = 1; problem = nil } label: {
+            HStack(spacing: 8) {
+                Image(systemName: "chevron.left").font(.system(size: 12, weight: .bold))
+                Text(email).lineLimit(1).truncationMode(.middle)
+                Text("Change").foregroundStyle(Palette.ink2)
+            }
+            .font(.system(size: 14, weight: .medium))
+            .foregroundStyle(Palette.ink)
+            .padding(.horizontal, 12)
+            .frame(height: 34)
+            .background(Color.white.opacity(0.8), in: Capsule())
+            .overlay(Capsule().strokeBorder(Palette.hairline))
+            .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Change email, currently \(email)")
+
+        Text(provider == .other ? "Sign in" : "Paste your code")
+            .font(.system(size: 30, weight: .bold))
+            .tracking(-0.7)
+            .foregroundStyle(Palette.ink)
+            .padding(.top, 18)
+        Text(provider == .other
+             ? "Your password, and your provider’s server names."
+             : "Copy the code on \(provider.companyName)’s page and paste it below.")
+            .font(.system(size: 16))
+            .foregroundStyle(Palette.ink2)
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.top, 6)
+
+        codeField.padding(.top, 22)
+
+        if provider == .other { serverFields.padding(.top, 20) }
+
+        if let problem {
+            Label(problem, systemImage: "exclamationmark.triangle.fill")
+                .font(.system(.subheadline, weight: .medium))
+                .foregroundStyle(Palette.trash)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.top, 16)
+        }
+
+        Button { Task { await connect() } } label: {
+            if working {
+                HStack(spacing: 10) { ProgressView().tint(Palette.cream); Text("Connecting…") }
+            } else {
+                Text("Connect")
+            }
+        }
+        .buttonStyle(PillButtonStyle(kind: .primary))
+        .disabled(!canConnect)
+        .opacity(canConnect || working ? 1 : 0.4)
+        .padding(.top, 24)
+
+        if let codeURL {
+            HStack(spacing: 18) {
+                Button("Open \(provider.companyName)’s page again") { openURL(codeURL) }
+                if !provider.appPasswordSteps.isEmpty {
+                    Button(provider == .gmail ? "“Not available”?" : "Need help?") { showHelp = true }
+                }
+            }
+            .font(.system(size: 14))
+            .foregroundStyle(Palette.ink2)
+            .buttonStyle(.plain)
+            .frame(maxWidth: .infinity, minHeight: 44)
+            .padding(.top, 6)
+        }
+    }
+
+    private func goToStepTwo() {
+        guard email.contains("@") else { return }
+        if let codeURL { openURL(codeURL) }
+        step = 2
     }
 
     private var promise: some View {
@@ -234,15 +294,18 @@ struct AddAccountView: View {
                 .labelStyle(.titleOnly)
                 .buttonBorderShape(.capsule)
                 .tint(Palette.ink)
+                #else
+                Button("Paste") {
+                    if let s = NSPasteboard.general.string(forType: .string) {
+                        password = s.trimmingCharacters(in: .whitespacesAndNewlines)
+                    }
+                }
+                .buttonStyle(PillButtonStyle(kind: .secondary, fullWidth: false))
+                .fixedSize()
                 #endif
             }
             codeStatus
-            if provider.appPasswordShape != nil, check != .looksRight {
-                Text("Tip: copy the code on Google’s page and paste it here — typing it can mix up look-alike letters.")
-                    .font(.system(size: 13))
-                    .foregroundStyle(Palette.ink2)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
+
         }
     }
 
@@ -668,6 +731,8 @@ struct SettingsView: View {
                         .tint(Palette.blue)
                     }
                 }
+
+                section("Notifications") { NotificationSettingsRow() }
 
                 ruleSection("Always in Inbox", senders: model.inboxSenders, empty: "Senders you say yes to appear here.")
                 ruleSection("Always in Noise", senders: model.noiseSenders, empty: "Senders you send to Noise or unsubscribe from appear here.")

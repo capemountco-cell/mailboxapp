@@ -29,11 +29,14 @@ export function Logo({ light = false }: { light?: boolean }) {
         height={28}
         className="h-7 w-7 rounded-[7px] ring-1 ring-black/10"
       />
-      <span
-        className={`text-[17px] font-semibold tracking-[-0.02em] ${light ? "text-white" : "text-[#111617]"}`}
-      >
-        Mailbox
-      </span>
+      {/* The Mailbox wordmark (black SVG; inverted to white on dark backgrounds). */}
+      <img
+        src="/wordmark.svg"
+        alt="Mailbox"
+        width={80}
+        height={18}
+        className={`h-[16px] w-auto ${light ? "invert" : ""}`}
+      />
     </span>
   );
 }
@@ -65,7 +68,7 @@ export function SiteHeader({ tone = "dark" }: { tone?: "dark" | "light" }) {
           </a>
         </nav>
         <a
-          href="/#get"
+          href="/#pricing"
           className={`inline-flex h-10 items-center rounded-md px-4 text-sm font-medium sm:px-[18px] ${onDark ? "bg-white text-[#111617] hover:bg-white/90" : "bg-[#111617] text-white hover:bg-[#263032]"}`}
         >
           Get Mailbox

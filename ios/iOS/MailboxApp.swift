@@ -9,6 +9,8 @@ struct MailboxApp: App {
 
     static let refreshTaskID = "co.capemount.mailbox.refresh"
 
+    init() { NotificationRouter.shared.install() }
+
     var body: some Scene {
         WindowGroup {
             Group {

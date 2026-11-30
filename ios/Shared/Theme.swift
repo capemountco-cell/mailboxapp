@@ -697,7 +697,7 @@ struct PillButtonStyle: ButtonStyle {
 
     @ViewBuilder private var background: some View {
         switch kind {
-        case .primary: Palette.ink
+        case .primary: AccentFill(radius: 8)   // the theme's colour, like every main button
         case .secondary: Palette.raised
         case .hot: Palette.hot
         case .destructive: Palette.trash

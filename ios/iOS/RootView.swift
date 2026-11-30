@@ -94,6 +94,10 @@ struct RootView: View {
         .sheet(item: $snoozing) { SnoozePicker(message: $0).dismissOnOutsideClick() }
         .sheet(item: $draft) { ComposeView(draft: $0).dismissOnOutsideClick() }
         .sheet(isPresented: $showSettings) { NavigationStack { SettingsView().toolbar { doneButton } }.dismissOnOutsideClick() }
+        .onReceive(NotificationCenter.default.publisher(for: .mailboxOpenMessage)) { note in
+            // A tapped notification opens that email.
+            if let id = note.object as? String, model.message(id: id) != nil { path = [id] }
+        }
         .sheet(isPresented: $model.showNotificationPrimer) { NotificationPrimer().dismissOnOutsideClick() }
         .sheet(isPresented: $showPlans) { PlansSheet().dismissOnOutsideClick() }
         .sheet(isPresented: $showAddAccount) { AddAccountView().dismissOnOutsideClick() }
