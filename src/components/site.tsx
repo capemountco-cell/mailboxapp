@@ -20,24 +20,15 @@ export function Eyebrow({ children }: { children: ReactNode }) {
 export function Logo({ light = false }: { light?: boolean }) {
   return (
     <span className="flex items-center gap-2.5">
-      <span
+      {/* The app icon: grey gradient with the black envelope running off the right edge. */}
+      <img
+        src="/logo-mark.png"
+        alt=""
         aria-hidden
-        className={`flex h-7 w-7 items-center justify-center rounded-lg ${light ? "bg-white/15" : "bg-[#111617]"}`}
-      >
-        <svg
-          width="16"
-          height="16"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="#fff"
-          strokeWidth="2"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        >
-          <path d="M3 13l2.5-8h13L21 13v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
-          <path d="M3 13h5l1.5 2.5h5L16 13h5" />
-        </svg>
-      </span>
+        width={28}
+        height={28}
+        className="h-7 w-7 rounded-[7px] ring-1 ring-black/10"
+      />
       <span
         className={`text-[17px] font-semibold tracking-[-0.02em] ${light ? "text-white" : "text-[#111617]"}`}
       >
@@ -47,35 +38,35 @@ export function Logo({ light = false }: { light?: boolean }) {
   );
 }
 
-export function SiteHeader() {
+export function SiteHeader({ tone = "dark" }: { tone?: "dark" | "light" }) {
+  const onDark = tone === "dark";
+  const link = onDark ? "text-white/75 hover:text-white" : "text-[#4A5557] hover:text-[#111617]";
   return (
-    <div className="sticky top-0 z-30 mx-auto max-w-[1240px] px-4 pt-4 sm:px-6">
-      <header
-        className={`flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-lg border border-white/10 bg-[#111617]/95 py-2.5 pl-5 pr-2.5 text-white shadow-[0_8px_24px_rgba(0,0,0,0.18)] backdrop-blur`}
-      >
+    <div className="relative z-30 mx-auto max-w-[1240px] px-4 pt-4 sm:px-6">
+      <header className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-2.5">
         <Link to="/" className="flex min-h-10 items-center" aria-label="Mailbox home">
-          <Logo light />
+          <Logo light={onDark} />
         </Link>
         <nav
           aria-label="Main"
-          className="order-3 flex w-full gap-6 pb-1 text-[14.5px] text-white/75 sm:order-none sm:w-auto sm:pb-0 sm:gap-7"
+          className="order-3 flex w-full gap-6 pb-1 text-[14.5px] sm:order-none sm:w-auto sm:gap-7 sm:pb-0"
         >
-          <a href="/#features" className="hover:text-white">
+          <a href="/#features" className={link}>
             Features
           </a>
-          <a href="/#privacy" className="hover:text-white">
+          <a href="/#privacy" className={link}>
             Privacy
           </a>
-          <a href="/#pricing" className="hover:text-white">
+          <a href="/#pricing" className={link}>
             Pricing
           </a>
-          <a href="/#faq" className="hover:text-white">
+          <a href="/#faq" className={link}>
             FAQ
           </a>
         </nav>
         <a
           href="/#get"
-          className="inline-flex h-10 items-center rounded-md bg-white px-[18px] text-sm font-medium text-[#111617] hover:bg-white/90"
+          className={`inline-flex h-10 items-center rounded-md px-[18px] text-sm font-medium ${onDark ? "bg-white text-[#111617] hover:bg-white/90" : "bg-[#111617] text-white hover:bg-[#263032]"}`}
         >
           Get Mailbox
         </a>
