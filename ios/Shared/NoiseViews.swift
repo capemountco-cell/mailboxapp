@@ -32,10 +32,11 @@ struct NoiseView: View {
                             .font(.system(size: 14, weight: .semibold))
                             .lineLimit(1)
                             .fixedSize()
-                            .foregroundStyle(Palette.cream)
-                            .padding(.horizontal, 16)
-                            .frame(height: 40)
-                            .background(Palette.ink, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                            .foregroundStyle(Palette.ink)
+                            .padding(.horizontal, 14)
+                            .frame(height: 34)
+                            .background(Color.white, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                            .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(Palette.hairlineStrong))
                     }
                     .buttonStyle(.plain)
                     .disabled(total == 0)
@@ -46,9 +47,10 @@ struct NoiseView: View {
                             .lineLimit(1)
                             .fixedSize()
                             .foregroundStyle(Palette.ink)
-                            .padding(.horizontal, 16)
-                            .frame(height: 40)
-                            .background(Palette.sunk, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                            .padding(.horizontal, 14)
+                            .frame(height: 34)
+                            .background(Color.white, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                            .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(Palette.hairlineStrong))
                     }
                     .buttonStyle(.plain)
                     Spacer()
@@ -80,10 +82,10 @@ struct NoiseView: View {
                 if groups.isEmpty {
                     EmptyState(folder: .noise).padding(.top, 40)
                 } else {
-                    ForEach(groups) { g in
-                        group(g)
-                        Rectangle().fill(Palette.hairline).frame(height: 1).padding(.leading, Metrics.gutter + 48)
+                    VStack(spacing: 0) {
+                        ForEach(groups) { g in group(g) }
                     }
+                    .padding(.top, 4)
                 }
             }
             .padding(.bottom, 12)
@@ -113,50 +115,84 @@ struct NoiseView: View {
         .accessibilityAddTraits(selected ? .isSelected : [])
     }
 
-    /// A flat row per sender (no card): name, count, latest subject, then small text actions.
+    /// One line per sender, set like the inbox's rows: mark · count · sender · latest subject.
+    /// The actions sit at the end of the line on the Mac and in a small menu on iPhone.
     private func group(_ g: MailboxModel.SenderGroup) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
+        HStack(spacing: 8) {
             Button { onOpen(g.latest) } label: {
-                HStack(alignment: .top, spacing: 12) {
-                    Avatar(address: g.latest.from, size: 36)
-                    VStack(alignment: .leading, spacing: 2) {
-                        HStack(alignment: .firstTextBaseline) {
-                            Text(g.name).font(.system(size: 16, weight: g.unread > 0 ? .bold : .medium))
-                                .foregroundStyle(Palette.ink).lineLimit(1)
-                            Spacer()
-                            Text(g.count == 1 ? "1 email" : "\(g.count) emails")
-                                .font(.system(size: 13)).foregroundStyle(Palette.ink2)
-                        }
-                        Text(g.latest.subject).font(.system(size: 14.5)).foregroundStyle(Palette.ink2).lineLimit(1)
-                    }
+                HStack(spacing: 8) {
+                    Image(systemName: g.unread > 0 ? "envelope.fill" : "envelope.open")
+                        .font(.system(size: 12, weight: g.unread > 0 ? .semibold : .regular))
+                        .foregroundStyle(g.unread > 0 ? Palette.blue : Palette.ink3)
+                        .frame(width: 16)
+                    Text(g.count > 999 ? "999+" : "\(g.count)")
+                        .font(.system(size: 11.5).monospacedDigit())
+                        .foregroundStyle(Palette.ink2)
+                        .frame(width: 34, alignment: .leading)
+                        .lineLimit(1)
+                    Text(g.name)
+                        .font(.system(size: 13.5, weight: g.unread > 0 ? .bold : .regular))
+                        .foregroundStyle(g.unread > 0 ? Palette.ink : Color(hex: 0x2A3335))
+                        .frame(width: CompactRow.senderWidth, alignment: .leading)
+                        .lineLimit(1)
+                    Text(g.latest.subject.isEmpty ? "(no subject)" : g.latest.subject)
+                        .font(.system(size: 13.5, weight: g.unread > 0 ? .semibold : .regular))
+                        .foregroundStyle(g.unread > 0 ? Palette.ink : Color(hex: 0x2A3335))
+                        .lineLimit(1)
+                        .frame(maxWidth: .infinity, alignment: .leading)
                 }
+                .frame(minHeight: CompactRow.rowHeight)
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
+            .accessibilityLabel("\(g.name), \(g.count) emails. \(g.latest.subject)")
             .accessibilityHint("Opens the latest email from this sender")
-
-            HStack(spacing: 18) {
-                if model.unsubscribed.contains(g.address) {
-                    Label("Unsubscribed", systemImage: "checkmark")
-                        .font(.system(size: 14, weight: .semibold))
-                        .foregroundStyle(Palette.ink2)
-                        .frame(minHeight: 36)
-                } else if g.unsubscribe != nil {
-                    Button { Task { await unsubscribe(g) } } label: {
-                        if working.contains(g.address) { ProgressView() } else { Text("Unsubscribe") }
-                    }
-                    .buttonStyle(TextActionStyle(strong: true))
-                }
-                Button("Keep in Inbox") { model.setRule(.inbox, for: g.address) }
-                    .buttonStyle(TextActionStyle())
-                Button("Block") { model.setRule(.block, for: g.address) }
-                    .buttonStyle(TextActionStyle())
-                Spacer(minLength: 0)
-            }
-            .padding(.leading, 48)
+            actions(g)
         }
         .padding(.horizontal, Metrics.gutter)
-        .padding(.vertical, 12)
+        .contextMenu { menuItems(g) }
+    }
+
+    @ViewBuilder private func actions(_ g: MailboxModel.SenderGroup) -> some View {
+        #if os(macOS)
+        HStack(spacing: 14) {
+            if model.unsubscribed.contains(g.address) {
+                Label("Unsubscribed", systemImage: "checkmark")
+                    .font(.system(size: 12.5, weight: .medium))
+                    .foregroundStyle(Palette.ink3)
+            } else if g.unsubscribe != nil {
+                Button { Task { await unsubscribe(g) } } label: {
+                    if working.contains(g.address) { ProgressView().controlSize(.mini) } else { Text("Unsubscribe") }
+                }
+                .buttonStyle(RowTextAction(strong: true))
+            }
+            Button("Keep in Inbox") { model.setRule(.inbox, for: g.address) }
+                .buttonStyle(RowTextAction())
+            Button("Block") { model.setRule(.block, for: g.address) }
+                .buttonStyle(RowTextAction())
+        }
+        #else
+        Menu { menuItems(g) } label: {
+            Group {
+                if working.contains(g.address) { ProgressView().controlSize(.mini) }
+                else { Image(systemName: "ellipsis").font(.system(size: 14, weight: .semibold)) }
+            }
+            .foregroundStyle(Palette.ink2)
+            .frame(width: 36, height: CompactRow.rowHeight)
+            .contentShape(Rectangle())
+        }
+        .accessibilityLabel("Actions for \(g.name)")
+        #endif
+    }
+
+    @ViewBuilder private func menuItems(_ g: MailboxModel.SenderGroup) -> some View {
+        if model.unsubscribed.contains(g.address) {
+            Label("Unsubscribed", systemImage: "checkmark")
+        } else if g.unsubscribe != nil {
+            Button { Task { await unsubscribe(g) } } label: { Label("Unsubscribe", systemImage: "envelope.badge.minus") }
+        }
+        Button { model.setRule(.inbox, for: g.address) } label: { Label("Keep in Inbox", systemImage: "tray") }
+        Button(role: .destructive) { model.setRule(.block, for: g.address) } label: { Label("Block", systemImage: "nosign") }
     }
 
     private func unsubscribe(_ g: MailboxModel.SenderGroup) async {
@@ -191,19 +227,28 @@ struct SmallActionStyle: ButtonStyle {
     }
 }
 
-/// Small text-only action (for rows), with a 44pt-tall hit area.
-struct TextActionStyle: ButtonStyle {
+/// Text action at the end of a one-line row (Mac): small, quiet, darkens on hover.
+struct RowTextAction: ButtonStyle {
     var strong = false
-
     func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .font(.system(size: 14, weight: .semibold))
-            .lineLimit(1)
-            .fixedSize()
-            .foregroundStyle(strong ? Palette.ink : Palette.ink2)
-            .frame(minHeight: 36)
-            .contentShape(Rectangle())
-            .opacity(configuration.isPressed ? 0.5 : 1)
+        Body(configuration: configuration, strong: strong)
+    }
+
+    private struct Body: View {
+        let configuration: ButtonStyleConfiguration
+        let strong: Bool
+        @State private var hover = false
+        var body: some View {
+            configuration.label
+                .font(.system(size: 12.5, weight: strong ? .semibold : .medium))
+                .lineLimit(1)
+                .fixedSize()
+                .foregroundStyle(strong || hover ? Palette.ink : Palette.ink2)
+                .frame(minHeight: 24)
+                .contentShape(Rectangle())
+                .opacity(configuration.isPressed ? 0.5 : 1)
+                .onHover { hover = $0 }
+        }
     }
 }
 
