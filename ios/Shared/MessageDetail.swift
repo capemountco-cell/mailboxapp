@@ -26,7 +26,8 @@ struct MessageDetail: View {
     var onNavigate: (String) -> Void = { _ in }
 
     @State private var body_: MessageBody?
-    @State private var showOriginal = false
+    /// Settings › Appearance: show emails as their sender designed them (off = plain text, no tracking).
+    @AppStorage("showOriginalDesign") private var showOriginalDesign = false
     @State private var replies: [String] = []
     @State private var forwardDraft: ComposeDraft?
     @State private var previewURL: URL?
@@ -51,7 +52,6 @@ struct MessageDetail: View {
     private func load(_ message: MailMessage) async {
         body_ = nil
         replies = []
-        showOriginal = false
         model.markRead(message)
         let loaded = await model.body(for: message)
         body_ = loaded
@@ -524,7 +524,7 @@ struct MessageDetail: View {
     @ViewBuilder private func bodyView(_ m: MailMessage) -> some View {
         if let b = body_ {
             VStack(alignment: .leading, spacing: 16) {
-                if showOriginal, let html = b.html {
+                if showOriginalDesign, m.folder != .spam, let html = b.html {
                     HTMLView(html: html)
                         .frame(minHeight: 520)
                         .clipShape(RoundedRectangle(cornerRadius: Metrics.radius, style: .continuous))
@@ -535,17 +535,6 @@ struct MessageDetail: View {
                         .foregroundStyle(Palette.ink)
                         .textSelection(.enabled)
                         .frame(maxWidth: .infinity, alignment: .leading)
-                }
-                if b.html != nil && m.folder != .spam {
-                    Button { withAnimation { showOriginal.toggle() } } label: {
-                        Label(showOriginal ? "Show simple text" : "Show original design",
-                              systemImage: showOriginal ? "text.alignleft" : "photo.on.rectangle")
-                    }
-                    .buttonStyle(PillButtonStyle(kind: .secondary, fullWidth: false))
-                    if !showOriginal {
-                        Text("Shown as plain text so senders can’t track when you open it.")
-                            .font(.system(.footnote)).foregroundStyle(Palette.ink3)
-                    }
                 }
                 if !b.attachments.isEmpty {
                     VStack(alignment: .leading, spacing: 8) {
