@@ -56,8 +56,8 @@ struct OnboardingView: View {
             .padding(.bottom, 12)
             .frame(maxWidth: 560)
         }
-        .sheet(isPresented: $showAdd) { AddAccountView() }
-        .sheet(isPresented: $showPrivacy) { NavigationStack { PrivacyView() } }
+        .sheet(isPresented: $showAdd) { AddAccountView().dismissOnOutsideClick() }
+        .sheet(isPresented: $showPrivacy) { NavigationStack { PrivacyView() }.dismissOnOutsideClick() }
     }
 
     private func feature(_ symbol: String, _ color: Color, _ text: String) -> some View {
@@ -173,6 +173,7 @@ struct AddAccountView: View {
             .sheet(isPresented: $showHelp) {
                 CodeHelpSheet(provider: provider, email: email) { url in openURL(url) }
                     .sheetSize(nil)
+                    .dismissOnOutsideClick()
             }
         }
         #if os(macOS)
@@ -641,8 +642,8 @@ struct SettingsView: View {
         }
         .background(Palette.chrome)
         .navigationTitle("Settings")
-        .sheet(isPresented: $showPlans) { PlansSheet().environment(model) }
-        .sheet(isPresented: $showAdd) { AddAccountView() }
+        .sheet(isPresented: $showPlans) { PlansSheet().environment(model).dismissOnOutsideClick() }
+        .sheet(isPresented: $showAdd) { AddAccountView().dismissOnOutsideClick() }
         .confirmationDialog("Remove this account from Mailbox?", isPresented: Binding(
             get: { confirmRemove != nil }, set: { if !$0 { confirmRemove = nil } }), titleVisibility: .visible) {
             Button("Remove", role: .destructive) {

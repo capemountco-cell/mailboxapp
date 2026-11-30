@@ -41,7 +41,7 @@ struct MessageDetail: View {
             content(message)
                 .task(id: messageID) { await load(message) }
                 .quickLookPreview($previewURL)
-                .sheet(item: $makeRule) { MakeRuleSheet(message: $0).environment(model) }
+                .sheet(item: $makeRule) { MakeRuleSheet(message: $0).environment(model).dismissOnOutsideClick() }
         } else {
             VStack { Spacer(); EmptyState(folder: .inbox); Spacer() }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -214,7 +214,7 @@ struct MessageDetail: View {
             }
         }
         .background(Color.clear)
-        .sheet(item: $forwardDraft) { ComposeView(draft: $0).environment(model) }
+        .sheet(item: $forwardDraft) { ComposeView(draft: $0).environment(model).dismissOnOutsideClick() }
     }
 
     private func macButton(_ title: String, key: String, symbol: String, tint: Color, action: @escaping () -> Void) -> some View {
@@ -306,7 +306,7 @@ struct MessageDetail: View {
         }
         .background(AppBackground())
         .safeAreaInset(edge: .bottom, spacing: 0) { actionBar(message) }
-        .sheet(item: $forwardDraft) { ComposeView(draft: $0).environment(model) }
+        .sheet(item: $forwardDraft) { ComposeView(draft: $0).environment(model).dismissOnOutsideClick() }
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
         .toolbarBackground(.hidden, for: .navigationBar)

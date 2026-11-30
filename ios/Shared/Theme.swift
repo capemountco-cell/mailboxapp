@@ -296,6 +296,77 @@ struct PressableStyle: ButtonStyle {
     }
 }
 
+/// Mac: clicking anywhere outside a sheet closes it (iPhone sheets already close with a swipe down).
+struct DismissOnOutsideClick: ViewModifier {
+    @Environment(\.dismiss) private var dismiss
+    #if os(macOS)
+    @State private var monitor: Any?
+    @State private var window: NSWindow?
+    #endif
+
+    func body(content: Content) -> some View {
+        #if os(macOS)
+        content
+            .background(WindowReader { window = $0 })
+            .onAppear {
+                monitor = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { event in
+                    // A click in the window this sheet is attached to (not in the sheet itself) closes it.
+                    if let me = window, let clicked = event.window, clicked !== me, clicked.attachedSheet === me {
+                        dismiss()
+                        return nil
+                    }
+                    return event
+                }
+            }
+            .onDisappear {
+                if let monitor { NSEvent.removeMonitor(monitor) }
+                monitor = nil
+            }
+        #else
+        content
+        #endif
+    }
+}
+
+#if os(macOS)
+/// Finds the window a view lives in.
+struct WindowReader: NSViewRepresentable {
+    let found: (NSWindow?) -> Void
+    func makeNSView(context: Context) -> NSView {
+        let v = NSView()
+        DispatchQueue.main.async { found(v.window) }
+        return v
+    }
+    func updateNSView(_ nsView: NSView, context: Context) {
+        DispatchQueue.main.async { found(nsView.window) }
+    }
+}
+#endif
+
+extension View {
+    func dismissOnOutsideClick() -> some View { modifier(DismissOnOutsideClick()) }
+}
+
+/// A small ring that fills as this month's free summaries are used (grey track, blue fill).
+struct UsageRing: View {
+    let fraction: CGFloat
+    var size: CGFloat = 16
+
+    var body: some View {
+        ZStack {
+            Circle().stroke(Palette.ink.opacity(0.18), lineWidth: 2.5)
+            Circle().trim(from: 0, to: max(0.02, min(1, fraction)))
+                .stroke(fraction >= 0.9 ? Palette.snoozeInk : Color(hex: 0x2F7CF6),
+                        style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
+                .rotationEffect(.degrees(-90))
+        }
+        .frame(width: size, height: size)
+        .animation(.snappy, value: fraction)
+        .accessibilityElement()
+        .accessibilityLabel("\(Int(fraction * 100)) percent of free summaries used")
+    }
+}
+
 /// One look for every bottom sheet and settings form.
 extension View {
     /// Sheet size: opens at `height` (tall enough for its content) with full height a drag away,

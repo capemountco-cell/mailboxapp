@@ -58,7 +58,7 @@ struct MailList: View {
             .overlay {
                 if messages.isEmpty { EmptyState(folder: folder).allowsHitTesting(false) }
             }
-            .sheet(item: $makeRule) { MakeRuleSheet(message: $0).environment(model) }
+            .sheet(item: $makeRule) { MakeRuleSheet(message: $0).environment(model).dismissOnOutsideClick() }
     }
 
     @ViewBuilder private var list: some View {
@@ -83,12 +83,11 @@ struct MailList: View {
                 // Centred band, like BlackBerry, in every list style.
                 Text(group.title)
                     .font(.system(size: 12, weight: group.title == "Today" ? .bold : .semibold))
-                    .foregroundStyle(group.title == "Today" ? Palette.ink : Color(hex: 0x3C4749))
+                    .foregroundStyle(Palette.ink)
                     .frame(maxWidth: .infinity, alignment: .center)
                     .multilineTextAlignment(.center)
                     .frame(height: 24)
-                    .background(Color.white.opacity(0.55))
-                    .overlay(alignment: .top) { Rectangle().fill(Color.white.opacity(0.9)).frame(height: 1) }
+                    .background(Palette.ink.opacity(0.05))
                     .overlay(alignment: .bottom) { Rectangle().fill(Palette.ink.opacity(0.13)).frame(height: 1) }
                     #if os(iOS)
                     .listRowInsets(EdgeInsets())
@@ -130,9 +129,9 @@ struct MailList: View {
         }
         #else
         if compact {
-            CompactRow(message: message)
+            CompactRow(message: message, selected: selection == message.id)
                 .padding(.horizontal, 8)
-                .background(selection == message.id ? Palette.blue.opacity(0.12) : Color.clear,
+                .background(selection == message.id ? Palette.blue : Color.clear,
                             in: RoundedRectangle(cornerRadius: 5, style: .continuous))
                 .contentShape(Rectangle())
                 .onTapGesture { selection = message.id }

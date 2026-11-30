@@ -9,98 +9,68 @@ struct MenuBarPanel: View {
 
     var body: some View {
         let summary = model.summary
-        VStack(alignment: .leading, spacing: 8) {
-            // Black summary card: the at-a-glance line.
-            VStack(alignment: .leading, spacing: 14) {
-                HStack(alignment: .top) {
-                    VStack(alignment: .leading, spacing: 6) {
-                        Eyebrow(text: Date().formatted(.dateTime.weekday(.wide).month(.wide).day()), color: Color(hex: 0xCFC5B5))
-                        if model.hasAccounts {
-                            HStack(alignment: .firstTextBaseline, spacing: 10) {
-                                Text("\(summary.important + summary.alerts)")
-                                    .font(.system(size: 44, weight: .bold))
-                                    .tracking(-1.2)
-                                    .monospacedDigit()
-                                    .contentTransition(.numericText())
-                                Text(summary.important + summary.alerts == 1 ? "email needs you" : "emails need you")
-                                    .font(.system(size: 17, weight: .semibold))
-                            }
-                            .foregroundStyle(Palette.cream)
-                        } else {
-                            Text("Welcome to Mailbox")
-                                .font(.system(size: 22, weight: .bold))
-                                .tracking(-0.5)
-                                .foregroundStyle(Palette.cream)
-                        }
-                    }
-                    Spacer()
-                    AppMark(size: 32)
-                }
-                if model.hasAccounts {
-                    // One quiet line for everything that doesn't need you.
-                    Text(quietLine(summary))
-                        .font(.system(size: 13))
-                        .foregroundStyle(Color(hex: 0xCFC5B5))
-                }
+        let needYou = summary.important + summary.alerts
+        VStack(alignment: .leading, spacing: 12) {
+            // Header: the same calm look as the app — mark, name, date.
+            HStack(spacing: 8) {
+                AppMark(size: 22)
+                Text("Mailbox").font(.system(size: 14, weight: .semibold)).foregroundStyle(Palette.ink)
+                Spacer()
+                Text(Date().formatted(.dateTime.weekday(.wide).month(.abbreviated).day()))
+                    .font(.system(size: 12, weight: .medium)).foregroundStyle(Palette.ink2)
             }
-            .padding(18)
-            .background(Palette.ink, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
 
-            VStack(alignment: .leading, spacing: 12) {
             if model.hasAccounts {
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    Text("\(needYou)")
+                        .font(.system(size: 30, weight: .bold))
+                        .monospacedDigit()
+                        .contentTransition(.numericText())
+                    Text(needYou == 1 ? "email needs you" : "emails need you")
+                        .font(.system(size: 15, weight: .semibold))
+                }
+                .foregroundStyle(Palette.ink)
+                .animation(.snappy, value: needYou)
+
                 if let wake = summary.nextWake {
-                    HStack(spacing: 10) {
-                        Image(systemName: "clock.fill").foregroundStyle(Palette.snoozeInk)
-                        Text("\(summary.snoozed) snoozed · next back \(Formatters.wake(wake))")
-                            .font(.system(.footnote, weight: .medium))
+                    HStack(spacing: 8) {
+                        Image(systemName: "clock").foregroundStyle(Palette.snoozeInk)
+                        Text("\(summary.snoozed) in Later · next back \(Formatters.wake(wake))")
                             .foregroundStyle(Palette.ink)
                     }
-                    .padding(12)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(Palette.snooze.opacity(0.12), in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+                    .font(.system(size: 12.5, weight: .medium))
                 }
 
+                // The emails that need you, one line each, on a glass card.
                 if !summary.topImportant.isEmpty {
-                    VStack(alignment: .leading, spacing: 4) {
-                        Eyebrow(text: "Needs you")
-                        ForEach(summary.topImportant) { m in
-                            PanelRow(message: m) {
-                                open()
-                            } archive: {
-                                model.perform(.archive, on: m)
+                    VStack(spacing: 0) {
+                        ForEach(Array(summary.topImportant.enumerated()), id: \.element.id) { i, m in
+                            PanelRow(message: m) { open() } archive: { model.perform(.archive, on: m) }
+                            if i < summary.topImportant.count - 1 {
+                                Rectangle().fill(Palette.hairline).frame(height: 1).padding(.leading, 12)
                             }
                         }
                     }
+                    .padding(4)
+                    .glass(8, opacity: 0.7)
+                } else {
+                    Text("You’re all caught up.").font(.system(size: 13)).foregroundStyle(Palette.ink2)
                 }
             } else {
-                Text("Add your email to see what’s important at a glance, right here in your menu bar.")
-                    .font(.system(.subheadline)).foregroundStyle(Palette.ink2)
+                Text("Add your email to see what needs you, right here in your menu bar.")
+                    .font(.system(size: 13)).foregroundStyle(Palette.ink2)
             }
 
-            if model.hasAccounts {
-                Button {
-                    open()
-                    NotificationCenter.default.post(name: .mailboxShowNoise, object: nil)
-                } label: {
-                    HStack(spacing: 10) {
-                        Image(systemName: "tray.2")
-                        Text("Kept out today · \(summary.keptOutToday)").fontWeight(.semibold)
-                        Spacer()
-                        Text("Review Noise").font(.system(size: 12)).foregroundStyle(Palette.ink2)
-                        Image(systemName: "chevron.right").font(.system(size: 11, weight: .semibold))
-                    }
-                    .foregroundStyle(Palette.ink)
-                    .padding(.horizontal, 12)
-                    .frame(minHeight: 44)
-                    .overlay(RoundedRectangle(cornerRadius: 5, style: .continuous).strokeBorder(Color(hex: 0x968872)))
+            Button { open() } label: {
+                Text("Open Mailbox")
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundStyle(.white)
+                    .frame(maxWidth: .infinity, minHeight: 38)
+                    .background(Palette.ink, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
                     .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
             }
-
-            Button("Open Mailbox") { open() }
-                .buttonStyle(PillButtonStyle(kind: .primary))
-                .keyboardShortcut(.defaultAction)
+            .buttonStyle(PressableStyle(scale: 0.98))
+            .keyboardShortcut(.defaultAction)
 
             HStack {
                 Button { Task { await model.refresh() } } label: {
@@ -110,37 +80,23 @@ struct MenuBarPanel: View {
                     }
                 }
                 .buttonStyle(.plain)
-                .foregroundStyle(Palette.ink2)
-                .frame(minHeight: 32)
+                .frame(minHeight: 28)
                 Spacer()
                 SettingsLink { Image(systemName: "gearshape") }
                     .buttonStyle(.plain)
-                    .foregroundStyle(Palette.ink2)
-                    .frame(width: 32, height: 32)
+                    .frame(width: 28, height: 28)
                     .help("Settings")
                 Button { NSApp.terminate(nil) } label: { Image(systemName: "power") }
                     .buttonStyle(.plain)
-                    .foregroundStyle(Palette.ink2)
-                    .frame(width: 32, height: 32)
+                    .frame(width: 28, height: 28)
                     .help("Quit Mailbox")
             }
-            .font(.system(.footnote, weight: .medium))
-            }
-            .padding(14)
-            .background(Palette.paper, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 6, style: .continuous).strokeBorder(Palette.hairline))
+            .font(.system(size: 12, weight: .medium))
+            .foregroundStyle(Palette.ink2)
         }
-        .padding(8)
-        .frame(width: 380)
-        .background(Palette.chrome)
-    }
-
-    private func quietLine(_ s: InboxSummary) -> String {
-        var parts: [String] = []
-        if s.alerts > 0 { parts.append(s.alerts == 1 ? "1 money alert" : "\(s.alerts) money alerts") }
-        parts.append("\(s.keptOutToday) kept out today")
-        if s.snoozed > 0 { parts.append("\(s.snoozed) snoozed") }
-        return parts.joined(separator: " · ")
+        .padding(16)
+        .frame(width: 360)
+        .background(AppBackground())
     }
 
     private func open() {
@@ -198,27 +154,36 @@ struct PanelRow: View {
     @State private var hovering = false
 
     var body: some View {
-        HStack(spacing: 10) {
-            Avatar(address: message.from, size: 30)
-            VStack(alignment: .leading, spacing: 1) {
-                Text(message.from.displayName).font(.system(.subheadline, weight: .semibold)).foregroundStyle(Palette.ink).lineLimit(1)
-                Text(message.gist ?? message.subject).font(.system(.caption)).foregroundStyle(Palette.ink2).lineLimit(1)
-            }
-            Spacer()
+        HStack(spacing: 8) {
+            Image(systemName: message.isRead ? "envelope.open" : "envelope.fill")
+                .font(.system(size: 11, weight: .semibold))
+                .foregroundStyle(message.isRead ? Palette.ink3 : Palette.blue)
+                .frame(width: 14)
+            Text(message.from.displayName)
+                .font(.system(size: 13, weight: message.isRead ? .regular : .semibold))
+                .foregroundStyle(Palette.ink)
+                .frame(width: 92, alignment: .leading)
+                .lineLimit(1)
+            Text(message.gist ?? message.subject)
+                .font(.system(size: 13))
+                .foregroundStyle(Color(hex: 0x2A3335))
+                .lineLimit(1)
+                .frame(maxWidth: .infinity, alignment: .leading)
             if hovering {
                 Button(action: archive) {
-                    Image(systemName: "checkmark").font(.system(size: 12, weight: .bold)).foregroundStyle(.white)
-                        .frame(width: 28, height: 28).background(Palette.archive, in: Circle())
+                    Image(systemName: "checkmark").font(.system(size: 11, weight: .bold)).foregroundStyle(.white)
+                        .frame(width: 24, height: 24)
+                        .background(Palette.ink, in: RoundedRectangle(cornerRadius: 5, style: .continuous))
                 }
                 .buttonStyle(.plain)
                 .help("Archive")
             } else {
-                Text(Formatters.shortDate(message.date)).font(.system(.caption2)).foregroundStyle(Palette.ink3)
+                Text(Formatters.shortDate(message.date)).font(.system(size: 11.5).monospacedDigit()).foregroundStyle(Palette.ink2)
             }
         }
         .padding(.horizontal, 8)
-        .frame(minHeight: 44)
-        .background(hovering ? Palette.sunk : .clear, in: RoundedRectangle(cornerRadius: 5, style: .continuous))
+        .frame(minHeight: 34)
+        .background(hovering ? Palette.ink.opacity(0.05) : .clear, in: RoundedRectangle(cornerRadius: 5, style: .continuous))
         .contentShape(Rectangle())
         .onHover { hovering = $0 }
         .onTapGesture(perform: open)

@@ -85,12 +85,12 @@ struct RootView: View {
             }
             .sensoryFeedback(.success, trigger: model.toast?.id)
         }
-        .sheet(item: $snoozing) { SnoozePicker(message: $0) }
-        .sheet(item: $draft) { ComposeView(draft: $0) }
-        .sheet(isPresented: $showSettings) { NavigationStack { SettingsView().toolbar { doneButton } } }
-        .sheet(isPresented: $model.showNotificationPrimer) { NotificationPrimer() }
-        .sheet(isPresented: $showPlans) { PlansSheet() }
-        .sheet(isPresented: $showAddAccount) { AddAccountView() }
+        .sheet(item: $snoozing) { SnoozePicker(message: $0).dismissOnOutsideClick() }
+        .sheet(item: $draft) { ComposeView(draft: $0).dismissOnOutsideClick() }
+        .sheet(isPresented: $showSettings) { NavigationStack { SettingsView().toolbar { doneButton } }.dismissOnOutsideClick() }
+        .sheet(isPresented: $model.showNotificationPrimer) { NotificationPrimer().dismissOnOutsideClick() }
+        .sheet(isPresented: $showPlans) { PlansSheet().dismissOnOutsideClick() }
+        .sheet(isPresented: $showAddAccount) { AddAccountView().dismissOnOutsideClick() }
         .sheet(isPresented: $showMore) {
             MoreSheet(current: folder, onPick: { f in
                 showMore = false
@@ -440,7 +440,7 @@ struct MoreSheet: View {
         }
         .scrollBounceBehavior(.basedOnSize)
         .background(AppBackground())
-        .sheet(isPresented: $showPlans) { PlansSheet() }
+        .sheet(isPresented: $showPlans) { PlansSheet().dismissOnOutsideClick() }
     }
 
     private func row(_ title: String, symbol: String, count: Int, selected: Bool, action: @escaping () -> Void) -> some View {

@@ -63,6 +63,7 @@ struct RulesView: View {
         .sheet(item: $editing) { rule in
             NavigationStack { RuleEditor(rule: rule, isNew: isNew) }
                 .environment(model)
+                .dismissOnOutsideClick()
         }
     }
 
@@ -246,6 +247,7 @@ struct MakeRuleSheet: View {
         .sheet(item: $editing) { rule in
             NavigationStack { RuleEditor(rule: rule, isNew: true) }
                 .environment(model)
+                .dismissOnOutsideClick()
                 .onDisappear { dismiss() }
         }
     }

@@ -333,6 +333,7 @@ struct ComposeView: View {
                     draft.quoted = parts.quoted
                     showVersions = false
                 }
+                .dismissOnOutsideClick()
             }
             .confirmationDialog("Delete this draft?", isPresented: $confirmDiscard, titleVisibility: .visible) {
                 Button("Delete draft", role: .destructive) {
@@ -351,6 +352,7 @@ struct ComposeView: View {
                 dismiss()
             }
             .sheetSize(520)
+            .dismissOnOutsideClick()
         }
         #if os(macOS)
         .frame(minWidth: 560, minHeight: 520)
