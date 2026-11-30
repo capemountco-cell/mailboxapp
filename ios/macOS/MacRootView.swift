@@ -63,6 +63,7 @@ struct MacRootView: View {
     @State private var filter: ListFilter = .all
     @State private var selection: String?
     @State private var selectedIndex = 0
+    @Namespace private var placePillNS
     @State private var search = ""
     @State private var snoozing: MailMessage?
     @State private var draft: ComposeDraft?
@@ -235,27 +236,39 @@ struct MacRootView: View {
 
     private func tab(_ item: SidebarItem, count: Int, highlightCount: Bool) -> some View {
         let selected = place == item
-        return Button { place = item } label: {
+        return Button { withAnimation(.spring(response: 0.32, dampingFraction: 0.86)) { place = item } } label: {
             HStack(spacing: 7) {
                 Text(item.title)
                     .font(.system(size: 14.5, weight: selected ? .semibold : .regular))
-                    .foregroundStyle(selected ? Palette.ink : Color(hex: 0x3C4749))
                 if count > 0 {
-                    Text("\(count)")
-                        .font(.system(size: 12.5, weight: highlightCount ? .semibold : .regular).monospacedDigit())
-                        .foregroundStyle(highlightCount ? Palette.blue : Palette.ink2)
-                        .contentTransition(.numericText())
+                    if highlightCount {
+                        // Inbox's count: a small teal chip, as on iPhone.
+                        Text("\(min(count, 999))")
+                            .font(.system(size: 11.5, weight: .bold).monospacedDigit())
+                            .foregroundStyle(.white)
+                            .padding(.horizontal, 6)
+                            .frame(minHeight: 18)
+                            .background(Palette.blue, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+                            .contentTransition(.numericText())
+                    } else {
+                        Text("\(count)")
+                            .font(.system(size: 12.5).monospacedDigit())
+                            .foregroundStyle(selected ? Palette.cream.opacity(0.8) : Palette.ink2)
+                            .contentTransition(.numericText())
+                    }
                 }
             }
-            // Plain words like apple.com's bar; the place you're in is darker with a short line under it.
+            // The place you're in is a dark pill with light text — the same as the iPhone's bottom bar.
+            .foregroundStyle(selected ? Palette.cream : Color(hex: 0x3C4749))
             .padding(.horizontal, 14)
-            .frame(height: 42)
-            .overlay(alignment: .bottom) {
+            .frame(height: 32)
+            .background {
                 if selected {
-                    Capsule().fill(Palette.ink).frame(width: 18, height: 2).offset(y: -4)
-                        .transition(.opacity)
+                    RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Palette.ink)
+                        .matchedGeometryEffect(id: "macPlacePill", in: placePillNS)
                 }
             }
+            .frame(height: 42)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -274,17 +287,20 @@ struct MacRootView: View {
             HStack(spacing: 6) {
                 Text(moreSelected ? place.title : "More")
                     .font(.system(size: 14.5, weight: moreSelected || showMore ? .semibold : .regular))
-                    .foregroundStyle(moreSelected || showMore ? Palette.ink : Color(hex: 0x3C4749))
+                    .foregroundStyle(moreSelected ? Palette.cream : (showMore ? Palette.ink : Color(hex: 0x3C4749)))
                 Image(systemName: showMore ? "chevron.up" : "chevron.down").font(.system(size: 11, weight: .bold))
-                    .foregroundStyle(Palette.ink2)
+                    .foregroundStyle(moreSelected ? Palette.cream.opacity(0.8) : Palette.ink2)
             }
             .padding(.horizontal, 14)
-            .frame(height: 42)
-            .overlay(alignment: .bottom) {
+            .frame(height: 32)
+            .background {
+                // A place picked from More gets the same dark pill as the other tabs.
                 if moreSelected {
-                    Capsule().fill(Palette.ink).frame(width: 18, height: 2).offset(y: -4)
+                    RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Palette.ink)
+                        .matchedGeometryEffect(id: "macPlacePill", in: placePillNS)
                 }
             }
+            .frame(height: 42)
             .overlay(alignment: .topTrailing) {
                 if !model.drafts.isEmpty && !moreSelected {
                     Circle().fill(Color(hex: 0xE8742A)).frame(width: 7, height: 7).offset(x: -6, y: 8)

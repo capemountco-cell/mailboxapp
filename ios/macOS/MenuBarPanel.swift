@@ -6,6 +6,10 @@ import MailboxCore
 struct MenuBarPanel: View {
     @Environment(MailboxModel.self) private var model
     @Environment(\.openWindow) private var openWindow
+    @AppStorage(BackgroundTheme.storageKey) private var themeRaw = BackgroundTheme.porcelain.rawValue
+    @AppStorage("mailboxPremium") private var premium = false
+    /// Follows the theme chosen in the app, like every other screen.
+    private var theme: BackgroundTheme { BackgroundTheme.effective(themeRaw, premium: premium) }
 
     var body: some View {
         let summary = model.summary
@@ -44,14 +48,11 @@ struct MenuBarPanel: View {
                 if !summary.topImportant.isEmpty {
                     VStack(spacing: 0) {
                         ForEach(Array(summary.topImportant.enumerated()), id: \.element.id) { i, m in
-                            PanelRow(message: m) { open(m) } archive: { model.perform(.archive, on: m) }
-                            if i < summary.topImportant.count - 1 {
-                                Rectangle().fill(Palette.hairline).frame(height: 1).padding(.leading, 12)
-                            }
+                            PanelRow(message: m, theme: theme) { open(m) } archive: { model.perform(.archive, on: m) }
                         }
                     }
-                    .padding(4)
-                    // Solid white with a hairline, like the app's email list.
+                    .padding(5)
+                    // Solid white with a hairline, like the app's email list (no lines between rows).
                     .background(.white, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
                     .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(Palette.hairline))
                 } else {
@@ -62,13 +63,17 @@ struct MenuBarPanel: View {
                     .font(.system(size: 13)).foregroundStyle(Palette.ink2)
             }
 
+            // The theme's own deep colour, like the Send button — not black.
             Button { open() } label: {
-                Text("Open Mailbox")
-                    .font(.system(size: 14, weight: .semibold))
-                    .foregroundStyle(.white)
-                    .frame(maxWidth: .infinity, minHeight: 38)
-                    .background(Palette.ink, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
-                    .contentShape(Rectangle())
+                HStack(spacing: 8) {
+                    Text("Open Mailbox")
+                    KeyCap("↩", dark: true)
+                }
+                .font(.system(size: 14, weight: .semibold))
+                .foregroundStyle(.white)
+                .frame(maxWidth: .infinity, minHeight: 38)
+                .background(Color(hex: theme.focus), in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+                .contentShape(Rectangle())
             }
             .buttonStyle(PressableStyle(scale: 0.98))
             .keyboardShortcut(.defaultAction)
@@ -161,6 +166,7 @@ struct StatTile: View {
 
 struct PanelRow: View {
     let message: MailMessage
+    var theme: BackgroundTheme = .porcelain
     let open: () -> Void
     let archive: () -> Void
     @State private var hovering = false
@@ -169,7 +175,7 @@ struct PanelRow: View {
         HStack(spacing: 8) {
             Image(systemName: message.isRead ? "envelope.open" : "envelope.fill")
                 .font(.system(size: 11, weight: .semibold))
-                .foregroundStyle(message.isRead ? Palette.ink3 : Palette.blue)
+                .foregroundStyle(message.isRead ? Palette.ink3 : Color(hex: theme.selection))
                 .frame(width: 14)
             Text(message.from.displayName)
                 .font(.system(size: 13, weight: message.isRead ? .regular : .semibold))
@@ -185,7 +191,7 @@ struct PanelRow: View {
                 Button(action: archive) {
                     Image(systemName: "checkmark").font(.system(size: 11, weight: .bold)).foregroundStyle(.white)
                         .frame(width: 24, height: 24)
-                        .background(Palette.ink, in: RoundedRectangle(cornerRadius: 5, style: .continuous))
+                        .background(Color(hex: theme.focus), in: RoundedRectangle(cornerRadius: 5, style: .continuous))
                 }
                 .buttonStyle(.plain)
                 .help("Archive")
@@ -195,7 +201,15 @@ struct PanelRow: View {
         }
         .padding(.horizontal, 8)
         .frame(minHeight: 34)
-        .background(hovering ? Palette.ink.opacity(0.05) : .clear, in: RoundedRectangle(cornerRadius: 5, style: .continuous))
+        // Hover looks like the selected email in the app: a faint theme tint and a thin theme outline.
+        .background {
+            if hovering {
+                RoundedRectangle(cornerRadius: 6, style: .continuous)
+                    .fill(Color(hex: theme.selection).opacity(0.06))
+                    .overlay(RoundedRectangle(cornerRadius: 6, style: .continuous)
+                        .strokeBorder(Color(hex: theme.selection).opacity(0.8), lineWidth: 1))
+            }
+        }
         .contentShape(Rectangle())
         .onHover { hovering = $0 }
         .onTapGesture(perform: open)
