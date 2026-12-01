@@ -171,8 +171,8 @@ function MacWindow() {
             </span>
           </div>
           <DayBand>Today</DayBand>
-          <MacRow time="9:41 AM" from="DocuSign" subject="Lease renewal — please sign" selected />
-          <MacRow time="8:12 AM" from="Stripe" subject="Your payout is on the way" />
+          <MacRow time="9:41 AM" from="DocuSign" subject="Lease renewal — please sign" selected label="Sign" />
+          <MacRow time="8:12 AM" from="Stripe" subject="Your payout is on the way" label="Paid" />
           <MacRow time="7:30 AM" from="Maya Chen" subject="Dinner Thursday?" />
           <DayBand>Yesterday</DayBand>
           <MacRow time="6:05 PM" from="Greenway" subject="Move-out checklist" read pdf />
@@ -262,6 +262,7 @@ function MacRow({
   selected,
   read,
   pdf,
+  label,
 }: {
   time: string;
   from: string;
@@ -269,6 +270,7 @@ function MacRow({
   selected?: boolean;
   read?: boolean;
   pdf?: boolean;
+  label?: keyof typeof ROW_LABEL;
 }) {
   return (
     <div
@@ -290,7 +292,7 @@ function MacRow({
         {time}
       </span>
       <span className={`w-[96px] shrink-0 truncate ${read ? "" : "font-bold"}`}>{from}</span>
-      <span className={`flex min-w-0 items-center gap-1.5 truncate ${read ? "" : "font-semibold"}`}>
+      <span className={`flex min-w-0 flex-1 items-center gap-1.5 truncate ${read ? "" : "font-semibold"}`}>
         {subject}
         {pdf && (
           <span className="rounded-[3px] bg-[#FDE8E4] px-1 py-px text-[9px] font-extrabold text-[#B3261E]">
@@ -298,6 +300,71 @@ function MacRow({
           </span>
         )}
       </span>
+      {label && <RowLabel kind={label} />}
+    </div>
+  );
+}
+
+/** The app's row labels: a short word at the end of a row, in a calm colour (as in the app). */
+const ROW_LABEL = {
+  Sign: ["#EEF1F0", "#2A3335"],
+  "Bill due": ["#FBF0DA", "#744B08"],
+  Package: ["#E5EDEF", "#2C4A52"],
+  Paid: ["#E1EFE3", "#2E5A34"],
+} as const;
+
+function RowLabel({ kind }: { kind: keyof typeof ROW_LABEL }) {
+  const [bg, ink] = ROW_LABEL[kind];
+  return (
+    <span className="shrink-0 rounded-[6px] px-[7px] py-[2px] text-[11px] font-semibold" style={{ background: bg, color: ink }}>
+      {kind}
+    </span>
+  );
+}
+
+/** The app's Packages card, open: one order with its progress, tracking number, Copy and the carrier's page. */
+function PackagesCardMock() {
+  const stages = ["Ordered", "Shipped", "Out for delivery", "Delivered"];
+  const row = (store: string, status: string, done: number, strong: boolean, tracking?: [string, string]) => (
+    <div className="flex flex-col gap-[9px] border-t border-[#C9D2D1] p-[14px]">
+      <div className="flex items-baseline">
+        <span className="flex-1 truncate text-[15px] font-semibold">{store}</span>
+        <span className={`text-[13px] ${strong ? "font-semibold text-[#2C4A52]" : "text-[#5B6669]"}`}>{status}</span>
+      </div>
+      <div className="flex flex-col gap-1">
+        <div className="flex gap-1">
+          {stages.map((s, i) => (
+            <span key={s} className="h-1 flex-1 rounded-full" style={{ background: i <= done ? "#2C4A52" : "#DCE2E1" }} />
+          ))}
+        </div>
+        <div className="flex gap-1">
+          {stages.map((s, i) => (
+            <span key={s} className={`flex-1 truncate text-[11px] ${i === done ? "font-semibold text-[#2C4A52]" : "text-[#5B6669]"} ${i === 3 ? "text-right" : ""}`}>{s}</span>
+          ))}
+        </div>
+      </div>
+      {tracking ? (
+        <div className="flex items-center gap-2">
+          <span className="min-w-0 flex-1 truncate text-[12.5px] tabular-nums text-[#5B6669]">{tracking[0]} · {tracking[1]}</span>
+          <span className="flex h-8 items-center rounded-[7px] bg-[#111617]/[0.06] px-2.5 text-[12.5px] font-semibold">Copy</span>
+          <span className="flex h-8 items-center rounded-[7px] bg-[#111617] px-2.5 text-[12.5px] font-semibold text-white">Track on {tracking[0]} ↗</span>
+        </div>
+      ) : (
+        <span className="text-[12.5px] text-[#5B6669]">Tracking appears when the shop emails it</span>
+      )}
+    </div>
+  );
+  return (
+    <div className="overflow-hidden rounded-[14px] border border-[#DCE2E1] bg-white">
+      <div className="flex min-h-[52px] items-center gap-2.5 px-[14px]">
+        <span className="flex h-[30px] w-[30px] items-center justify-center rounded-lg bg-[#E5EDEF] text-[#2C4A52]">
+          <svg aria-hidden width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinejoin="round"><path d="M3 7.5L12 3l9 4.5v9L12 21l-9-4.5z" /><path d="M3 7.5L12 12l9-4.5M12 12v9" /></svg>
+        </span>
+        <span className="flex-1 text-[15px] font-semibold">Packages</span>
+        <svg aria-hidden width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#5B6669" strokeWidth="3" strokeLinecap="round"><path d="M6 15l6-6 6 6" /></svg>
+      </div>
+      {row("Sole Supply", "Arrives today", 2, true, ["UPS", "1Z999AA10123456784"])}
+      {row("Bright Home", "Ordered Sunday", 0, false)}
     </div>
   );
 }
@@ -444,8 +511,8 @@ function SpamScreen() {
       <div className="pt-[52px]">
         <AppBand>Today</AppBand>
         <AppRow time="8:40 AM" from="Mom" subject="Dinner on Sunday?" />
-        <AppRow time="7:15 AM" from="City Power" subject="Your bill is ready" />
-        <AppRow time="6:58 AM" from="Chase" subject="Payment received" read />
+        <AppRow time="7:15 AM" from="City Power" subject="Your bill is ready" label="Bill due" />
+        <AppRow time="6:58 AM" from="Chase" subject="Payment received" read label="Paid" />
         <AppBand>Yesterday</AppBand>
         <AppRow time="6:20 PM" from="Maya Chen" subject="Photos from Saturday" read />
         <AppRow time="2:05 PM" from="Greenway" subject="Move-out checklist" read />
@@ -788,13 +855,28 @@ function Features() {
           <AppCard>
             <AppBand>Today</AppBand>
             <AppRow time="8:40 AM" from="Mom" subject="Dinner on Sunday?" />
-            <AppRow time="7:15 AM" from="City Power" subject="Your bill is ready" />
+            <AppRow time="7:15 AM" from="City Power" subject="Your bill is ready" label="Bill due" />
             <AppBand>Yesterday</AppBand>
             <AppRow time="6:20 PM" from="Maya Chen" subject="Photos from Saturday" read />
             <AppRow time="2:05 PM" from="Greenway" subject="Move-out checklist" read />
             <div className="px-4 pb-5 pt-4">
               <UndoBar>Marked 20 emails from Starbucks as spam</UndoBar>
             </div>
+          </AppCard>
+        </FeatureCard>
+        <FeatureCard
+          icon={
+            <svg {...iconProps}>
+              <path d="M3 7.5L12 3l9 4.5v9L12 21l-9-4.5z" />
+              <path d="M3 7.5L12 12l9-4.5M12 12v9" />
+            </svg>
+          }
+          title="Packages, without the hunt"
+          body="Orders on their way sit folded at the top of your Inbox, read from the shop's own emails on your device. One tap shows where each is, the tracking number to copy, and the carrier's page. Delivered ones send a quiet notice."
+          tint=""
+        >
+          <AppCard className="p-4">
+            <PackagesCardMock />
           </AppCard>
         </FeatureCard>
         <FeatureCard
@@ -812,7 +894,7 @@ function Features() {
             <AppBand>Today</AppBand>
             <AppRow time="6:02 PM" from="Maya Chen" subject="Dinner Thursday?" read />
             <AppRow time="5:40 PM" from="Chase" subject="Your statement is ready" read />
-            <AppRow time="4:15 PM" from="UPS" subject="Out for delivery today" read />
+            <AppRow time="4:15 PM" from="UPS" subject="Out for delivery today" read label="Package" />
             <div className="px-4 pb-5 pt-4">
               <UndoSendBar to="Maya Chen" subject="Re: Dinner Thursday?" />
             </div>

@@ -21,6 +21,8 @@ final class NotificationRouter: NSObject, UNUserNotificationCenterDelegate {
     // Show the banner and play the sound even when Mailbox is the app in front.
     func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification,
                                 withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void) {
+        // A delivered package stays quiet even with Mailbox open: Notification Center only.
+        if notification.request.identifier.hasPrefix("package-") { completionHandler([.list]); return }
         completionHandler([.banner, .list, .sound, .badge])
     }
 
@@ -28,7 +30,7 @@ final class NotificationRouter: NSObject, UNUserNotificationCenterDelegate {
     func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse,
                                 withCompletionHandler completionHandler: @escaping () -> Void) {
         let id = response.notification.request.identifier
-        for prefix in ["mail-", "snooze-"] where id.hasPrefix(prefix) && !id.hasPrefix("mail-more-") {
+        for prefix in ["mail-", "snooze-", "package-"] where id.hasPrefix(prefix) && !id.hasPrefix("mail-more-") {
             let messageID = String(id.dropFirst(prefix.count))
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
                 NotificationCenter.default.post(name: .mailboxOpenMessage, object: messageID)

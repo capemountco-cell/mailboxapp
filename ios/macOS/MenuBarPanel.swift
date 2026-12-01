@@ -48,6 +48,18 @@ struct MenuBarPanel: View {
                     .font(.system(size: 12.5, weight: .medium))
                 }
 
+                // Packages on their way (from shipping emails), one quiet line like Later's.
+                if PackagesSetting.isOn, !model.shipments.isEmpty {
+                    HStack(spacing: 8) {
+                        Image(systemName: model.shipments.first?.stage == .delivered ? "checkmark" : "shippingbox")
+                            .foregroundStyle(model.shipments.first?.stage == .delivered ? Tone.good.ink : Tone.info.ink)
+                        Text(Shipment.foldedLine(model.shipments))
+                            .foregroundStyle(Palette.ink)
+                            .lineLimit(1)
+                    }
+                    .font(.system(size: 12.5, weight: .medium))
+                }
+
                 // The emails that need you, one line each, on a white card.
                 if !summary.topImportant.isEmpty {
                     VStack(spacing: 0) {

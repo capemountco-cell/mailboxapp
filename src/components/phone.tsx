@@ -51,7 +51,15 @@ export function Envelope({ open }: { open?: boolean | undefined }) {
 }
 
 /** The app's compact row: envelope · time · sender · subject, 34pt tall. */
-export function AppRow({ time, from, subject, read }: { time: string; from: string; subject: string; read?: boolean }) {
+/** The app's row labels: a short word at the end of a row, in a calm colour. */
+const LABELS = {
+  Sign: ["#EEF1F0", "#2A3335"],
+  "Bill due": ["#FBF0DA", "#744B08"],
+  Package: ["#E5EDEF", "#2C4A52"],
+  Paid: ["#E1EFE3", "#2E5A34"],
+} as const;
+
+export function AppRow({ time, from, subject, read, label }: { time: string; from: string; subject: string; read?: boolean; label?: keyof typeof LABELS }) {
   return (
     <div className="flex h-[38px] items-center gap-2 px-4">
       <span className="flex w-4 justify-center">
@@ -62,6 +70,11 @@ export function AppRow({ time, from, subject, read }: { time: string; from: stri
       </span>
       <span className={`w-[90px] shrink-0 truncate text-[13.5px] ${read ? "text-[#2A3335]" : "font-bold"}`}>{from}</span>
       <span className={`min-w-0 flex-1 truncate text-[13.5px] ${read ? "text-[#2A3335]" : "font-semibold"}`}>{subject}</span>
+      {label && (
+        <span className="shrink-0 rounded-[6px] px-[7px] py-[2px] text-[11px] font-semibold" style={{ background: LABELS[label][0], color: LABELS[label][1] }}>
+          {label}
+        </span>
+      )}
     </div>
   );
 }

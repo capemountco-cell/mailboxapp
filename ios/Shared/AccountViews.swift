@@ -679,7 +679,8 @@ struct SettingsView: View {
     @AppStorage(CompactList.key) private var compactList = true
     @AppStorage("showOriginalDesign") private var showOriginalDesign = false
     @AppStorage(OfflineLine.key) private var showOffline = false
-    @AppStorage("showRowIcons") private var showRowIcons = false
+    @AppStorage(RowLabels.key) private var showRowLabels = true
+    @AppStorage(PackagesSetting.key) private var showPackages = true
     @AppStorage(SummaryAutoOpen.key) private var summaryAutoOpen = SummaryAutoOpen.off.rawValue
     @AppStorage(SpamWholeSender.key) private var spamWholeSender = true
     @AppStorage(LearnHabits.key) private var learnHabits = true
@@ -899,10 +900,20 @@ struct SettingsView: View {
                         }
                         .tint(Palette.blue)
                         Divider().overlay(Palette.hairline).padding(.vertical, 6)
-                        Toggle(isOn: $showRowIcons) {
+                        Toggle(isOn: $showRowLabels) {
                             VStack(alignment: .leading, spacing: 4) {
-                                Text("Show icons in the email list").font(.system(.body, weight: .semibold)).foregroundStyle(Palette.ink)
-                                Text("Small icons at the end of a row for bank alerts, bills due, packages, things to sign and important emails.")
+                                Text("Show labels in the email list").font(.system(.body, weight: .semibold)).foregroundStyle(Palette.ink)
+                                Text("A short word at the end of a row: Package, Bill due, Sign or Paid.")
+                                    .font(.system(.footnote)).foregroundStyle(Palette.ink2)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
+                        }
+                        .tint(Palette.blue)
+                        Divider().overlay(Palette.hairline).padding(.vertical, 6)
+                        Toggle(isOn: $showPackages) {
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text("Show packages in Inbox").font(.system(.body, weight: .semibold)).foregroundStyle(Palette.ink)
+                                Text("Orders on their way, read from shipping emails on this device, folded at the top of your Inbox. Delivered ones send a quiet notice with no sound or banner.")
                                     .font(.system(.footnote)).foregroundStyle(Palette.ink2)
                                     .fixedSize(horizontal: false, vertical: true)
                             }

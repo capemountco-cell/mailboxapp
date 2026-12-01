@@ -80,7 +80,20 @@ struct MailList: View {
         #endif
     }
 
+    @AppStorage(PackagesSetting.key) private var showPackages = true
+
     @ViewBuilder private var rows: some View {
+        if folder == .inbox, showPackages, !model.shipments.isEmpty {
+            PackagesCard(shipments: model.shipments)
+                .padding(.vertical, 8)
+                #if os(macOS)
+                .padding(.horizontal, 6)
+                #endif
+                .listRowInsets(EdgeInsets(top: 0, leading: 12, bottom: 0, trailing: 12))
+                .listRowBackground(Color.clear)
+                .listRowSeparator(.hidden)
+                .selectionDisabled()
+        }
         ForEach(groups, id: \.title) { group in
             Section {
                 rowsFor(group.items)
