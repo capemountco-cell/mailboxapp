@@ -1,4 +1,5 @@
 import AppKit
+import CoreGraphics
 import CryptoKit
 import Foundation
 import Observation
@@ -27,6 +28,7 @@ final class AppUpdater {
     private(set) var state: State = .idle
     private var staged: URL?
     private var timer: Timer?
+    private var idleTimer: Timer?
 
     static let feed = URL(string: "https://mailbox.omniiii.com/api/mac-update")!
 
@@ -74,6 +76,7 @@ final class AppUpdater {
             let app = try await Task.detached { try Self.unpack(dmg: file) }.value
             staged = app
             state = .ready(build: feed.build)
+            watchForIdle()
         } catch {
             if state == .downloading { state = .failed }
         }
@@ -82,9 +85,30 @@ final class AppUpdater {
     /// Restarts into the new version now.
     func restartNow() { install(relaunch: true) }
 
+    /// Restarts into the new version by itself, but only when you're not using Mailbox: it's in the
+    /// background and the Mac has been untouched for 2 minutes, or nothing has been typed or clicked
+    /// for 10. Drafts save on every keystroke, so nothing is lost; it reopens where it was (in the
+    /// background if it was there).
+    private func watchForIdle() {
+        idleTimer?.invalidate()
+        idleTimer = Timer.scheduledTimer(withTimeInterval: 60, repeats: true) { _ in
+            Task { @MainActor in AppUpdater.shared.installIfIdle() }
+        }
+    }
+
+    private func installIfIdle() {
+        guard Self.autoInstall, case .ready = state else { return }
+        let anyInput = CGEventType(rawValue: ~0) ?? .null
+        let idle = CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: anyInput)
+        let inBackground = !NSApp.isActive
+        guard (inBackground && idle >= 120) || idle >= 600 else { return }
+        idleTimer?.invalidate()
+        install(relaunch: true, quietly: inBackground)
+    }
+
     /// Called as the app quits: puts a downloaded update in place for next time.
     func installOnQuit() {
-        guard Self.autoInstall, case .ready = state else { return }
+        guard Self.autoInstall, case .ready = state, staged != nil else { return }
         install(relaunch: false)
     }
 
@@ -96,8 +120,11 @@ final class AppUpdater {
         return FileManager.default.isWritableFile(atPath: bundle.deletingLastPathComponent().path)
     }
 
-    private func install(relaunch: Bool) {
+    private func install(relaunch: Bool, quietly: Bool = false) {
         guard let staged, canReplaceSelf else { state = .needsMove; return }
+        // Only once: quitting calls installOnQuit too, which must not start a second swap.
+        self.staged = nil
+        idleTimer?.invalidate()
         let target = Bundle.main.bundleURL.path
         let pid = ProcessInfo.processInfo.processIdentifier
         // Wait for this copy to quit, swap the bundles, and (if asked) open the new one.
@@ -105,7 +132,7 @@ final class AppUpdater {
         while kill -0 \(pid) 2>/dev/null; do sleep 0.2; done
         rm -rf "$1.old" && mv "$1" "$1.old" && /usr/bin/ditto "$2" "$1" && rm -rf "$1.old" || { rm -rf "$1"; mv "$1.old" "$1"; }
         /usr/bin/xattr -dr com.apple.quarantine "$1" 2>/dev/null
-        \(relaunch ? "/usr/bin/open \"$1\"" : "true")
+        \(relaunch ? (quietly ? "/usr/bin/open -g \"$1\"" : "/usr/bin/open \"$1\"") : "true")
         """
         let p = Process()
         p.executableURL = URL(fileURLWithPath: "/bin/sh")
@@ -186,7 +213,7 @@ struct UpdateSettings: View {
             Toggle(isOn: $autoInstall) {
                 VStack(alignment: .leading, spacing: 4) {
                     Text("Install updates automatically").font(.system(.body, weight: .semibold)).foregroundStyle(Palette.ink)
-                    Text("New versions download in the background and are put in place when you quit Mailbox.")
+                    Text("New versions download in the background and install by themselves when you’re not using Mailbox, or when you quit it.")
                         .font(.system(.footnote)).foregroundStyle(Palette.ink2)
                         .fixedSize(horizontal: false, vertical: true)
                 }
