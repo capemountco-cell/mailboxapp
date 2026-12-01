@@ -255,3 +255,88 @@ struct RowLabel: View {
         }
     }
 }
+
+// MARK: One-tap codes in the list
+
+/// Settings › Appearance › "Tap a code email to copy the code" (off until turned on): a sign-in code email
+/// shows its code on the row, and tapping it copies the code instead of opening the email.
+enum TapToCopyCodes {
+    static let key = "tapToCopyCodes"
+    static var isOn: Bool { UserDefaults.standard.bool(forKey: key) }
+}
+
+extension Notification.Name {
+    /// Posted with the code after a one-tap copy from the list, for the small "Copied" note.
+    static let mailboxCopiedCode = Notification.Name("mailboxCopiedCode")
+}
+
+extension MailMessage {
+    /// The code in an email that's only there to give you a code (sign-in, verification), else nil.
+    var oneTapCode: String? {
+        guard folder != .spam, folder != .trash, Categorizer.isLoginCode(subject: subject, snippet: snippet) else { return nil }
+        let text = snippet + "\n" + (searchText ?? "")
+        return KeyFacts.extract(subject: subject, text: text).first { $0.hasPrefix("Code ") }.map { String($0.dropFirst(5)) }
+    }
+}
+
+enum CodeCopier {
+    @MainActor static func copy(_ code: String, from message: MailMessage, model: MailboxModel) {
+        Clipboard.copy(code)
+        model.markRead(message)
+        NotificationCenter.default.post(name: .mailboxCopiedCode, object: code)
+    }
+}
+
+/// The code on the row, as a small button: one tap copies it.
+struct RowCodeButton: View {
+    let code: String
+    let message: MailMessage
+    @Environment(MailboxModel.self) private var model
+
+    var body: some View {
+        Button { CodeCopier.copy(code, from: message, model: model) } label: {
+            HStack(spacing: 4) {
+                Text(code).font(.system(size: 12, weight: .bold).monospacedDigit())
+                Image(systemName: "doc.on.doc").font(.system(size: 10, weight: .semibold))
+            }
+            .foregroundStyle(Palette.ink)
+            .padding(.horizontal, 8)
+            .frame(minHeight: 24)
+            .background(Palette.ink.opacity(0.07), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .help("Copy the code")
+        .accessibilityLabel("Copy code \(code)")
+    }
+}
+
+/// "Copied 221614", shown briefly at the bottom of the list after a one-tap copy.
+struct CopiedCodeNote: View {
+    @State private var code: String?
+
+    var body: some View {
+        ZStack {
+            if let code {
+                HStack(spacing: 8) {
+                    Image(systemName: "checkmark").font(.system(size: 13, weight: .bold))
+                    Text("Copied \(code)").font(.system(size: 14.5, weight: .semibold)).monospacedDigit()
+                }
+                .foregroundStyle(Tone.good.ink)
+                .padding(.horizontal, 14)
+                .frame(minHeight: 44)
+                .toneBlock(.good)
+                .shadow(color: Color(hex: 0x102828).opacity(0.12), radius: 16, y: 6)
+                .transition(.move(edge: .bottom).combined(with: .opacity))
+                .accessibilityAddTraits(.updatesFrequently)
+            }
+        }
+        .animation(.spring(response: 0.35, dampingFraction: 0.85), value: code)
+        .onReceive(NotificationCenter.default.publisher(for: .mailboxCopiedCode)) { note in
+            guard let c = note.object as? String else { return }
+            code = c
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.8) { if code == c { code = nil } }
+        }
+        .allowsHitTesting(false)
+    }
+}

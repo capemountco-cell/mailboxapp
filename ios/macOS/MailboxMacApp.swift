@@ -57,6 +57,12 @@ struct MailboxMacApp: App {
 
 /// Puts a downloaded update in place as the app quits.
 final class MailboxAppDelegate: NSObject, NSApplicationDelegate {
+    /// Updates start checking the moment Mailbox launches, even when it opens straight into the menu bar
+    /// (launch at login) and the main window never appears.
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        MainActor.assumeIsolated { AppUpdater.shared.start() }
+    }
+
     func applicationWillTerminate(_ notification: Notification) {
         MainActor.assumeIsolated { AppUpdater.shared.installOnQuit() }
     }

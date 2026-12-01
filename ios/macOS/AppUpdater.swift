@@ -26,9 +26,13 @@ final class AppUpdater {
     }
 
     private(set) var state: State = .idle
+    /// Why the last try didn't work, in plain words (shown in Settings).
+    private(set) var problem: String?
+    private(set) var lastChecked: Date?
     private var staged: URL?
     private var timer: Timer?
     private var idleTimer: Timer?
+    private var activeObserver: NSObjectProtocol?
 
     static let feed = URL(string: "https://mailbox.omniiii.com/api/mac-update")!
 
@@ -37,8 +41,16 @@ final class AppUpdater {
     func start() {
         guard timer == nil else { return }
         Task { await check() }
-        timer = Timer.scheduledTimer(withTimeInterval: 6 * 3600, repeats: true) { _ in
+        // Every hour, and whenever Mailbox comes to the front if it's been an hour since the last look.
+        timer = Timer.scheduledTimer(withTimeInterval: 3600, repeats: true) { _ in
             Task { @MainActor in await AppUpdater.shared.check() }
+        }
+        activeObserver = NotificationCenter.default.addObserver(forName: NSApplication.didBecomeActiveNotification,
+                                                                object: nil, queue: .main) { _ in
+            Task { @MainActor in
+                let u = AppUpdater.shared
+                if Date().timeIntervalSince(u.lastChecked ?? .distantPast) > 3600 { await u.check() }
+            }
         }
     }
 
@@ -54,24 +66,26 @@ final class AppUpdater {
         default: break
         }
         guard currentBuild > 0 else { return } // a build made by hand, not by the release pipeline
+        lastChecked = Date()
+        problem = nil
         do {
             var request = URLRequest(url: Self.feed, timeoutInterval: 20)
             request.cachePolicy = .reloadIgnoringLocalCacheData
             let (data, response) = try await URLSession.shared.data(for: request)
-            guard (response as? HTTPURLResponse)?.statusCode == 200 else { return }
+            guard (response as? HTTPURLResponse)?.statusCode == 200 else { problem = "The update server didn’t answer."; return }
             let feed = try JSONDecoder().decode(Feed.self, from: data)
             guard feed.build > currentBuild, let url = URL(string: feed.url) else { return }
             guard canReplaceSelf else { state = .needsMove; return }
             state = .downloading
             let (temp, fileResponse) = try await URLSession.shared.download(from: url)
-            guard (fileResponse as? HTTPURLResponse)?.statusCode == 200 else { state = .failed; return }
+            guard (fileResponse as? HTTPURLResponse)?.statusCode == 200 else { state = .failed; problem = "The download didn’t finish."; return }
             // Keep our own copy: the download's temporary file can be cleaned up at any time.
             let file = FileManager.default.temporaryDirectory.appendingPathComponent("Mailbox-update-\(feed.build).dmg")
             try? FileManager.default.removeItem(at: file)
             try FileManager.default.moveItem(at: temp, to: file)
             if let expected = feed.sha256?.lowercased(), !expected.isEmpty {
                 let digest = try SHA256.hash(data: Data(contentsOf: file)).map { String(format: "%02x", $0) }.joined()
-                guard digest == expected else { state = .failed; return }
+                guard digest == expected else { state = .failed; problem = "The download didn’t match what was published."; return }
             }
             let app = try await Task.detached { try Self.unpack(dmg: file) }.value
             staged = app
@@ -79,6 +93,7 @@ final class AppUpdater {
             watchForIdle()
         } catch {
             if state == .downloading { state = .failed }
+            problem = (error as NSError).localizedDescription
         }
     }
 
@@ -235,11 +250,14 @@ struct UpdateSettings: View {
     private var status: String {
         let v = "Build \(updater.currentBuild)"
         switch updater.state {
-        case .idle: return "\(v) · up to date"
+        case .idle:
+            if let problem = updater.problem { return "\(v) · couldn’t check for updates (\(problem))" }
+            guard let checked = updater.lastChecked else { return "\(v) · checking for updates…" }
+            return "\(v) · up to date, checked \(checked.formatted(date: .omitted, time: .shortened))"
         case .downloading: return "\(v) · downloading the new version…"
         case .ready(let b): return "Build \(b) is ready"
         case .needsMove: return "Move Mailbox to your Applications folder to get updates."
-        case .failed: return "\(v) · couldn’t update just now. It will try again later."
+        case .failed: return "\(v) · couldn’t update just now (\(updater.problem ?? "unknown reason")). It will try again within the hour."
         }
     }
 }

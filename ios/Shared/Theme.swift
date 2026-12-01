@@ -557,6 +557,31 @@ struct PressableStyle: ButtonStyle {
 }
 
 /// Mac: clicking anywhere outside a sheet closes it (iPhone sheets already close with a swipe down).
+#if os(macOS)
+/// Every Mailbox sheet on the Mac gets the same gentle corner as the app's cards and panels (12pt, continuous),
+/// instead of the very round corners newer macOS gives sheets, with a fine edge and the system shadow.
+enum SheetCorners {
+    static let radius: CGFloat = 12
+
+    static func apply(to window: NSWindow) {
+        guard window.sheetParent != nil, let frame = window.contentView?.superview else { return }
+        frame.wantsLayer = true
+        guard let layer = frame.layer, layer.cornerRadius != radius else { return }
+        window.isOpaque = false
+        window.backgroundColor = .clear
+        layer.cornerRadius = radius
+        layer.cornerCurve = .continuous
+        layer.masksToBounds = true
+        layer.borderWidth = 1
+        layer.borderColor = NSColor(calibratedWhite: 0, alpha: 0.12).cgColor
+        // The content keeps its own background; behind it, plain white so nothing shows through.
+        window.contentView?.wantsLayer = true
+        window.contentView?.layer?.backgroundColor = NSColor.white.cgColor
+        window.invalidateShadow()
+    }
+}
+#endif
+
 struct DismissOnOutsideClick: ViewModifier {
     @Environment(\.dismiss) private var dismiss
     #if os(macOS)
@@ -567,7 +592,10 @@ struct DismissOnOutsideClick: ViewModifier {
     func body(content: Content) -> some View {
         #if os(macOS)
         content
-            .background(WindowReader { window = $0 })
+            .background(WindowReader { w in
+                window = w
+                if let w { SheetCorners.apply(to: w) }
+            })
             .onAppear {
                 monitor = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { event in
                     // A click in the window this sheet is attached to (not in the sheet itself) closes it.

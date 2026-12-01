@@ -55,3 +55,20 @@ final class SaleSeasonsTests: XCTestCase {
         XCTAssertTrue(rule.summary.contains("During sale seasons"))
     }
 }
+
+final class SettingsSyncTests: XCTestCase {
+    func testRoundTripThroughMessageBody() {
+        var lists = SenderLists()
+        lists.noiseSenders = ["deals@shop.com"]
+        lists.blockedSenders = ["spam@x.biz"]
+        var rule = MailRule(name: "Outdoor Co", from: "outdoorco.com", place: .noise)
+        rule.during = "any"
+        let s = SyncedSettings(updatedAt: Date(timeIntervalSince1970: 1_796_000_000), rules: [rule], senderLists: lists)
+        let body = s.messageBody()
+        // A mail server may re-wrap or indent lines; the settings still read back.
+        let mangled = body.replacingOccurrences(of: "\n", with: "\r\n  ")
+        XCTAssertEqual(SyncedSettings.from(body: mangled), s)
+        XCTAssertEqual(SyncedSettings.from(body: mangled + "\r\n-- \r\nSent from my phone"), s)
+        XCTAssertNil(SyncedSettings.from(body: "Hello"))
+    }
+}

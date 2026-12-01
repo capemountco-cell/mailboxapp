@@ -1583,6 +1583,10 @@ const THEMES: [string, string, string, boolean][] = [
 
 const MORE: [string, string][] = [
   [
+    "Codes in one tap",
+    "Turn it on and sign-in emails show their code right in the list. One tap copies it, no need to open the email.",
+  ],
+  [
     "No-reply emails, as a card",
     "Emails from noreply addresses open as a light card you swipe away, with no Reply box, since nobody reads replies to them.",
   ],
@@ -1625,6 +1629,7 @@ const MORE: [string, string][] = [
 ];
 
 const MORE_ICONS: Record<string, string> = {
+  "Codes in one tap": "M8 8h11v13H8zM5 16H4V3h11v1",
   "No-reply emails, as a card": "M5 5h14v14H5zM9 10l-2 2 2 2M7 12h6a3 3 0 0 1 3 3M4 20L20 4",
   "One line per email": "M4 6h16M4 11h16M4 16h16",
   "Rules that run themselves": "M4 7h10M4 12h6M4 17h10M17 5l3 3-3 3M17 14l3 3-3 3",

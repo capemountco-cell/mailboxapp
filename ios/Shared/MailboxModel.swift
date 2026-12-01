@@ -238,6 +238,103 @@ final class MailboxModel {
     private func persist() {
         try? store.save(snapshot)
         refreshShipments()
+        noteSettingsChange()
+    }
+
+    // MARK: Rules & sender choices shared between iPhone and Mac (through the user's own email account)
+
+    private static let settingsChangedKey = "settingsChangedAt"
+    private static let settingsFingerprintKey = "settingsFingerprint"
+    private var applyingRemoteSettings = false
+    private var settingsPushTask: Task<Void, Never>?
+
+    /// What's shared, without the parts that change on their own (rule hit counts, people you've written to).
+    private var settingsFingerprint: String {
+        var lists = snapshot.senderLists
+        lists.contacts = []
+        let rules = (snapshot.rules ?? []).map { r -> MailRule in var r = r; r.hits = 0; return r }
+        let enc = JSONEncoder()
+        enc.outputFormatting = .sortedKeys
+        let a = (try? enc.encode(rules)) ?? Data(), b = (try? enc.encode(lists)) ?? Data()
+        return a.base64EncodedString() + "|" + b.base64EncodedString()
+    }
+
+    /// Called on every save: a changed rule or sender choice is sent to the account a few seconds later.
+    private func noteSettingsChange() {
+        guard !applyingRemoteSettings else { return }
+        let print = settingsFingerprint
+        let d = UserDefaults.standard
+        guard d.string(forKey: Self.settingsFingerprintKey) != print else { return }
+        let firstLook = d.string(forKey: Self.settingsFingerprintKey) == nil
+        d.set(print, forKey: Self.settingsFingerprintKey)
+        // The very first look on a device isn't a change: whatever the other device saved should win.
+        guard !firstLook else { return }
+        d.set(Date(), forKey: Self.settingsChangedKey)
+        settingsPushTask?.cancel()
+        settingsPushTask = Task { [weak self] in
+            try? await Task.sleep(nanoseconds: 3_000_000_000)
+            guard !Task.isCancelled else { return }
+            await self?.syncSettings()
+        }
+    }
+
+    /// Newest wins: the other device's saved settings if they're newer, else this device's go up.
+    func syncSettings() async {
+        guard let account = snapshot.accounts.first, let password = Keychain.read(account.id) else { return }
+        let d = UserDefaults.standard
+        let localChanged = d.object(forKey: Self.settingsChangedKey) as? Date
+        let remote: SyncedSettings?
+        do {
+            remote = try await engine.pullSettings(account: account, password: password)
+        } catch {
+            // Couldn't reach the account: try again on the next check.
+            return
+        }
+        let hasAny = !(snapshot.rules ?? []).isEmpty || snapshot.senderLists != SenderLists()
+        // First time both devices meet: keep everything from both, then share the result.
+        if let remote, localChanged == nil, hasAny {
+            applyingRemoteSettings = true
+            var rules = snapshot.rules ?? []
+            for r in remote.rules where !rules.contains(where: { $0.id == r.id || ($0.from == r.from && $0.subject == r.subject && $0.place == r.place) }) {
+                rules.append(r)
+            }
+            snapshot.rules = rules
+            let r = remote.senderLists
+            snapshot.senderLists.allowedSenders.formUnion(r.allowedSenders)
+            snapshot.senderLists.blockedSenders.formUnion(r.blockedSenders)
+            snapshot.senderLists.allowedDomains.formUnion(r.allowedDomains)
+            snapshot.senderLists.blockedDomains.formUnion(r.blockedDomains)
+            snapshot.senderLists.contacts.formUnion(r.contacts)
+            snapshot.senderLists.noiseSenders.formUnion(r.noiseSenders)
+            snapshot.senderLists.noiseDomains.formUnion(r.noiseDomains)
+            persist()
+            applyingRemoteSettings = false
+            d.set(settingsFingerprint, forKey: Self.settingsFingerprintKey)
+            let merged = SyncedSettings(updatedAt: Date(), rules: snapshot.rules ?? [], senderLists: snapshot.senderLists)
+            if (try? await engine.pushSettings(merged, account: account, password: password)) != nil {
+                d.set(merged.updatedAt, forKey: Self.settingsChangedKey)
+            }
+            return
+        }
+        if let remote, remote.updatedAt > (localChanged ?? .distantPast) {
+            applyingRemoteSettings = true
+            let hits = Dictionary((snapshot.rules ?? []).map { ($0.id, $0.hits) }, uniquingKeysWith: { a, _ in a })
+            snapshot.rules = remote.rules.map { r in var r = r; r.hits = max(r.hits, hits[r.id] ?? 0); return r }
+            let contacts = snapshot.senderLists.contacts
+            snapshot.senderLists = remote.senderLists
+            snapshot.senderLists.contacts.formUnion(contacts)
+            persist()
+            applyingRemoteSettings = false
+            d.set(settingsFingerprint, forKey: Self.settingsFingerprintKey)
+            d.set(remote.updatedAt, forKey: Self.settingsChangedKey)
+            return
+        }
+        let changedAt = localChanged ?? (hasAny ? Date() : nil)
+        guard let changedAt, changedAt > (remote?.updatedAt ?? .distantPast) else { return }
+        let s = SyncedSettings(updatedAt: changedAt, rules: snapshot.rules ?? [], senderLists: snapshot.senderLists)
+        if (try? await engine.pushSettings(s, account: account, password: password)) != nil {
+            d.set(changedAt, forKey: Self.settingsChangedKey)
+        }
     }
 
     // MARK: Packages (read from shipping emails on the device; no tracking service)
@@ -357,6 +454,8 @@ final class MailboxModel {
             }
             await fileFiltered(account: account, password: password, roles: roles)
         }
+        // Rules and sender choices made on the other device arrive before new mail is sorted.
+        await syncSettings()
         if !arrivedThisSync.isEmpty {
             applyRules(to: arrivedThisSync)
             quietUnopenedSenders(arrivedThisSync)

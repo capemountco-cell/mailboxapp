@@ -25,7 +25,7 @@ public struct MailEngine: Sendable {
     }
     #endif
 
-    private func session<T>(_ account: MailAccount, password: String, _ body: (IMAPClient) async throws -> T) async throws -> T {
+    func session<T>(_ account: MailAccount, password: String, _ body: (IMAPClient) async throws -> T) async throws -> T {
         let client = IMAPClient(transport: makeTransport(account.imap))
         do {
             try await client.connect()

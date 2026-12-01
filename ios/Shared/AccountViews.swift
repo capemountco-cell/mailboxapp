@@ -682,6 +682,7 @@ struct SettingsView: View {
     @AppStorage(RowLabels.key) private var showRowLabels = true
     @AppStorage(PackagesSetting.key) private var showPackages = true
     @AppStorage(NoReplyCards.key) private var noReplyCards = true
+    @AppStorage(TapToCopyCodes.key) private var tapToCopyCodes = false
     @AppStorage(SummaryAutoOpen.key) private var summaryAutoOpen = SummaryAutoOpen.off.rawValue
     @AppStorage(SpamWholeSender.key) private var spamWholeSender = true
     @AppStorage(LearnHabits.key) private var learnHabits = true
@@ -927,6 +928,16 @@ struct SettingsView: View {
                         }
                         .tint(Palette.blue)
                         Divider().overlay(Palette.hairline).padding(.vertical, 6)
+                        Toggle(isOn: $tapToCopyCodes) {
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text("Tap a code email to copy the code").font(.system(.body, weight: .semibold)).foregroundStyle(Palette.ink)
+                                Text("Sign-in and verification emails show their code in the list. One tap copies it without opening the email.")
+                                    .font(.system(.footnote)).foregroundStyle(Palette.ink2)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
+                        }
+                        .tint(Palette.blue)
+                        Divider().overlay(Palette.hairline).padding(.vertical, 6)
                         Toggle(isOn: $noReplyCards) {
                             VStack(alignment: .leading, spacing: 4) {
                                 Text("Open no-reply emails as a card").font(.system(.body, weight: .semibold)).foregroundStyle(Palette.ink)
@@ -996,7 +1007,8 @@ struct SettingsView: View {
                         Text("Last checked \(last.formatted(date: .omitted, time: .shortened))")
                             .font(.system(.footnote)).foregroundStyle(Palette.ink3)
                     }
-                    Text("Mailbox 1.0").font(.system(.footnote)).foregroundStyle(Palette.ink3)
+                    Text(AppVersion.line).font(.system(.footnote)).foregroundStyle(Palette.ink3)
+                        .textSelection(.enabled)
                 }
             }
             .padding(Metrics.gutter)
@@ -1099,5 +1111,16 @@ struct PremiumBadge: View {
             .foregroundStyle(Palette.snoozeInk)
             .padding(.horizontal, 8).padding(.vertical, 2)
             .background(Palette.snoozeTint, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+    }
+}
+
+
+/// "Mailbox 1.0 · build 245": the version and the build number the release pipeline stamps on every copy.
+enum AppVersion {
+    static var line: String {
+        let info = Bundle.main.infoDictionary
+        let version = info?["CFBundleShortVersionString"] as? String ?? "1.0"
+        let build = info?["CFBundleVersion"] as? String ?? ""
+        return build.isEmpty || build == "1" ? "Mailbox \(version)" : "Mailbox \(version) · build \(build)"
     }
 }
