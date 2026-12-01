@@ -279,6 +279,7 @@ final class MailboxModel {
         }
         if !arrivedThisSync.isEmpty {
             applyRules(to: arrivedThisSync)
+            quietUnopenedSenders(arrivedThisSync)
             arrivedThisSync = []
         }
         let previousSync = snapshot.lastSync
@@ -657,6 +658,24 @@ final class MailboxModel {
         guard !ids.isEmpty else { return 0 }
         applyRules(to: ids, only: [rule])
         return ids.count
+    }
+
+    /// Learns from what you do (Settings › Smart sorting › Learn from what I do, on by default):
+    /// new mail from a sender you've never opened over weeks goes to Noise. Your own sender choices,
+    /// people you've written to, starred mail and account alerts are never moved.
+    private func quietUnopenedSenders(_ ids: Set<String>) {
+        guard LearnHabits.isOn else { return }
+        let quiet = SenderHabits.neverOpened(snapshot.messages, contacts: snapshot.senderLists.contacts)
+        guard !quiet.isEmpty else { return }
+        for i in snapshot.messages.indices where ids.contains(snapshot.messages[i].id) {
+            let m = snapshot.messages[i]
+            let key = m.from.address.lowercased()
+            guard m.folder == .inbox, quiet.contains(key), snapshot.senderLists.rule(for: key) == nil,
+                  !m.isFlagged, m.category != .alert, m.category != .important else { continue }
+            snapshot.messages[i].folder = .noise
+            snapshot.messages[i].newSender = nil
+            if snapshot.messages[i].category.belongsInInbox { snapshot.messages[i].category = .newsletter }
+        }
     }
 
     private func applyRules(to ids: Set<String>, only: [MailRule]? = nil) {
@@ -1230,4 +1249,11 @@ enum SpamWholeSender {
 extension MailboxModel {
     /// Free includes one email account; adding another opens the plans instead.
     var canAddAccount: Bool { isPremium || accounts.isEmpty }
+}
+
+
+/// Settings › Smart sorting › "Learn from what I do". On unless turned off.
+enum LearnHabits {
+    static let key = "learnHabits"
+    static var isOn: Bool { UserDefaults.standard.object(forKey: key) as? Bool ?? true }
 }
