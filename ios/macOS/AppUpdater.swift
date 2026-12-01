@@ -2,6 +2,7 @@ import AppKit
 import CryptoKit
 import Foundation
 import Observation
+import SwiftUI
 
 /// Keeps the Mac app up to date by itself, like Camu: it checks mailbox.omniiii.com on launch and every
 /// few hours, downloads a newer build in the background, checks the file matches what was published,
