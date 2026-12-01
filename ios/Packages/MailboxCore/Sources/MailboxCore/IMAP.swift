@@ -421,7 +421,13 @@ public actor IMAPClient {
 
     public func login(username: String, password: String) async throws {
         if capabilities.isEmpty { try await run("CAPABILITY") }
-        if capabilities.contains("AUTH=PLAIN") {
+        if let google = OAuthCredential.parse(password) {
+            // Signed in with Google: a short-lived access token over XOAUTH2. If Google refuses, it sends
+            // a "+" with the reason; the empty piece answers it so the server can finish with NO.
+            let access = try await GoogleTokens.shared.accessToken(clientID: google.clientID, refreshToken: google.refreshToken)
+            let token = OAuthCredential.xoauth2(user: username, accessToken: access)
+            try await run("AUTHENTICATE XOAUTH2 \(token)", literals: [Data()])
+        } else if capabilities.contains("AUTH=PLAIN") {
             let token = Data("\0\(username)\0\(password)".utf8).base64EncodedString()
             if capabilities.contains("SASL-IR") {
                 try await run("AUTHENTICATE PLAIN \(token)")

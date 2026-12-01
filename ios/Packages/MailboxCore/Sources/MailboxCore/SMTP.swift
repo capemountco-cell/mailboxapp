@@ -133,7 +133,15 @@ public actor SMTPClient {
             ehlo = try await command("EHLO \(heloName)", expect: 250...250)
         }
         let authLine = ehlo.first(where: { $0.uppercased().contains("AUTH") })?.uppercased() ?? ""
-        if authLine.contains("PLAIN") || !authLine.contains("LOGIN") {
+        if let google = OAuthCredential.parse(password) {
+            let access = try await GoogleTokens.shared.accessToken(clientID: google.clientID, refreshToken: google.refreshToken)
+            let token = OAuthCredential.xoauth2(user: username, accessToken: access)
+            // On a refusal Google answers 334 with the reason; an empty line then brings the final error.
+            let reply = try await command("AUTH XOAUTH2 \(token)", expect: 235...334, isAuth: true)
+            if reply.first?.hasPrefix("334") == true {
+                try await command("", expect: 235...235, isAuth: true)
+            }
+        } else if authLine.contains("PLAIN") || !authLine.contains("LOGIN") {
             let token = Data("\0\(username)\0\(password)".utf8).base64EncodedString()
             try await command("AUTH PLAIN \(token)", expect: 235...235, isAuth: true)
         } else {
