@@ -692,14 +692,6 @@ struct SettingsView: View {
         @Bindable var model = model
         ScrollView {
             VStack(alignment: .leading, spacing: 28) {
-                section("Theme") {
-                    VStack(alignment: .leading, spacing: 10) {
-                        Text(model.isPremium ? "Pick the colour behind your mail." : "Porcelain is included. The other five come with Premium.")
-                            .font(.system(.footnote)).foregroundStyle(Palette.ink2)
-                        ThemePicker(onLocked: { plansPreview = $0; showPlans = true })
-                    }
-                }
-
                 section("Accounts") {
                     ForEach(model.accounts) { account in
                         HStack(spacing: 14) {
@@ -905,6 +897,14 @@ struct SettingsView: View {
                     }
                 }
 
+                section("Theme") {
+                    VStack(alignment: .leading, spacing: 10) {
+                        Text(model.isPremium ? "Pick the colour behind your mail." : "Porcelain is included. The other five come with Premium.")
+                            .font(.system(.footnote)).foregroundStyle(Palette.ink2)
+                        ThemePicker(onLocked: { plansPreview = $0; showPlans = true })
+                    }
+                }
+
                 section("Notifications") { NotificationSettingsRow() }
 
                 ruleSection("Always in Inbox", senders: model.inboxSenders, empty: "Senders you say yes to appear here.")
@@ -979,9 +979,17 @@ struct SettingsView: View {
     }
 
     private func section<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Eyebrow(text: title)
-            Card { VStack(alignment: .leading, spacing: 14) { content() } }
+        VStack(alignment: .leading, spacing: 10) {
+            // Bold, normal-case titles and solid white cards, so each group stands out from the background.
+            Text(title)
+                .font(.system(.title3, weight: .bold))
+                .foregroundStyle(Palette.ink)
+                .accessibilityAddTraits(.isHeader)
+            VStack(alignment: .leading, spacing: 14) { content() }
+                .padding(18)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(Color.white, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Color(hex: 0xDCE2E1), lineWidth: 1))
         }
     }
 }
