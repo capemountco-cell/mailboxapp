@@ -7,7 +7,9 @@ public struct MailboxSnapshot: Codable, Sendable, Equatable {
     public var roles: [String: MailboxRoles] = [:]
     public var spamModel = SpamModel()
     public var senderLists = SenderLists()
-    public var smartSorting = true
+    /// Off until the user turns it on in Settings: nothing leaves the device by default.
+    /// Existing installs keep whatever they had saved.
+    public var smartSorting = false
     public var lastSync: Date?
     /// Also file Noise and Spam into folders on the mail server, so other apps stay clean. nil = on.
     public var tidyServer: Bool?

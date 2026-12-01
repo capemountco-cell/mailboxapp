@@ -417,7 +417,7 @@ public enum MIMEParser {
         var current: [Substring] = []
         var inside = false
         for line in body.split(separator: "\n", omittingEmptySubsequences: false) {
-            let trimmed = line.trimmingCharacters(in: .whitespaces)
+            let trimmed = line.trimmingCharacters(in: .whitespacesAndNewlines) // also a stray "\r"
             if trimmed == delimiter + "--" {
                 if inside { parts.append(current.joined(separator: "\n")) }
                 return parts
@@ -434,20 +434,19 @@ public enum MIMEParser {
         return parts
     }
 
-    /// Walks the tree and pulls out the best plain text, html and attachments.
+    /// Walks the tree and pulls out the best plain text, html and attachments. Each attachment keeps its
+    /// IMAP part number (the same numbering BODYSTRUCTURE uses) so just that file can be downloaded later.
     public static func extractBody(from raw: String) -> MessageBody {
         let root = parse(raw)
         var plain: String?
         var html: String?
         var attachments: [AttachmentInfo] = []
-        func walk(_ part: MIMEPart) {
-            if !part.children.isEmpty {
-                part.children.forEach(walk)
-                return
-            }
+        forEachLeaf(root) { part, section in
             if part.isAttachment {
                 let size = part.decodedData().count
-                attachments.append(AttachmentInfo(filename: part.filename ?? "Attachment", mimeType: part.contentType.value, size: size))
+                let cte = part.headers["content-transfer-encoding"]?.lowercased().trimmingCharacters(in: .whitespaces)
+                attachments.append(AttachmentInfo(filename: part.filename ?? "Attachment", mimeType: part.contentType.value,
+                                                  size: size, section: section, encoding: cte))
                 return
             }
             switch part.contentType.value {
@@ -456,9 +455,44 @@ public enum MIMEParser {
             default: break
             }
         }
-        walk(root)
         let text = plain ?? html.map(HTMLText.toPlainText) ?? ""
         return MessageBody(plainText: text.trimmingCharacters(in: .whitespacesAndNewlines), html: html, attachments: attachments)
+    }
+
+    /// The decoded bytes of one attachment, found in a whole downloaded email by part number, or by name.
+    public static func attachmentData(_ attachment: AttachmentInfo, in raw: String) -> Data? {
+        var bySection: Data?
+        var byName: Data?
+        forEachLeaf(parse(raw)) { part, section in
+            guard part.isAttachment else { return }
+            if let s = attachment.section, s == section, bySection == nil { bySection = part.decodedData() }
+            if byName == nil, (part.filename ?? "Attachment") == attachment.filename { byName = part.decodedData() }
+        }
+        return bySection ?? byName
+    }
+
+    /// Visits every leaf part with its IMAP section number: "1" for a single-part email, "2", "1.2"…
+    /// inside multiparts; parts of an attached email are numbered under that email's own number.
+    static func forEachLeaf(_ root: MIMEPart, _ visit: (MIMEPart, String) -> Void) {
+        func children(of part: MIMEPart, prefix: String) {
+            for (i, child) in part.children.enumerated() {
+                walk(child, section: prefix.isEmpty ? "\(i + 1)" : "\(prefix).\(i + 1)")
+            }
+        }
+        func walk(_ part: MIMEPart, section: String) {
+            if part.contentType.value == "message/rfc822", let inner = part.children.first {
+                if inner.contentType.value.hasPrefix("multipart/"), !inner.children.isEmpty {
+                    children(of: inner, prefix: section)
+                } else {
+                    walk(inner, section: section + ".1")
+                }
+            } else if part.contentType.value.hasPrefix("multipart/"), !part.children.isEmpty {
+                children(of: part, prefix: section)
+            } else {
+                visit(part, section.isEmpty ? "1" : section)
+            }
+        }
+        walk(root, section: "")
     }
 
     /// Quick preview text from a partial body (first couple of KB).
