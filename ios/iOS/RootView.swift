@@ -3,6 +3,7 @@ import MailboxCore
 
 struct RootView: View {
     @Environment(MailboxModel.self) private var model
+    @Environment(\.scenePhase) private var undoScenePhase
     @State private var folder: MailFolder = .inbox
     @State private var category: MailCategory?
     @State private var search = ""
@@ -85,7 +86,9 @@ struct RootView: View {
                               onNavigate: { next in if !path.isEmpty { path[path.count - 1] = next } })
             }
             .overlay(alignment: .bottom) {
-                if let toast = model.toast {
+                if let queued = model.queuedSend {
+                    UndoSendBar(item: queued) { model.undoSend() }.padding(.bottom, 124)
+                } else if let toast = model.toast {
                     UndoToast(action: toast) { model.undo() }.padding(.bottom, 124)
                 }
             }
@@ -93,6 +96,13 @@ struct RootView: View {
         }
         .sheet(item: $snoozing) { SnoozePicker(message: $0).dismissOnOutsideClick() }
         .sheet(item: $draft) { ComposeView(draft: $0).dismissOnOutsideClick() }
+        .sheet(item: Binding(get: { model.reopenedDraft }, set: { model.reopenedDraft = $0 })) { r in
+            ComposeView(draft: r.draft, notice: r.note).dismissOnOutsideClick()
+        }
+        .onChange(of: undoScenePhase) { _, phase in
+            // Leaving the app: an email waiting out its undo seconds goes now, so it's never stuck.
+            if phase == .background { model.sendQueuedNow() }
+        }
         .sheet(isPresented: $showSettings) { NavigationStack { SettingsView().toolbar { doneButton } }.dismissOnOutsideClick() }
         .onReceive(NotificationCenter.default.publisher(for: .mailboxOpenMessage)) { note in
             // A tapped notification opens that email.

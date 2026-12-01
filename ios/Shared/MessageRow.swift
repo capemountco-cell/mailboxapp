@@ -285,6 +285,62 @@ struct Tag: View {
     }
 }
 
+/// "Sending to … · Undo", shown for a few seconds after Send (Settings › Writing › Undo send).
+/// Same card as the swipe Undo bar, with a ring counting down. ⌘Z undoes it on a keyboard.
+struct UndoSendBar: View {
+    let item: QueuedSend
+    let undo: () -> Void
+
+    var body: some View {
+        let tone = Tone.info
+        HStack(spacing: 10) {
+            TimelineView(.animation(minimumInterval: 0.1)) { context in
+                let left = max(0, item.deadline.timeIntervalSince(context.date))
+                ZStack {
+                    Circle().stroke(tone.ink.opacity(0.18), lineWidth: 3)
+                    Circle().trim(from: 0, to: left / Double(max(item.seconds, 1)))
+                        .stroke(tone.ink, style: StrokeStyle(lineWidth: 3, lineCap: .round))
+                        .rotationEffect(.degrees(-90))
+                    Text("\(Int(left.rounded(.up)))").font(.system(size: 11, weight: .bold)).monospacedDigit()
+                }
+                .foregroundStyle(tone.ink)
+                .frame(width: 26, height: 26)
+                .accessibilityLabel("\(Int(left.rounded(.up))) seconds left to undo")
+            }
+            VStack(alignment: .leading, spacing: 1) {
+                Text(item.to.isEmpty ? "Sending…" : "Sending to \(item.to)…")
+                    .font(.system(size: 14.5, weight: .semibold))
+                    .lineLimit(1)
+                if !item.subject.isEmpty {
+                    Text(item.subject).font(.system(size: 12.5)).lineLimit(1)
+                }
+            }
+            .foregroundStyle(tone.ink)
+            Spacer(minLength: 12)
+            Button(action: undo) {
+                Text("Undo")
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundStyle(tone.ink)
+                    .padding(.horizontal, 16)
+                    .frame(minHeight: 36)
+                    .background(tone.ink.opacity(0.12), in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(PressableStyle())
+            .keyboardShortcut("z", modifiers: .command)
+            .frame(minHeight: 44)
+        }
+        .padding(.leading, 12)
+        .padding(.trailing, 8)
+        .frame(minHeight: 56)
+        .frame(maxWidth: 440)
+        .toneBlock(tone)
+        .shadow(color: Color(hex: 0x102828).opacity(0.12), radius: 16, y: 6)
+        .padding(.horizontal, Metrics.gutter)
+        .transition(.move(edge: .bottom).combined(with: .opacity))
+    }
+}
+
 /// Undo bar shown after a swipe.
 struct UndoToast: View {
     let action: PendingAction

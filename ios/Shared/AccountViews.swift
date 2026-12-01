@@ -675,6 +675,7 @@ struct SettingsView: View {
     @Environment(MailboxModel.self) private var model
     @AppStorage(AvatarPolicy.key) private var allAvatars = false
     @AppStorage("sendLaterEnabled") private var sendLaterEnabled = false
+    @AppStorage(UndoSend.key) private var undoSendSeconds = 10
     @AppStorage(CompactList.key) private var compactList = true
     @AppStorage("showOriginalDesign") private var showOriginalDesign = false
     @AppStorage(OfflineLine.key) private var showOffline = false
@@ -822,6 +823,20 @@ struct SettingsView: View {
                 }
 
                 section("Writing") {
+                    VStack(alignment: .leading, spacing: 10) {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text("Undo send").font(.system(.body, weight: .semibold)).foregroundStyle(Palette.ink)
+                            Text("After you tap Send, Mailbox waits this long before the email goes out, so you can take it back.")
+                                .font(.system(.footnote)).foregroundStyle(Palette.ink2)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                        Picker("Undo send", selection: $undoSendSeconds) {
+                            ForEach(UndoSend.choices, id: \.self) { Text($0 == 0 ? "Off" : "\($0) sec").tag($0) }
+                        }
+                        .pickerStyle(.segmented)
+                        .labelsHidden()
+                    }
+                    Divider().overlay(Palette.hairline).padding(.vertical, 6)
                     VStack(alignment: .leading, spacing: 10) {
                         Toggle(isOn: Binding(get: { sendLaterEnabled && model.isPremium }, set: { on in
                             if on && !model.isPremium { showPlans = true } else { sendLaterEnabled = on }

@@ -224,6 +224,8 @@ struct ComposeView: View {
     @Environment(MailboxModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     @State var draft: ComposeDraft
+    /// A note at the top, e.g. "Not sent. It’s back here to edit." after Undo.
+    var notice: String? = nil
     @AppStorage("sendLaterEnabled") private var sendLaterEnabled = false
     @State private var showSendLater = false
     @State private var showCc = false
@@ -433,6 +435,20 @@ struct ComposeView: View {
                 if !sent { saveNow(); model.closedDraft(draft.id) }
             }
             .overlay(alignment: .top) {
+                if let notice, !showRecoveredBanner {
+                    HStack(spacing: 10) {
+                        Image(systemName: "arrow.uturn.backward").font(.system(size: 14, weight: .bold))
+                        Text(notice).font(.system(size: 14, weight: .semibold))
+                        Spacer(minLength: 0)
+                    }
+                    .foregroundStyle(Tone.info.ink)
+                    .padding(.horizontal, 12)
+                    .frame(minHeight: 40)
+                    .toneBlock(.info)
+                    .padding(.horizontal, 12)
+                    .padding(.top, 8)
+                    .allowsHitTesting(false)
+                }
                 if showRecoveredBanner {
                     RecoveredBanner { withAnimation { showRecoveredBanner = false } }
                         .padding(.horizontal, 12)
@@ -566,11 +582,11 @@ struct ComposeView: View {
             inReplyTo: draft.inReplyTo, references: draft.references)
         do {
             saveNow()
-            try await model.send(outgoing, from: account)
             sent = true
-            model.sentDraft(draft.id)
+            try await model.sendWithUndo(outgoing, from: account, draft: draft, saved: true)
             dismiss()
         } catch {
+            sent = false
             problem = (error as? LocalizedError)?.errorDescription ?? "Couldn’t send. Check your connection and try again."
         }
         sending = false
