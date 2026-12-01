@@ -87,9 +87,11 @@ private struct ToneBlock: ViewModifier {
 
     func body(content: Content) -> some View {
         let theme = BackgroundTheme.effective(themeRaw, premium: premium)
+        // Meaning is carried by the words and icon in the tone's colour; the block itself stays white.
+        _ = theme
         content
-            .background(tone.fill(on: theme), in: RoundedRectangle(cornerRadius: radius, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: radius, style: .continuous).strokeBorder(tone.edge(on: theme)))
+            .background(Color.white, in: RoundedRectangle(cornerRadius: radius, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: radius, style: .continuous).strokeBorder(Palette.hairline))
     }
 }
 
@@ -105,17 +107,20 @@ enum Palette {
     // "do this" colour. The app always uses this light look (no dark theme).
     // Redesign: neutral, calm surfaces; colour only where it means something.
     // Black ink = the action. Blue = unread. Soft tints = meaning (money, important, later).
-    static let chrome = Color(hex: 0xEEF3F2)     // window frame behind the sheet
-    static let track = Color(hex: 0xE3EAE9)      // selected tab / segmented track
-    static let cream = Color(hex: 0xFFFFFF)      // text on black
-    static let paper = Color(hex: 0xFFFFFF)      // the content sheet
-    static let raised = Color(hex: 0xF2F6F5)     // fields, chips, cards on the sheet
-    static let sunk = Color(hex: 0xEAF1F0)       // open/selected row
-    static let ink = Color(hex: 0x111617)
-    static let ink2 = Color(hex: 0x4A5557)
-    static let ink3 = Color(hex: 0x5B6669)
-    static let hairline = Color(hex: 0xC9D2D1)
-    static let hairlineStrong = Color(hex: 0xB8C2C1)
+    // Colour rules (2026-12): a white page and cool, slightly blue greys; one colour (the teal) for the one
+    // thing to do, what's selected and progress; meaning colours (money in, due, trouble) as words and small
+    // icons, not boxes; secondary buttons and tabs as soft grey pills without outlines.
+    static let chrome = Color(hex: 0xF8F9FB)     // side panels and the frame behind sheets
+    static let track = Color(hex: 0xF0F1F4)      // soft grey fill: selected tab, segmented track
+    static let cream = Color(hex: 0xFFFFFF)      // text on dark
+    static let paper = Color(hex: 0xFFFFFF)      // the page
+    static let raised = Color(hex: 0xF4F5F8)     // fields and chips on the page
+    static let sunk = Color(hex: 0xF0F1F4)       // soft pills, open/selected row
+    static let ink = Color(hex: 0x1E1E2A)
+    static let ink2 = Color(hex: 0x535461)
+    static let ink3 = Color(hex: 0x70707D)
+    static let hairline = Color(hex: 0xE2E3E9)
+    static let hairlineStrong = Color(hex: 0xC9CAD3) // edges of things you type in or tap
 
     static let blue = Color(hex: 0x2E6B6A)       // the one accent: unread, links (deep teal)
     static let archive = Color(hex: 0x1F8A4C)    // money & security, archive, verified
@@ -792,12 +797,11 @@ struct PillButtonStyle: ButtonStyle {
             .padding(.horizontal, 24)
             .foregroundStyle(foreground)
             .background(background)
-            .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(kind == .secondary ? Palette.hairlineStrong : .clear, lineWidth: 1))
+            .clipShape(Capsule())
             .shadow(color: shadow, radius: configuration.isPressed ? 2 : 6, y: configuration.isPressed ? 1 : 3)
             .scaleEffect(configuration.isPressed ? 0.98 : 1)
             .animation(.spring(response: 0.25, dampingFraction: 0.8), value: configuration.isPressed)
-            .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+            .contentShape(Capsule())
     }
 
     private var foreground: Color {
@@ -811,7 +815,7 @@ struct PillButtonStyle: ButtonStyle {
     @ViewBuilder private var background: some View {
         switch kind {
         case .primary: AccentFill(radius: 8)   // the theme's colour, like every main button
-        case .secondary: Palette.raised
+        case .secondary: Palette.sunk
         case .hot: Palette.hot
         case .destructive: Palette.trash
         }
@@ -919,8 +923,8 @@ struct Card<Content: View>: View {
         content
             .padding(18)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Palette.raised, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 7, style: .continuous).strokeBorder(Palette.hairline, lineWidth: 1))
+            .background(Color.white, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Palette.hairline, lineWidth: 1))
     }
 }
 

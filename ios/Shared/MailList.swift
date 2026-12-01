@@ -92,7 +92,7 @@ struct MailList: View {
             .background(Color.white)
             .clipShape(UnevenRoundedRectangle(topLeadingRadius: 14, topTrailingRadius: 14, style: .continuous))
             .overlay(UnevenRoundedRectangle(topLeadingRadius: 14, topTrailingRadius: 14, style: .continuous)
-                .strokeBorder(Color(hex: 0xDCE2E1)))
+                .strokeBorder(Palette.hairline))
             .padding(.horizontal, 10)
         #else
         List { rows }

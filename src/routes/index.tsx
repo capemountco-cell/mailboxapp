@@ -307,16 +307,16 @@ function MacRow({
 
 /** The app's row labels: a short word at the end of a row, in a calm colour (as in the app). */
 const ROW_LABEL = {
-  Sign: ["#EEF1F0", "#2A3335"],
-  "Bill due": ["#FBF0DA", "#744B08"],
+  Sign: ["#F0F1F4", "#535461"],
+  "Bill due": ["#FBF0DA", "#8A5A00"],
   Package: ["#E5EDEF", "#2C4A52"],
-  Paid: ["#E1EFE3", "#2E5A34"],
+  Paid: ["#E1EFE3", "#036E43"],
 } as const;
 
 function RowLabel({ kind }: { kind: keyof typeof ROW_LABEL }) {
-  const [bg, ink] = ROW_LABEL[kind];
+  const ink = ROW_LABEL[kind][1];
   return (
-    <span className="shrink-0 rounded-[6px] px-[7px] py-[2px] text-[11px] font-semibold" style={{ background: bg, color: ink }}>
+    <span className="shrink-0 text-[11px] font-semibold" style={{ color: ink }}>
       {kind}
     </span>
   );
