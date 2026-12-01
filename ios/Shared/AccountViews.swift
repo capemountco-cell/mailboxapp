@@ -996,7 +996,8 @@ struct SettingsView: View {
                         Text("Last checked \(last.formatted(date: .omitted, time: .shortened))")
                             .font(.system(.footnote)).foregroundStyle(Palette.ink3)
                     }
-                    Text("Mailbox 1.0").font(.system(.footnote)).foregroundStyle(Palette.ink3)
+                    Text(AppVersion.line).font(.system(.footnote)).foregroundStyle(Palette.ink3)
+                        .textSelection(.enabled)
                 }
             }
             .padding(Metrics.gutter)
@@ -1099,5 +1100,16 @@ struct PremiumBadge: View {
             .foregroundStyle(Palette.snoozeInk)
             .padding(.horizontal, 8).padding(.vertical, 2)
             .background(Palette.snoozeTint, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+    }
+}
+
+
+/// "Mailbox 1.0 · build 245": the version and the build number the release pipeline stamps on every copy.
+enum AppVersion {
+    static var line: String {
+        let info = Bundle.main.infoDictionary
+        let version = info?["CFBundleShortVersionString"] as? String ?? "1.0"
+        let build = info?["CFBundleVersion"] as? String ?? ""
+        return build.isEmpty || build == "1" ? "Mailbox \(version)" : "Mailbox \(version) · build \(build)"
     }
 }
