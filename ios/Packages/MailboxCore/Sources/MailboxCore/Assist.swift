@@ -91,7 +91,11 @@ public struct AssistClient: Sendable {
 
     /// Applies server results. Your own sender rules always win; the server can't demote an alert,
     /// can only move clean mail to Spam when the device was already unsure, and can rescue a missed alert from Noise.
-    public static func apply(_ results: [Result], to messages: inout [MailMessage], lists: SenderLists = SenderLists()) {
+    /// `rules`: the user's own email rules. A message one of them places (or marks important) keeps its
+    /// place: the server can add a summary but never move it.
+    public static func apply(_ results: [Result], to messages: inout [MailMessage], lists: SenderLists = SenderLists(),
+                             rules: [MailRule] = []) {
+        let active = rules.filter(\.enabled)
         let byID = Dictionary(results.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
         for i in messages.indices {
             guard let r = byID[messages[i].id] else { continue }
@@ -99,6 +103,7 @@ public struct AssistClient: Sendable {
             if !gist.isEmpty { messages[i].gist = gist }
             let from = messages[i].from
             if lists.rule(for: from.address) != nil || lists.isNoiseSender(from) { continue }
+            if let o = RuleEngine.evaluate(active, for: messages[i]), o.place != .keep || o.important { continue }
             let trusted = lists.isInboxSender(from)
             switch messages[i].folder {
             case .inbox:

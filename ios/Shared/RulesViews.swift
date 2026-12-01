@@ -132,6 +132,7 @@ struct RuleEditor: View {
                 Picker("Put it in", selection: $rule.place) {
                     Text("Where it lands").tag(MailRule.Place.keep)
                     Text("Inbox").tag(MailRule.Place.inbox)
+                    Text("Newsletters").tag(MailRule.Place.newsletters)
                     Text("Noise").tag(MailRule.Place.noise)
                     Text("Archive").tag(MailRule.Place.archive)
                     Text("Trash").tag(MailRule.Place.trash)
