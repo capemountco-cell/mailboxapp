@@ -218,15 +218,22 @@ public struct MailEngine: Sendable {
         }
     }
 
-    /// Downloads one attachment's bytes (only that file, not the whole email).
+    /// Downloads one attachment's bytes (only that file, not the whole email). If the file's part number
+    /// isn't known or the server returns nothing for it, falls back to the whole email and takes the file from it.
     public func download(_ attachment: AttachmentInfo, of message: MailMessage, account: MailAccount, password: String) async throws -> Data {
-        guard let section = attachment.section else { throw MailError.protocolError("This file can't be downloaded separately.") }
-        return try await session(account, password: password) { client in
+        try await session(account, password: password) { client in
             try await client.select(message.serverMailbox, readOnly: true)
-            guard let raw = try await client.fetchPart(uid: message.uid, section: section) else {
+            if let section = attachment.section,
+               let raw = try? await client.fetchPart(uid: message.uid, section: section), !raw.isEmpty {
+                let data = BodyStructure.decode(raw, encoding: attachment.encoding)
+                if !data.isEmpty { return data }
+            }
+            guard let full = try await client.fetchFull(uid: message.uid),
+                  let data = MIMEParser.attachmentData(attachment, in: Charset.decode(full, charset: "utf-8")),
+                  !data.isEmpty else {
                 throw MailError.protocolError("The file wasn't found on the server.")
             }
-            return BodyStructure.decode(raw, encoding: attachment.encoding)
+            return data
         }
     }
 

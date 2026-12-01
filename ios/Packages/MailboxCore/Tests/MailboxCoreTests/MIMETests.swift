@@ -98,4 +98,50 @@ final class MIMETests: XCTestCase {
         let v = HeaderValue("attachment; filename*=utf-8''r%C3%A9sum%C3%A9.pdf")
         XCTAssertEqual(v.params["filename"], "résumé.pdf")
     }
+
+    // A PDF in a mixed email must keep its part number, or it can't be downloaded on its own.
+    func testAttachmentsKeepTheirPartNumbers() {
+        let pdf = Data("%PDF-1.4 hello".utf8).base64EncodedString()
+        let raw = """
+        From: a@b.com\r
+        Subject: Rooms\r
+        Content-Type: multipart/mixed; boundary="X"\r
+        \r
+        --X\r
+        Content-Type: multipart/alternative; boundary="Y"\r
+        \r
+        --Y\r
+        Content-Type: text/plain\r
+        \r
+        Hi there\r
+        --Y\r
+        Content-Type: text/html\r
+        \r
+        <p>Hi there</p>\r
+        --Y--\r
+        --X\r
+        Content-Type: application/pdf; name="CCAuth_and_RoomList.pdf"\r
+        Content-Disposition: attachment; filename="CCAuth_and_RoomList.pdf"\r
+        Content-Transfer-Encoding: base64\r
+        \r
+        \(pdf)\r
+        --X--\r
+        """
+        let body = MIMEParser.extractBody(from: raw)
+        XCTAssertEqual(body.plainText, "Hi there")
+        XCTAssertEqual(body.attachments.count, 1)
+        XCTAssertEqual(body.attachments.first?.section, "2")
+        XCTAssertEqual(body.attachments.first?.encoding, "base64")
+        let data = MIMEParser.attachmentData(body.attachments[0], in: raw)
+        XCTAssertEqual(data.map { String(decoding: $0, as: UTF8.self) }, "%PDF-1.4 hello")
+        // Found by name too, when the part number isn't known.
+        var noSection = body.attachments[0]
+        noSection.section = nil
+        XCTAssertEqual(MIMEParser.attachmentData(noSection, in: raw)?.count, 14)
+    }
+
+    func testSinglePartAttachmentIsPartOne() {
+        let raw = "Content-Type: application/pdf; name=\"a.pdf\"\nContent-Transfer-Encoding: base64\n\n\(Data("abc".utf8).base64EncodedString())\n"
+        XCTAssertEqual(MIMEParser.extractBody(from: raw).attachments.first?.section, "1")
+    }
 }
