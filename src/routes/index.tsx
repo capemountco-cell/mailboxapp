@@ -1149,7 +1149,7 @@ function Pricing() {
             "Mac app download",
             "Spam and Noise filtering",
             "One email account",
-            "30 smart summaries a month",
+            "30 on-device summaries a month",
             "Later, swipes and screener",
           ]}
         />
@@ -1166,8 +1166,9 @@ function Pricing() {
             "Everything in Free",
             "Mac and iPhone app downloads, any time",
             "Unlimited accounts and summaries",
+            "Server summaries and quick replies",
             "Describe-it search and file finder",
-            "Quick replies and Send later",
+            "Send later",
             "Six background themes",
           ]}
         />
@@ -1224,7 +1225,7 @@ const FAQS: [string, string][] = [
   ],
   [
     "What does Premium add?",
-    "Unlimited accounts and smart summaries, describe-it search, the file finder, quick replies, Send later and five extra background themes. Free stays free forever.",
+    "Unlimited accounts and summaries, server summaries and quick replies, describe-it search, the file finder, Send later and five extra background themes. Free stays free forever.",
   ],
   ["Can I use it on my iPhone and my Mac?", "Yes. One plan covers every iPhone and Mac you own."],
   [

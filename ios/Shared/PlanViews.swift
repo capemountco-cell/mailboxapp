@@ -81,7 +81,7 @@ struct PlansSheet: View {
 
     @ViewBuilder private var freeBody: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("This month: \(min(model.summariesThisMonth, model.freeSummaryLimit)) of \(model.freeSummaryLimit) free smart summaries")
+            Text("This month: \(min(model.summariesThisMonth, model.freeSummaryLimit)) of \(model.freeSummaryLimit) free summaries")
                 .font(.system(size: 14))
                 .foregroundStyle(Palette.ink2)
             UsageBar(fraction: Double(model.summariesThisMonth) / Double(model.freeSummaryLimit))
@@ -90,11 +90,12 @@ struct PlansSheet: View {
         VStack(alignment: .leading, spacing: 10) {
             feature("Spam and noise filtering", free: true)
             feature("One email account", free: true)
-            feature("30 smart summaries a month", free: true)
+            feature("30 on-device summaries a month", free: true)
             feature("Unlimited accounts and summaries", free: false)
+            feature("Server summaries and quick replies", free: false)
             feature("All six background themes", free: false)
             feature("Describe-it search and file finder", free: false)
-            feature("Quick replies and Send later", free: false)
+            feature("Send later", free: false)
         }
 
         VStack(spacing: 8) {
@@ -177,7 +178,8 @@ struct PlansSheet: View {
                      detail: model.accounts.count == 1 ? "1 connected" : "\(model.accounts.count) connected")
             unlocked("Unlimited smart summaries", detail: "\(model.summariesThisMonth) this month")
             unlocked("Describe-it search and file finder")
-            unlocked("Quick replies and Send later")
+            unlocked("Server summaries and quick replies")
+            unlocked("Send later")
             unlocked("All six background themes")
         }
 

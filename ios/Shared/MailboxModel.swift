@@ -90,6 +90,10 @@ final class MailboxModel {
         return m.accountID == a.id
     }
     var summary: InboxSummary { InboxSummary.make(from: snapshot.messages) }
+    /// Server summaries, quick replies and describe-it search: a Premium feature. The switch is kept
+    /// when Premium lapses, so it comes back on by itself if they subscribe again.
+    var serverAssistOn: Bool { snapshot.smartSorting && isPremium }
+
     var smartSorting: Bool {
         get { snapshot.smartSorting }
         set { snapshot.smartSorting = newValue; persist() }
@@ -432,7 +436,7 @@ final class MailboxModel {
     }
 
     private func smartSort() async {
-        guard snapshot.smartSorting else { return }
+        guard serverAssistOn else { return }
         let fresh = snapshot.messages.filter { $0.gist == nil }.sorted { $0.date > $1.date }
         let inbox = fresh.filter { $0.folder == .inbox }
         let noise = fresh.filter { $0.folder == .noise && !$0.isBulk }
@@ -450,7 +454,7 @@ final class MailboxModel {
     /// Summaries written on the device by Apple's own model (newer iPhones and Macs), when Server
     /// summaries are off. Same monthly allowance as server summaries on the free plan.
     private func onDeviceSummaries() async {
-        guard !snapshot.smartSorting, OnDeviceWriter.isOn, OnDeviceWriter.isAvailable else { return }
+        guard !serverAssistOn, OnDeviceWriter.isOn, OnDeviceWriter.isAvailable else { return }
         let allowance = isPremium ? 10 : min(10, max(0, freeSummaryLimit - summariesThisMonth))
         guard allowance > 0 else { return }
         let candidates = snapshot.messages
@@ -1098,7 +1102,7 @@ final class MailboxModel {
 
     /// Smart reading of the description. Sends only the typed words (never email), and only when smart features are on.
     func understand(_ text: String) async -> SearchQuery? {
-        guard snapshot.smartSorting, text.trimmingCharacters(in: .whitespaces).count >= 3 else { return nil }
+        guard serverAssistOn, text.trimmingCharacters(in: .whitespaces).count >= 3 else { return nil }
         return await assist.understand(search: text)
     }
 
@@ -1163,7 +1167,7 @@ final class MailboxModel {
 
     /// Short reply ideas. Falls back to friendly defaults with no error if the service can't be reached.
     func quickReplies(for message: MailMessage, body: String) async -> [String] {
-        if snapshot.smartSorting, !message.isBulk, let ideas = await assist.replies(for: message, body: body) {
+        if serverAssistOn, !message.isBulk, let ideas = await assist.replies(for: message, body: body) {
             return ideas
         }
         return message.isBulk ? [] : ["Thanks!", "Sounds good to me.", "Let me get back to you soon."]

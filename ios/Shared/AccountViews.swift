@@ -746,15 +746,28 @@ struct SettingsView: View {
                         .tint(Palette.blue)
                     }
                     Divider().overlay(Palette.hairline).padding(.vertical, 6)
-                    Toggle(isOn: $model.smartSorting) {
+                    Toggle(isOn: Binding(get: { model.serverAssistOn }, set: { on in
+                        if on && !model.isPremium { showPlans = true } else { model.smartSorting = on }
+                    })) {
                         VStack(alignment: .leading, spacing: 4) {
-                            Text("Server summaries & quick replies").font(.system(.body, weight: .semibold)).foregroundStyle(Palette.ink)
+                            HStack(spacing: 8) {
+                                Text("Server summaries & quick replies").font(.system(.body, weight: .semibold)).foregroundStyle(Palette.ink)
+                                PremiumBadge()
+                            }
                             Text("Off by default. Turn on for one-line summaries, quick replies, describe-it search and a second check on uncertain spam. When on, the sender, subject and a short preview of new emails go to Mailbox’s server; nothing is stored there.")
                                 .font(.system(.footnote)).foregroundStyle(Palette.ink2)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
                     }
                     .tint(Palette.blue)
+                    if !model.isPremium {
+                        Button { showPlans = true } label: {
+                            Label("On the Free plan — see plans", systemImage: "lock")
+                                .font(.system(size: 13.5, weight: .medium))
+                                .foregroundStyle(Palette.ink)
+                        }
+                        .buttonStyle(.plain)
+                    }
                     Divider().overlay(Palette.hairline).padding(.vertical, 6)
                     VStack(alignment: .leading, spacing: 4) {
                         Text("Open summaries automatically").font(.system(.body, weight: .semibold)).foregroundStyle(Palette.ink)
@@ -767,7 +780,7 @@ struct SettingsView: View {
                     }
                     .pickerStyle(.segmented)
                     .labelsHidden()
-                    .disabled(!model.smartSorting && !(OnDeviceWriter.isAvailable && onDeviceSummaries))
+                    .disabled(!model.serverAssistOn && !(OnDeviceWriter.isAvailable && onDeviceSummaries))
                 }
 
                 section("Filtering") {
@@ -816,11 +829,7 @@ struct SettingsView: View {
                             VStack(alignment: .leading, spacing: 4) {
                                 HStack(spacing: 8) {
                                     Text("Send later").font(.system(.body, weight: .semibold)).foregroundStyle(Palette.ink)
-                                    Text("Premium")
-                                        .font(.system(size: 11.5, weight: .semibold))
-                                        .foregroundStyle(Palette.snoozeInk)
-                                        .padding(.horizontal, 8).padding(.vertical, 2)
-                                        .background(Palette.snoozeTint, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                                    PremiumBadge()
                                 }
                                 Text("Adds “Send later” to the compose menu. Emails wait on your device and go out at the time you pick.")
                                     .font(.system(.footnote)).foregroundStyle(Palette.ink2)
@@ -1026,5 +1035,16 @@ struct PrivacyView: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
+    }
+}
+
+/// The small "Premium" tag beside a paid setting.
+struct PremiumBadge: View {
+    var body: some View {
+        Text("Premium")
+            .font(.system(size: 11.5, weight: .semibold))
+            .foregroundStyle(Palette.snoozeInk)
+            .padding(.horizontal, 8).padding(.vertical, 2)
+            .background(Palette.snoozeTint, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
     }
 }
