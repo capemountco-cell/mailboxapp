@@ -1,3 +1,4 @@
+import AuthenticationServices
 import SwiftUI
 import MailboxCore
 
@@ -87,6 +88,7 @@ struct AddAccountView: View {
     @State private var working = false
     @State private var problem: String?
     @State private var showHelp = false
+    @State private var google = GoogleSignInFlow()
     /// Step 1: your email. Step 2: paste the code (or password and servers).
     @State private var step = 1
 
@@ -124,7 +126,7 @@ struct AddAccountView: View {
             }
         }
         #if os(macOS)
-        .frame(width: 500, height: provider == .other && step == 2 ? 640 : 460)
+        .frame(width: 500, height: (provider == .other && step == 2) || (provider == .gmail && step == 1) ? 640 : 460)
         #endif
     }
 
@@ -146,6 +148,70 @@ struct AddAccountView: View {
 
         if email.contains("@"), detected == .other {
             providerPicker.padding(.top, 12)
+        }
+
+        if provider == .gmail && GoogleSignInFlow.isConfigured {
+            Button { Task { await signInWithGoogle() } } label: {
+                HStack(spacing: 10) {
+                    if working { ProgressView().tint(Palette.cream) }
+                    Text(working ? "Signing in…" : "Sign in with Google")
+                }
+            }
+            .buttonStyle(PillButtonStyle(kind: .primary))
+            .disabled(working)
+            .padding(.top, 24)
+            Text("Easiest: Google’s own sign-in page. No code to copy.")
+                .font(.system(size: 13)).foregroundStyle(Palette.ink2)
+                .frame(maxWidth: .infinity, alignment: .center)
+                .padding(.top, 8)
+            if let problem {
+                Label(problem, systemImage: "exclamationmark.triangle.fill")
+                    .font(.system(.subheadline, weight: .medium))
+                    .foregroundStyle(Palette.trash)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.top, 12)
+            }
+            HStack(spacing: 10) {
+                Rectangle().fill(Palette.hairline).frame(height: 1)
+                Text("or use a code").font(.system(size: 13)).foregroundStyle(Palette.ink2).fixedSize()
+                Rectangle().fill(Palette.hairline).frame(height: 1)
+            }
+            .padding(.top, 22)
+        }
+
+        if provider == .gmail, let twoStep = provider.appPasswordSteps.first.flatMap({ provider.url(for: $0, email: email) }) {
+            // Google only makes codes once 2-Step Verification is on: the usual cause of "not available".
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(spacing: 8) {
+                    Text("1").font(.system(size: 12, weight: .bold)).foregroundStyle(Palette.ink)
+                        .frame(width: 22, height: 22).background(Color.white, in: Circle())
+                        .overlay(Circle().strokeBorder(Palette.hairlineStrong))
+                    Text("Turn on 2-Step Verification").font(.system(size: 15, weight: .semibold)).foregroundStyle(Palette.ink)
+                }
+                Text("Google only makes codes once it’s on. Already on? Skip to step 2.")
+                    .font(.system(size: 14)).foregroundStyle(Palette.ink2)
+                    .fixedSize(horizontal: false, vertical: true)
+                Button { openURL(twoStep) } label: {
+                    HStack(spacing: 8) {
+                        Text("Check 2-Step Verification")
+                        Image(systemName: "arrow.up.right").font(.system(size: 13, weight: .bold))
+                    }
+                }
+                .buttonStyle(PillButtonStyle(kind: .secondary, fullWidth: false))
+                .disabled(!email.contains("@"))
+                .opacity(email.contains("@") ? 1 : 0.4)
+            }
+            .padding(14)
+            .background(Color.white.opacity(0.7), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(Palette.hairline))
+            .padding(.top, 20)
+            HStack(spacing: 8) {
+                Text("2").font(.system(size: 12, weight: .bold)).foregroundStyle(Palette.ink)
+                    .frame(width: 22, height: 22).background(Color.white, in: Circle())
+                    .overlay(Circle().strokeBorder(Palette.hairlineStrong))
+                Text("Get your code").font(.system(size: 15, weight: .semibold)).foregroundStyle(Palette.ink)
+            }
+            .padding(.top, 18)
         }
 
         Button { goToStepTwo() } label: {
@@ -232,6 +298,23 @@ struct AddAccountView: View {
             .buttonStyle(.plain)
             .frame(maxWidth: .infinity, minHeight: 44)
             .padding(.top, 6)
+        }
+    }
+
+    private func signInWithGoogle() async {
+        working = true
+        problem = nil
+        defer { working = false }
+        do {
+            let result = try await google.signIn(hint: email.contains("@") ? email : nil)
+            email = result.email
+            try await model.addAccount(email: result.email, password: result.credential, provider: .gmail,
+                                       displayName: nameFromEmail)
+            dismiss()
+        } catch let error as ASWebAuthenticationSessionError where error.code == .canceledLogin {
+            // Closed the sign-in sheet: nothing to say.
+        } catch {
+            problem = (error as? LocalizedError)?.errorDescription ?? "Couldn’t sign in with Google. Please try again."
         }
     }
 
