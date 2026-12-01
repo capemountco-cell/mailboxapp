@@ -7,13 +7,13 @@ import { AnalyticsBadge, GLASS, Logo, NIGHT, PAGE_BG, SiteHeader } from "@/compo
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "Mailbox — email that sorts itself" },
+      { title: "Mailbox — your inbox, sorted before you open it" },
       {
         name: "description",
         content:
           "Mailbox for iPhone and Mac: junk stays out, important mail comes first, and everything else waits until you're ready.",
       },
-      { property: "og:title", content: "Mailbox — email that sorts itself" },
+      { property: "og:title", content: "Mailbox — your inbox, sorted before you open it" },
       {
         property: "og:description",
         content: "Junk stays out. Important mail comes first. The rest waits for you.",
@@ -535,7 +535,7 @@ function Hero() {
               </a>
             )}
             <h1 className="font-display text-[clamp(40px,5vw,66px)] font-medium leading-[1.04] tracking-[-0.035em]">
-              Email that sorts itself before you open it
+              Your inbox, sorted before you open it
             </h1>
           </div>
           <div className="flex min-w-0 max-w-[440px] flex-[1_1_320px] flex-col gap-6">
@@ -1392,7 +1392,7 @@ function CtaAndFooter() {
           <div className="flex max-w-[300px] flex-col gap-3.5">
             <Logo light />
             <span className="text-[14.5px] leading-relaxed text-white/80">
-              Email that sorts itself, for iPhone and Mac.
+              Your inbox, sorted before you open it. For iPhone and Mac.
             </span>
           </div>
           <div className="flex flex-wrap gap-16 text-[14.5px]">
