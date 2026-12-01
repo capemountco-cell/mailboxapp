@@ -940,6 +940,7 @@ struct SummaryToggle: View {
 struct KeyFactsRow: View {
     let subject: String
     let text: String
+    @State private var copied = false
 
     var body: some View {
         let facts = KeyFacts.extract(subject: subject, text: text)
@@ -948,13 +949,42 @@ struct KeyFactsRow: View {
                 HStack(spacing: 8) { chips(facts) }
                 VStack(alignment: .leading, spacing: 8) { chips(facts) }
             }
-            .accessibilityElement(children: .combine)
-            .accessibilityLabel(facts.joined(separator: ", "))
+            .accessibilityElement(children: .contain)
         }
     }
 
     @ViewBuilder private func chips(_ facts: [String]) -> some View {
         ForEach(facts, id: \.self) { fact in
+            if fact.hasPrefix("Code ") {
+                // One tap copies the code, ready to paste where it's asked for.
+                let code = String(fact.dropFirst(5))
+                Button {
+                    Clipboard.copy(code)
+                    withAnimation(.snappy) { copied = true }
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 1.6) { withAnimation(.snappy) { copied = false } }
+                } label: {
+                    HStack(spacing: 7) {
+                        Image(systemName: copied ? "checkmark" : "doc.on.doc").font(.system(size: 12, weight: .bold))
+                        Text(copied ? "Copied" : "Copy code").font(.system(size: 13.5, weight: .semibold))
+                        Text(code).font(.system(size: 14, weight: .bold).monospacedDigit())
+                    }
+                    .foregroundStyle(Palette.cream)
+                    .padding(.horizontal, 12)
+                    .frame(height: 32)
+                    .background { AccentFill(radius: 7) }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(PressableStyle())
+                .fixedSize()
+                .help("Copy \(code)")
+                .accessibilityLabel(copied ? "Copied \(code)" : "Copy code \(code)")
+            } else {
+                factChip(fact)
+            }
+        }
+    }
+
+    private func factChip(_ fact: String) -> some View {
             HStack(spacing: 6) {
                 Image(systemName: icon(for: fact)).font(.system(size: 12, weight: .semibold))
                 Text(fact).font(.system(size: 13.5, weight: .semibold)).lineLimit(1)
@@ -964,7 +994,7 @@ struct KeyFactsRow: View {
             .frame(height: 30)
             .overlay(RoundedRectangle(cornerRadius: 7, style: .continuous).strokeBorder(Palette.hairlineStrong))
             .fixedSize()
-        }
+            .accessibilityElement(children: .combine)
     }
 
     private func icon(for fact: String) -> String {
@@ -973,5 +1003,18 @@ struct KeyFactsRow: View {
         if fact.hasPrefix("Arrives") || fact.hasPrefix("Out for") || fact.hasPrefix("Delivered") { return "shippingbox" }
         if fact.hasPrefix("Total") { return "receipt" }
         return "calendar"
+    }
+}
+
+
+/// Copies text to the system clipboard on iPhone and Mac.
+enum Clipboard {
+    static func copy(_ text: String) {
+        #if os(macOS)
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(text, forType: .string)
+        #else
+        UIPasteboard.general.string = text
+        #endif
     }
 }

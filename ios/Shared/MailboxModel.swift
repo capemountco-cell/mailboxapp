@@ -52,6 +52,21 @@ final class MailboxModel {
             snapshot.newslettersSplit = true
             try? store.save(snapshot)
         }
+        // Login and verification codes sorted into Spam or Noise before they were recognised: back to the Inbox.
+        if snapshot.codesRescued != true {
+            let recent = Date().addingTimeInterval(-30 * 86_400)
+            for i in snapshot.messages.indices {
+                let m = snapshot.messages[i]
+                guard [MailFolder.spam, .noise].contains(m.folder), m.date > recent,
+                      !snapshot.senderLists.isBlocked(m.from), snapshot.senderLists.rule(for: m.from.address) == nil,
+                      Categorizer.isLoginCode(subject: m.subject, snippet: m.snippet) else { continue }
+                snapshot.messages[i].folder = .inbox
+                snapshot.messages[i].category = .alert
+                snapshot.messages[i].spamReasons = []
+            }
+            snapshot.codesRescued = true
+            try? store.save(snapshot)
+        }
     }
 
     // MARK: Derived
