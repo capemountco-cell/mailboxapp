@@ -35,7 +35,7 @@ export const Route = createFileRoute("/api/altstore")({
               name: "Mailbox",
               bundleIdentifier: "co.capemount.mailbox",
               developerName: "Mailbox",
-              subtitle: "Email that sorts itself.",
+              subtitle: "Your inbox, sorted before you open it.",
               localizedDescription:
                 "Junk stays out, important mail comes first, and everything else waits until you're ready.",
               iconURL: `${site}/app-icon.png`,
