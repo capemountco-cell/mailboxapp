@@ -4,6 +4,7 @@ import MailboxCore
 
 @main
 struct MailboxMacApp: App {
+    @NSApplicationDelegateAdaptor(MailboxAppDelegate.self) private var appDelegate
     @State private var model = MailboxModel()
 
     init() { NotificationRouter.shared.install() }
@@ -17,7 +18,10 @@ struct MailboxMacApp: App {
             .tint(Palette.ink)
             .preferredColorScheme(.light)
             .frame(minWidth: 900, minHeight: 600)
-            .onAppear { model.startAutoRefresh(every: 120) }
+            .onAppear {
+                model.startAutoRefresh(every: 120)
+                AppUpdater.shared.start()
+            }
         }
         .defaultSize(width: 1180, height: 760)
         .windowStyle(.hiddenTitleBar)
@@ -48,6 +52,13 @@ struct MailboxMacApp: App {
                 .preferredColorScheme(.light)
                 .frame(width: 560, height: 640)
         }
+    }
+}
+
+/// Puts a downloaded update in place as the app quits.
+final class MailboxAppDelegate: NSObject, NSApplicationDelegate {
+    func applicationWillTerminate(_ notification: Notification) {
+        MainActor.assumeIsolated { AppUpdater.shared.installOnQuit() }
     }
 }
 

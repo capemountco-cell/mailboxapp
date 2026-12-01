@@ -13,6 +13,7 @@ struct NoiseView: View {
     @State private var working: Set<String> = []
     @State private var note: String?
     @State private var confirmClear = false
+    @State private var keepIssues: MailboxModel.SenderGroup?
 
     var body: some View {
         let groups = model.noiseGroups(category: filter, search: search)
@@ -92,6 +93,9 @@ struct NoiseView: View {
         }
         .background(Color.clear)
         .refreshable { await model.refresh() }
+        .sheet(item: $keepIssues) { g in
+            KeepIssuesSheet(address: g.address, name: g.name).dismissOnOutsideClick()
+        }
         .confirmationDialog("Archive everything in Noise?", isPresented: $confirmClear, titleVisibility: .visible) {
             Button("Archive \(total) emails") { model.clearNoise() }
         } message: {
@@ -168,6 +172,9 @@ struct NoiseView: View {
             }
             Button("Keep in Inbox") { model.setRule(.inbox, for: g.address) }
                 .buttonStyle(RowTextAction())
+            Button("Issues only…") { keepIssues = g }
+                .buttonStyle(RowTextAction())
+                .help("Keep only issues like this one; promos stay in Noise")
             Button("Block") { model.setRule(.block, for: g.address) }
                 .buttonStyle(RowTextAction())
         }
@@ -192,6 +199,7 @@ struct NoiseView: View {
             Button { Task { await unsubscribe(g) } } label: { Label("Unsubscribe", systemImage: "envelope.badge.minus") }
         }
         Button { model.setRule(.inbox, for: g.address) } label: { Label("Keep in Inbox", systemImage: "tray") }
+        Button { keepIssues = g } label: { Label("Keep only issues like this…", systemImage: "line.3.horizontal.decrease") }
         Button(role: .destructive) { model.setRule(.block, for: g.address) } label: { Label("Block", systemImage: "nosign") }
     }
 
@@ -296,6 +304,91 @@ struct ScreenerStrip: View {
             }
             .padding(.horizontal, Metrics.gutter)
             .padding(.bottom, 8)
+        }
+    }
+}
+
+
+/// "Keep only issues like this": a short sheet that saves a sender + subject rule, so a newsletter's
+/// issues go to Newsletters (or Inbox) while the promos it sends from the same address stay in Noise.
+struct KeepIssuesSheet: View {
+    @Environment(MailboxModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
+    let address: String
+    let name: String
+
+    @State private var subject = ""
+    @State private var toInbox = false
+    @State private var moveExisting = true
+
+    private var rule: MailRule {
+        MailRule(name: "\(name): \(subject)", from: address,
+                 subject: subject.trimmingCharacters(in: .whitespaces),
+                 place: toInbox ? .inbox : .newsletters)
+    }
+
+    var body: some View {
+        let count = subject.trimmingCharacters(in: .whitespaces).isEmpty ? 0 : model.matchCount(rule)
+        VStack(alignment: .leading, spacing: 16) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Keep only issues like this").font(.system(size: 22, weight: .bold)).foregroundStyle(Palette.ink)
+                Text("From \(name)").font(.system(size: 14)).foregroundStyle(Palette.ink2)
+            }
+            VStack(alignment: .leading, spacing: 6) {
+                Text("Subject contains").font(.system(size: 12.5, weight: .semibold)).foregroundStyle(Palette.ink2)
+                TextField("Issue", text: $subject)
+                    .font(.system(size: 16, weight: .semibold))
+                    .textFieldStyle(.plain)
+                    .padding(.horizontal, 12)
+                    .frame(height: 44)
+                    .background(Color.white, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(Palette.hairlineStrong))
+                    .autocorrectionDisabled()
+            }
+            VStack(alignment: .leading, spacing: 6) {
+                Text("Put them in").font(.system(size: 12.5, weight: .semibold)).foregroundStyle(Palette.ink2)
+                Picker("Put them in", selection: $toInbox) {
+                    Text("Newsletters").tag(false)
+                    Text("Inbox").tag(true)
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+            }
+            if count > 0 {
+                Toggle(isOn: $moveExisting) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Also move the \(count) already here").font(.system(size: 15)).foregroundStyle(Palette.ink)
+                        Text("Their promos stay in Noise").font(.system(size: 12)).foregroundStyle(Palette.ink2)
+                    }
+                }
+                .tint(Palette.ink)
+                .padding(12)
+                .background(Color.white, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+            }
+            Spacer(minLength: 0)
+            Button {
+                let r = rule
+                model.saveRule(r)
+                if moveExisting && count > 0 { model.applyRuleToExisting(r) }
+                dismiss()
+            } label: {
+                Text("Keep issues").frame(maxWidth: .infinity)
+            }
+            .buttonStyle(PillButtonStyle(kind: .primary))
+            .disabled(subject.trimmingCharacters(in: .whitespaces).isEmpty)
+            Text("Saved as a rule. Change it any time in Settings › Rules.")
+                .font(.system(size: 12)).foregroundStyle(Palette.ink2)
+                .frame(maxWidth: .infinity, alignment: .center)
+        }
+        .padding(20)
+        #if os(macOS)
+        .frame(width: 420, height: 480)
+        #else
+        .presentationDetents([.medium, .large])
+        #endif
+        .background(AppBackground())
+        .onAppear {
+            if subject.isEmpty { subject = RuleSuggester.subjectKey(model.subjects(from: address)) }
         }
     }
 }

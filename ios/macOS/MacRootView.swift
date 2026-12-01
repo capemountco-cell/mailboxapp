@@ -208,6 +208,8 @@ struct MacRootView: View {
                     .accessibilityLabel("Write a new email")
                 }
                 Spacer()
+                UpdatePill()
+                    .padding(.trailing, 10)
                 accountMenu
                     .simultaneousGesture(TapGesture().onEnded { if showMore { withAnimation(Self.menuMotion) { showMore = false } } })
             }

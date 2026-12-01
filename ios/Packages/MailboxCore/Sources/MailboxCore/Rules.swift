@@ -138,3 +138,36 @@ public enum RuleEngine {
         return out.matched.isEmpty ? nil : out
     }
 }
+
+/// Suggests the words a sender's "real" emails share, for "Keep only issues like this".
+public enum RuleSuggester {
+    /// The leading words before a number, "#" or ":" ("Issue 113: Black Friday roundup" → "Issue"),
+    /// picked as the one most of the given subjects share. Falls back to the latest subject's first word.
+    public static func subjectKey(_ subjects: [String]) -> String {
+        var counts: [String: Int] = [:]
+        var order: [String] = []
+        for s in subjects {
+            guard let lead = leadingWords(s), lead.count >= 3 else { continue }
+            if counts[lead] == nil { order.append(lead) }
+            counts[lead, default: 0] += 1
+        }
+        if let best = order.max(by: { (counts[$0] ?? 0) < (counts[$1] ?? 0) }), (counts[best] ?? 0) >= 2 || subjects.count == 1 {
+            return best
+        }
+        let first = subjects.first?.split(separator: " ").first.map(String.init) ?? ""
+        return first.trimmingCharacters(in: .punctuationCharacters)
+    }
+
+    static func leadingWords(_ subject: String) -> String? {
+        var words: [String] = []
+        for raw in subject.split(separator: " ") {
+            let w = String(raw)
+            if w.first?.isNumber == true || w.hasPrefix("#") || w.hasPrefix("№") { break }
+            let trimmed = w.trimmingCharacters(in: CharacterSet(charactersIn: ":|-–—"))
+            if !trimmed.isEmpty { words.append(trimmed) }
+            if w.hasSuffix(":") || w.hasSuffix("|") || words.count == 3 { break }
+        }
+        let joined = words.joined(separator: " ")
+        return joined.isEmpty ? nil : joined
+    }
+}

@@ -578,6 +578,7 @@ struct SettingsView: View {
     @AppStorage(SummaryAutoOpen.key) private var summaryAutoOpen = SummaryAutoOpen.off.rawValue
     @AppStorage(SpamWholeSender.key) private var spamWholeSender = true
     @AppStorage(LearnHabits.key) private var learnHabits = true
+    @AppStorage(OnDeviceWriter.key) private var onDeviceSummaries = true
     @State private var showPlans = false
     @State private var plansPreview: BackgroundTheme?
     @State private var showAdd = false
@@ -636,6 +637,18 @@ struct SettingsView: View {
                         }
                     }
                     .tint(Palette.blue)
+                    if OnDeviceWriter.isAvailable {
+                        Divider().overlay(Palette.hairline).padding(.vertical, 6)
+                        Toggle(isOn: $onDeviceSummaries) {
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text("Summaries on this device").font(.system(.body, weight: .semibold)).foregroundStyle(Palette.ink)
+                                Text("This iPhone or Mac writes the one-line summaries itself. Nothing leaves your device.")
+                                    .font(.system(.footnote)).foregroundStyle(Palette.ink2)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
+                        }
+                        .tint(Palette.blue)
+                    }
                     Divider().overlay(Palette.hairline).padding(.vertical, 6)
                     Toggle(isOn: $model.smartSorting) {
                         VStack(alignment: .leading, spacing: 4) {
@@ -658,7 +671,7 @@ struct SettingsView: View {
                     }
                     .pickerStyle(.segmented)
                     .labelsHidden()
-                    .disabled(!model.smartSorting)
+                    .disabled(!model.smartSorting && !(OnDeviceWriter.isAvailable && onDeviceSummaries))
                 }
 
                 section("Filtering") {
@@ -795,7 +808,11 @@ struct SettingsView: View {
                 ruleSection("Blocked", senders: model.blockedSenders, empty: "No one yet. Blocked senders go straight to Spam.")
 
                 #if os(macOS)
-                section("Mac") { LaunchAtLoginToggle() }
+                section("Mac") {
+                    LaunchAtLoginToggle()
+                    Divider().overlay(Palette.hairline).padding(.vertical, 6)
+                    UpdateSettings()
+                }
                 #endif
 
                 section("About") {
