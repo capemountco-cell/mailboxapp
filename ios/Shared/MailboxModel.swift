@@ -283,7 +283,10 @@ final class MailboxModel {
         guard let account = snapshot.accounts.first, let password = Keychain.read(account.id) else { return }
         let d = UserDefaults.standard
         let localChanged = d.object(forKey: Self.settingsChangedKey) as? Date
-        guard let remote = try? await engine.pullSettings(account: account, password: password) else {
+        let remote: SyncedSettings?
+        do {
+            remote = try await engine.pullSettings(account: account, password: password)
+        } catch {
             // Couldn't reach the account: try again on the next check.
             return
         }
