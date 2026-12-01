@@ -94,3 +94,12 @@ final class RulesWinTests: XCTestCase {
         XCTAssertEqual(plain[0].folder, .noise)
     }
 }
+
+final class RuleSuggesterTests: XCTestCase {
+    func testFindsTheSharedLead() {
+        XCTAssertEqual(RuleSuggester.subjectKey(["Issue 113: Black Friday roundup", "Last chance: 40% off", "Issue 112: Where the money went", "Issue 111: Letters"]), "Issue")
+        XCTAssertEqual(RuleSuggester.subjectKey(["The Weekly Letter #45", "The Weekly Letter #44", "Sale today"]), "The Weekly Letter")
+        XCTAssertEqual(RuleSuggester.subjectKey(["Morning Notes: rain later"]), "Morning Notes")
+        XCTAssertEqual(RuleSuggester.subjectKey(["Hello there friend", "Big news"]), "Hello")
+    }
+}

@@ -302,6 +302,7 @@ final class MailboxModel {
         syncProblem = problems.first
         persist()
         await smartSort()
+        await onDeviceSummaries()
         notifyNewMail(previousSync: previousSync)
         // Fetch the newest emails' text in the background so they open instantly.
         Task { await prefetchBodies() }
@@ -427,6 +428,25 @@ final class MailboxModel {
         guard !candidates.isEmpty, let results = await assist.triage(candidates) else { return }
         withAnimation(.easeInOut) {
             AssistClient.apply(results, to: &snapshot.messages, lists: snapshot.senderLists, rules: rules)
+        }
+        persist()
+    }
+
+    /// Summaries written on the device by Apple's own model (newer iPhones and Macs), when Server
+    /// summaries are off. Same monthly allowance as server summaries on the free plan.
+    private func onDeviceSummaries() async {
+        guard !snapshot.smartSorting, OnDeviceWriter.isOn, OnDeviceWriter.isAvailable else { return }
+        let allowance = isPremium ? 10 : min(10, max(0, freeSummaryLimit - summariesThisMonth))
+        guard allowance > 0 else { return }
+        let candidates = snapshot.messages
+            .filter { $0.gist == nil && $0.folder == .inbox && !$0.isBulk && $0.category.belongsInInbox }
+            .sorted { $0.date > $1.date }
+            .prefix(allowance)
+        for m in candidates {
+            if Task.isCancelled { return }
+            let text = bodies[m.id]?.plainText ?? m.searchText ?? m.snippet
+            guard let gist = await OnDeviceWriter.summary(subject: m.subject, from: m.from.displayName, text: text) else { continue }
+            update(m.id) { $0.gist = gist }
         }
         persist()
     }
@@ -650,6 +670,13 @@ final class MailboxModel {
         guard var r = rules.first(where: { $0.id == id }) else { return }
         r.enabled.toggle()
         saveRule(r)
+    }
+
+    /// Subjects of a sender's emails on this device, newest first (for "Keep only issues like this").
+    func subjects(from address: String) -> [String] {
+        let key = address.lowercased()
+        return snapshot.messages.filter { $0.from.address.lowercased() == key }
+            .sorted { $0.date > $1.date }.prefix(30).map(\.subject)
     }
 
     /// How many emails already on this device a rule would catch.

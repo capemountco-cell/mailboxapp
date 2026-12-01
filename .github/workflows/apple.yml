@@ -24,8 +24,13 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Show Xcode version
-        run: xcodebuild -version
+      # Xcode 26 brings Apple's on-device model (summaries written on newer iPhones and Macs).
+      # Falls back to the runner's default Xcode if 26 isn't installed; the app builds either way.
+      - name: Use Xcode 26 when the runner has it
+        run: |
+          X=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -1)
+          if [ -n "$X" ]; then sudo xcode-select -s "$X/Contents/Developer"; fi
+          xcodebuild -version
 
       - name: Run core unit tests
         working-directory: ios/Packages/MailboxCore
@@ -235,8 +240,12 @@ jobs:
           # An identical copy the site serves to the owner's own devices, so GitHub's download
           # count for Mailbox.dmg is visitors only.
           cp Mailbox.dmg Mailbox-owner.dmg
+          # The copy the Mac app downloads when it updates itself (not counted as a visitor download),
+          # with its checksum so the app can check the file before swapping itself.
+          cp Mailbox.dmg Mailbox-update.dmg
+          shasum -a 256 Mailbox-update.dmg | cut -d' ' -f1 > Mailbox-update.sha256
           # The iPhone app file, served to buyers through the site's download page.
-          gh release create "$tag" Mailbox.dmg Mailbox-owner.dmg Mailbox.ipa Sideload.dmg \
+          gh release create "$tag" Mailbox.dmg Mailbox-owner.dmg Mailbox-update.dmg Mailbox-update.sha256 Mailbox.ipa Sideload.dmg \
             --repo "${{ github.repository }}" \
             --target "${{ github.sha }}" \
             --title "Mailbox for Mac — build ${{ github.run_number }}" \
