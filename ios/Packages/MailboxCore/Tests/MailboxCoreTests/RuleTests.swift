@@ -77,3 +77,20 @@ final class RuleNotifyTests: XCTestCase {
         XCTAssertEqual(ruled.map(\.id), ["day"])
     }
 }
+
+final class RulesWinTests: XCTestCase {
+    func testServerCannotBounceARuleMatchedIssueToNoise() {
+        var msgs = [MailMessage(id: "1", accountID: "a", uid: 1, serverMailbox: "INBOX", messageID: "<1>",
+                                from: EmailAddress(address: "letter@weekly.com"), subject: "Issue 113: Black Friday roundup, 40% off picks",
+                                date: Date(), snippet: "", folder: .inbox, category: .everyday)]
+        let rule = MailRule(name: "Issues", from: "letter@weekly.com", subject: "Issue", place: .inbox)
+        let promo = AssistClient.Result(id: "1", category: .promotion, spam: false, gist: "A roundup of deals.")
+        AssistClient.apply([promo], to: &msgs, rules: [rule])
+        XCTAssertEqual(msgs[0].folder, .inbox, "the rule placed it; the server can't move it")
+        XCTAssertEqual(msgs[0].gist, "A roundup of deals.", "but it can still add a summary")
+        // Without the rule, the same result would move it to Noise.
+        var plain = msgs
+        AssistClient.apply([promo], to: &plain)
+        XCTAssertEqual(plain[0].folder, .noise)
+    }
+}

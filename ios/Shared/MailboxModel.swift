@@ -426,7 +426,7 @@ final class MailboxModel {
         let candidates = Array((inbox + noise).prefix(allowance))
         guard !candidates.isEmpty, let results = await assist.triage(candidates) else { return }
         withAnimation(.easeInOut) {
-            AssistClient.apply(results, to: &snapshot.messages, lists: snapshot.senderLists)
+            AssistClient.apply(results, to: &snapshot.messages, lists: snapshot.senderLists, rules: rules)
         }
         persist()
     }
@@ -678,6 +678,8 @@ final class MailboxModel {
             let key = m.from.address.lowercased()
             guard m.folder == .inbox, quiet.contains(key), snapshot.senderLists.rule(for: key) == nil,
                   !m.isFlagged, m.category != .alert, m.category != .important else { continue }
+            // Your own rules always win over learning.
+            if let o = RuleEngine.evaluate(rules.filter(\.enabled), for: m), o.place != .keep || o.important { continue }
             snapshot.messages[i].folder = .noise
             snapshot.messages[i].newSender = nil
             if snapshot.messages[i].category.belongsInInbox { snapshot.messages[i].category = .promotion }
@@ -705,6 +707,7 @@ final class MailboxModel {
             switch out.place {
             case .keep: target = nil
             case .inbox: target = .inbox
+            case .newsletters: target = .newsletters
             case .noise: target = .noise
             case .archive: target = .archive
             case .trash: target = .trash
@@ -712,6 +715,7 @@ final class MailboxModel {
             if let target, target != m.folder {
                 snapshot.messages[i].folder = target
                 if target == .inbox && !snapshot.messages[i].category.belongsInInbox { snapshot.messages[i].category = .everyday }
+                if target == .newsletters { snapshot.messages[i].category = .newsletter }
                 moves[target, default: []].append(snapshot.messages[i])
             }
         }

@@ -4,7 +4,7 @@ import Foundation
 /// "when an email is from X / has Y in the subject / has an attachment, then put it here, mark it read,
 /// don't notify me…". Rules run top to bottom on every new email.
 public struct MailRule: Codable, Identifiable, Hashable, Sendable {
-    public enum Place: String, Codable, CaseIterable, Sendable { case keep, inbox, noise, archive, trash }
+    public enum Place: String, Codable, CaseIterable, Sendable { case keep, inbox, newsletters, noise, archive, trash }
     public enum Notify: String, Codable, CaseIterable, Sendable { case usual, never, always }
     public enum Attachment: String, Codable, CaseIterable, Sendable { case any, with, without }
     public enum Basis: Sendable { case sender, subject, both }
@@ -84,6 +84,7 @@ public struct MailRule: Codable, Identifiable, Hashable, Sendable {
         switch place {
         case .keep: break
         case .inbox: then.append("Inbox")
+        case .newsletters: then.append("Newsletters")
         case .noise: then.append("Noise")
         case .archive: then.append("Archive")
         case .trash: then.append("Trash")
