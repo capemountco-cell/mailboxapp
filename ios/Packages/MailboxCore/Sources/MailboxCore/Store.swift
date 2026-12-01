@@ -15,6 +15,8 @@ public struct MailboxSnapshot: Codable, Sendable, Equatable {
     public var tidyServer: Bool?
     /// The user's email rules, run top to bottom on new mail. nil = none yet.
     public var rules: [MailRule]?
+    /// Set once older Noise mail has been split into Newsletters and promotions.
+    public var newslettersSplit: Bool?
 
     public init() {}
 }

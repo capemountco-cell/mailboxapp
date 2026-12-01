@@ -20,7 +20,7 @@ struct NoiseView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 // One calm line of explanation, then two small actions that never wrap.
-                Text("Newsletters, promotions and automated mail wait here. They never notify you.")
+                Text("Promotions and automated mail wait here. They never notify you. Newsletters have their own place.")
                     .font(.system(size: 14))
                     .foregroundStyle(Palette.ink2)
                     .fixedSize(horizontal: false, vertical: true)
@@ -61,7 +61,7 @@ struct NoiseView: View {
 
                 HStack(spacing: 22) {
                     filterTab("All", value: nil)
-                    filterTab("Newsletters", value: .newsletter)
+                    filterTab("Promotions", value: .promotion)
                     filterTab("Receipts", value: .receipt)
                     Spacer()
                 }

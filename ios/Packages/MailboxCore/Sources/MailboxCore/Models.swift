@@ -2,12 +2,14 @@ import Foundation
 
 /// Where a message lives, from the user's point of view.
 public enum MailFolder: String, Codable, CaseIterable, Sendable, Hashable {
-    case inbox, later, noise, archive, spam, trash, sent
+    /// `newsletters`: newsletters people subscribe to, in their own place apart from promotions in Noise.
+    case inbox, later, newsletters, noise, archive, spam, trash, sent
 
     public var title: String {
         switch self {
         case .inbox: return "Inbox"
         case .later: return "Later"
+        case .newsletters: return "Newsletters"
         case .noise: return "Noise"
         case .archive: return "Archive"
         case .spam: return "Spam"
@@ -19,7 +21,8 @@ public enum MailFolder: String, Codable, CaseIterable, Sendable, Hashable {
 
 /// The sorting bucket shown as chips in the inbox.
 public enum MailCategory: String, Codable, CaseIterable, Sendable, Hashable {
-    case important, alert, everyday, newsletter, receipt, spam
+    /// `newsletter`: something you subscribed to read. `promotion`: sales, offers and other marketing.
+    case important, alert, everyday, newsletter, promotion, receipt, spam
 
     public var title: String {
         switch self {
@@ -27,6 +30,7 @@ public enum MailCategory: String, Codable, CaseIterable, Sendable, Hashable {
         case .alert: return "Account & money"
         case .everyday: return "People"
         case .newsletter: return "Newsletters"
+        case .promotion: return "Promotions"
         case .receipt: return "Receipts"
         case .spam: return "Spam"
         }

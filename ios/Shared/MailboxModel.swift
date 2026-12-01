@@ -46,6 +46,12 @@ final class MailboxModel {
         self.engine = engine
         self.assist = assist
         self.snapshot = store.load()
+        // Newsletters got their own place: split older Noise once into Newsletters and promotions.
+        if snapshot.newslettersSplit != true {
+            Categorizer.splitNewsletters(&snapshot.messages, lists: snapshot.senderLists)
+            snapshot.newslettersSplit = true
+            try? store.save(snapshot)
+        }
     }
 
     // MARK: Derived
@@ -440,7 +446,7 @@ final class MailboxModel {
         var isSpam = false
         if case .spam = kind { isSpam = true }
         let siblings: [MailMessage] = (isSpam && SpamWholeSender.isOn && !senderKey.isEmpty)
-            ? snapshot.messages.filter { $0.id != message.id && $0.from.address.lowercased() == senderKey && [MailFolder.inbox, .noise].contains($0.folder) }
+            ? snapshot.messages.filter { $0.id != message.id && $0.from.address.lowercased() == senderKey && [MailFolder.inbox, .newsletters, .noise].contains($0.folder) }
             : []
         let label: String
         switch kind {
@@ -648,13 +654,13 @@ final class MailboxModel {
 
     /// How many emails already on this device a rule would catch.
     func matchCount(_ rule: MailRule) -> Int {
-        snapshot.messages.filter { [.inbox, .noise].contains($0.folder) && rule.matches($0) }.count
+        snapshot.messages.filter { [.inbox, .newsletters, .noise].contains($0.folder) && rule.matches($0) }.count
     }
 
     /// Runs one rule over the emails already here (after saving it). Returns how many it caught.
     @discardableResult
     func applyRuleToExisting(_ rule: MailRule) -> Int {
-        let ids = Set(snapshot.messages.filter { [.inbox, .noise].contains($0.folder) && rule.matches($0) }.map(\.id))
+        let ids = Set(snapshot.messages.filter { [.inbox, .newsletters, .noise].contains($0.folder) && rule.matches($0) }.map(\.id))
         guard !ids.isEmpty else { return 0 }
         applyRules(to: ids, only: [rule])
         return ids.count
@@ -674,7 +680,7 @@ final class MailboxModel {
                   !m.isFlagged, m.category != .alert, m.category != .important else { continue }
             snapshot.messages[i].folder = .noise
             snapshot.messages[i].newSender = nil
-            if snapshot.messages[i].category.belongsInInbox { snapshot.messages[i].category = .newsletter }
+            if snapshot.messages[i].category.belongsInInbox { snapshot.messages[i].category = .promotion }
         }
     }
 
@@ -764,11 +770,11 @@ final class MailboxModel {
             for i in snapshot.messages.indices where snapshot.messages[i].from.address.lowercased() == key {
                 snapshot.messages[i].newSender = nil
                 let f = snapshot.messages[i].folder
-                guard [MailFolder.inbox, .noise, .spam].contains(f), f != target else { continue }
+                guard [MailFolder.inbox, .newsletters, .noise, .spam].contains(f), f != target else { continue }
                 toMove.append(snapshot.messages[i])
                 snapshot.messages[i].folder = target
                 if target == .spam { snapshot.messages[i].category = .spam }
-                else if snapshot.messages[i].category == .spam { snapshot.messages[i].category = target == .inbox ? .everyday : .newsletter }
+                else if snapshot.messages[i].category == .spam { snapshot.messages[i].category = target == .inbox ? .everyday : .promotion }
                 if target == .inbox && !snapshot.messages[i].category.belongsInInbox { snapshot.messages[i].category = .everyday }
             }
         }

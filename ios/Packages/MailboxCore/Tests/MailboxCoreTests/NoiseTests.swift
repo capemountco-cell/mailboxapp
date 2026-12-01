@@ -55,9 +55,18 @@ final class NoiseTests: XCTestCase {
         let inbox = all.filter { $0.folder == .inbox }
         XCTAssertEqual(inbox.map(\.from.displayName), ["Mercury"], "Inbox should hold only Mercury, got \(inbox.map(\.subject))")
         XCTAssertEqual(inbox.first?.category, .alert)
-        XCTAssertEqual(all.filter { $0.folder == .noise }.count, Self.screenshot.count)
-        // Every noise message offers one-tap unsubscribe.
-        XCTAssertTrue(all.filter { $0.folder == .noise }.allSatisfy { $0.unsubscribe?.oneClick == true })
+        // Everything else is out of the Inbox: newsletters in their own place, sales and notices in Noise.
+        let quiet = all.filter { $0.folder == .noise || $0.folder == .newsletters }
+        XCTAssertEqual(quiet.count, Self.screenshot.count)
+        XCTAssertTrue(quiet.allSatisfy { $0.unsubscribe?.oneClick == true })
+        let newsletters = Set(all.filter { $0.folder == .newsletters }.map(\.from.displayName))
+        let noise = Set(all.filter { $0.folder == .noise }.map(\.from.displayName))
+        for name in ["Gretta's Fun Daily Words", "American Idioms", "This Day in History", "WIRED Daily", "Inspiration Daily"] {
+            XCTAssertTrue(newsletters.contains(name), "\(name) is a newsletter; Newsletters had \(newsletters.sorted())")
+        }
+        for name in ["Coop Sleep Goods", "Bombshell Sportswear", "StockX", "Pinterest", "Area Jobs", "Business Insider"] {
+            XCTAssertTrue(noise.contains(name), "\(name) is a promotion; Noise had \(noise.sorted())")
+        }
         let summary = InboxSummary.make(from: all)
         XCTAssertEqual(summary.headline, "1 email needs you")
     }
@@ -70,10 +79,10 @@ final class NoiseTests: XCTestCase {
         XCTAssertEqual(m.folder, .spam)
     }
 
-    func testNewsletterMentioningAlertWordsStaysInNoise() {
+    func testNewsletterMentioningAlertWordsStaysOutOfTheInbox() {
         let n = ("Tech Weekly <news@techweekly.com>", "This week: AI and the job market",
                  "An interview with a fraud alert researcher and tips for your verification code safety", Self.bulk)
-        XCTAssertEqual(build(n, uid: 6).folder, .noise)
+        XCTAssertEqual(build(n, uid: 6).folder, .newsletters)
     }
 
     func testRealPersonIsScreenedAndContactsGoStraightIn() {
@@ -157,5 +166,26 @@ final class NotificationPlannerTests: XCTestCase {
         XCTAssertEqual(picked.map(\.id), ["bank", "friend"])
         XCTAssertTrue(NotificationPlanner.worthNotifying(all, alreadyNotified: [], previousSync: nil, now: now).isEmpty)
         XCTAssertEqual(NotificationPlanner.badge(for: all), 4)
+    }
+}
+
+final class NewsletterSplitTests: XCTestCase {
+    private func mail(_ from: String, _ subject: String, folder: MailFolder = .noise) -> MailMessage {
+        MailMessage(id: UUID().uuidString, accountID: "a", uid: 1, serverMailbox: "INBOX", messageID: "<x>",
+                    from: EmailAddress(address: from), subject: subject, date: Date(), snippet: "",
+                    folder: folder, category: .newsletter)
+    }
+
+    func testOlderNoiseIsSplitOnce() {
+        var all = [mail("gretta@funwords.com", "Old French handed English a sharp surprise"),
+                   mail("deals@coop.com", "Up to 60% off + free gift"),
+                   mail("kept@brand.com", "A letter", folder: .noise)]
+        var lists = SenderLists()
+        lists.set(.noise, for: "kept@brand.com")
+        Categorizer.splitNewsletters(&all, lists: lists)
+        XCTAssertEqual(all[0].folder, .newsletters)
+        XCTAssertEqual(all[1].folder, .noise)
+        XCTAssertEqual(all[1].category, .promotion)
+        XCTAssertEqual(all[2].folder, .noise, "a sender you sent to Noise yourself stays there")
     }
 }
