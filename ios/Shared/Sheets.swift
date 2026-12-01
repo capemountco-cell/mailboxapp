@@ -402,6 +402,12 @@ struct ComposeView: View {
                             SendButton(enabled: canSend, sending: false, title: "Schedule") { schedule(at) }
                         } else {
                             SendButton(enabled: canSend, sending: sending) { Task { await send() } }
+                                // Like iMessage: press and hold Send (right-click on Mac) to send it later instead.
+                                .contextMenu {
+                                    if sendLaterEnabled && model.isPremium {
+                                        Button { showSendLater = true } label: { Label("Send Later…", systemImage: "clock") }
+                                    }
+                                }
                         }
                     }
                     .padding(.vertical, 12)

@@ -39,6 +39,8 @@ struct MessageDetail: View {
     @State private var inlineReply = ""
     @State private var inlineSending = false
     @State private var inlineNote: String?
+    @State private var inlineSendLater = false
+    @AppStorage("sendLaterEnabled") private var sendLaterEnabled = false
     @FocusState private var inlineFocused: Bool
 
     var body: some View {
@@ -164,6 +166,21 @@ struct MessageDetail: View {
                                     }
                                     SendButton(enabled: !inlineReply.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
                                                sending: inlineSending) { Task { await sendInline(m) } }
+                                        // Press and hold Send (right-click on Mac) to send the reply later.
+                                        .contextMenu {
+                                            if sendLaterEnabled && model.isPremium
+                                                && !inlineReply.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                                                Button { inlineSendLater = true } label: { Label("Send Later…", systemImage: "clock") }
+                                            }
+                                        }
+                                        .sheet(isPresented: $inlineSendLater) {
+                                            SendLaterPicker { date in
+                                                inlineSendLater = false
+                                                scheduleInline(m, at: date)
+                                            }
+                                            .sheetSize(520)
+                                            .dismissOnOutsideClick()
+                                        }
                                 }
                                 .padding(8)
                             }
@@ -174,7 +191,7 @@ struct MessageDetail: View {
                             .onTapGesture { inlineFocused = true }
                             if let inlineNote {
                                 Text(inlineNote).font(.system(size: 12.5, weight: .medium))
-                                    .foregroundStyle(inlineNote.hasPrefix("Sent") ? Palette.blue : Palette.trash)
+                                    .foregroundStyle(inlineNote.hasPrefix("Sent") || inlineNote.hasPrefix("Sends") ? Palette.blue : Palette.trash)
                             }
                         }
                         .padding(.top, 24)
@@ -191,6 +208,17 @@ struct MessageDetail: View {
     }
 
     /// Sends the reply typed under the email, with the earlier message quoted below it like any reply.
+    /// The quick reply, sent later from this device instead of now.
+    private func scheduleInline(_ m: MailMessage, at date: Date) {
+        let text = inlineReply.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty else { return }
+        var d = ComposeDraft.reply(to: m, quick: text, quoted: body_?.plainText ?? m.snippet)
+        d.sendAt = date
+        model.scheduleSend(d, at: date)
+        inlineReply = ""
+        inlineNote = "Sends " + date.formatted(.dateTime.weekday(.abbreviated).hour().minute()) + ". Change it in Drafts."
+    }
+
     private func sendInline(_ m: MailMessage) async {
         let text = inlineReply.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty, !inlineSending, let account = model.account(for: m) ?? model.accounts.first else { return }
