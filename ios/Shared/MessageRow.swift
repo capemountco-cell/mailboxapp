@@ -27,8 +27,8 @@ struct CompactRow: View {
     @AppStorage("mailboxPremium") private var premium = false
     private var accent: Color { Color(hex: BackgroundTheme.effective(themeRaw, premium: premium).selection) }
     @Environment(MailboxModel.self) private var model
-    /// Small icons at the end of a row (bank, bill due, package, sign, important). Off unless turned on in Settings.
-    @AppStorage("showRowIcons") private var showRowIcons = false
+    /// Short word labels at the end of a row (Package, Bill due, Sign, Paid). On unless turned off in Settings.
+    @AppStorage(RowLabels.key) private var showLabels = true
 
     private var timeText: String {
         if message.folder == .later, let until = message.snoozedUntil { return Formatters.wake(until) }
@@ -77,14 +77,8 @@ struct CompactRow: View {
             if let first = message.attachments?.first {
                 FileTypeBadge(kind: first.kind)
             }
-            if showRowIcons, let icon = message.actionGlyph {
-                Glyph(icon.name, size: 15).foregroundStyle(Palette.importantInk)
-                    .accessibilityElement()
-                    .accessibilityLabel(icon.label)
-            } else if showRowIcons && message.category == .important && !message.isRead {
-                Glyph("mb-important", size: 13).foregroundStyle(Palette.importantInk)
-                    .accessibilityElement()
-                    .accessibilityLabel("Important")
+            if showLabels, let label = message.actionLabel {
+                RowLabel(text: label.text, kind: label.tone)
             }
         }
         .frame(minHeight: CompactRow.rowHeight)
@@ -97,6 +91,7 @@ struct CompactRow: View {
 struct MessageRow: View {
     let message: MailMessage
     @AppStorage(AvatarPolicy.key) private var allAvatars = false
+    @AppStorage(RowLabels.key) private var showLabels = true
 
     private var timeText: String {
         if message.folder == .later, let until = message.snoozedUntil { return Formatters.wake(until) }
@@ -137,6 +132,9 @@ struct MessageRow: View {
                             .accessibilityLabel("Has attachment")
                     }
                     Spacer(minLength: 6)
+                    if showLabels, let label = message.actionLabel {
+                        RowLabel(text: label.text, kind: label.tone)
+                    }
                     Text(timeText)
                         .font(.system(size: 13))
                         .foregroundStyle(Palette.ink2)
@@ -485,27 +483,3 @@ struct EmptyState: View {
 }
 
 
-extension MailMessage {
-    /// What an email asks of you, shown as a small icon: sign, a package, a bill due, a payment, or a bank alert.
-    var actionGlyph: (name: String, label: String)? {
-        guard folder == .inbox || folder == .later else { return nil }
-        let t = (subject + " " + snippet).lowercased()
-        let domain = from.address.split(separator: "@").last.map { $0.lowercased() } ?? ""
-        func has(_ words: [String]) -> Bool { words.contains { t.contains($0) } }
-        if domain.contains("docusign") || domain.contains("hellosign") || domain.contains("dropboxsign")
-            || has(["please sign", "ready for signature", "signature requested", "review and sign", "sign the document", "needs your signature"]) {
-            return ("mb-sign-document", "Needs your signature")
-        }
-        if has(["payment due", "bill is due", "invoice is due", "past due", "overdue", "due date"]) {
-            return ("mb-bill-due", "Bill due")
-        }
-        if has(["out for delivery", "has shipped", "was delivered", "arriving today", "delivery attempt", "ready for pickup", "your package", "your order has shipped"]) {
-            return ("mb-package", "Package")
-        }
-        if has(["payment received", "payout", "you were paid", "payment sent", "refund", "you received"]) {
-            return ("mb-payment", "Payment")
-        }
-        if category == .alert { return ("mb-banking", "Account alert") }
-        return nil
-    }
-}

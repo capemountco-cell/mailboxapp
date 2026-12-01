@@ -90,6 +90,7 @@ final class MailboxModel {
             snapshot.codesRescued = true
             try? store.save(snapshot)
         }
+        refreshShipments()
     }
 
     // MARK: Derived
@@ -236,6 +237,37 @@ final class MailboxModel {
 
     private func persist() {
         try? store.save(snapshot)
+        refreshShipments()
+    }
+
+    // MARK: Packages (read from shipping emails on the device; no tracking service)
+
+    private(set) var shipments: [Shipment] = []
+
+    func refreshShipments() {
+        let fresh = PackageTracker.shipments(in: snapshot.messages)
+        if fresh != shipments { shipments = fresh }
+    }
+
+    private static let deliveredKey = "notifiedDeliveredPackages"
+
+    /// A delivered package gets a quiet notice: it waits in Notification Center, with no sound, banner or buzz.
+    private func notifyDelivered(_ center: UNUserNotificationCenter) {
+        guard PackagesSetting.isOn else { return }
+        var done = UserDefaults.standard.stringArray(forKey: Self.deliveredKey) ?? []
+        for s in shipments where s.stage == .delivered && !done.contains(s.id) {
+            done.append(s.id)
+            // Only fresh news: an old delivery found on first launch stays silent.
+            guard Date().timeIntervalSince(s.updated) < 6 * 3600 else { continue }
+            let content = UNMutableNotificationContent()
+            content.title = "Delivered: \(s.store)"
+            content.body = s.statusLine()
+            content.sound = nil
+            content.interruptionLevel = .passive
+            content.threadIdentifier = "packages"
+            center.add(UNNotificationRequest(identifier: "package-\(s.latestMessageID)", content: content, trigger: nil))
+        }
+        UserDefaults.standard.set(Array(done.suffix(200)), forKey: Self.deliveredKey)
     }
 
     private func update(_ id: String, _ change: (inout MailMessage) -> Void) {
@@ -1277,6 +1309,7 @@ final class MailboxModel {
         let fresh = NotificationPlanner.worthNotifying(snapshot.messages, alreadyNotified: notified, previousSync: previousSync,
                                                        muted: ruleMuted, forced: ruleForced)
         let center = UNUserNotificationCenter.current()
+        notifyDelivered(center)
         for m in fresh.prefix(3) {
             let content = UNMutableNotificationContent()
             content.title = m.from.displayName
