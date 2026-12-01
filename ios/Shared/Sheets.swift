@@ -282,8 +282,8 @@ struct ComposeView: View {
                         Text(draft.inReplyTo == nil ? (draft.quoted.isEmpty ? "New email" : "Forward") : "Reply")
                             .font(.system(size: 16, weight: .semibold))
                             .foregroundStyle(Palette.ink)
-                        SaveStatus(savedAt: savedAt, blank: draft.to.isEmpty && draft.subject.isEmpty && draft.body.isEmpty)
                         Spacer()
+                        SaveStatus(savedAt: savedAt, blank: draft.to.isEmpty && draft.subject.isEmpty && draft.body.isEmpty)
                         Button { saveNow(); dismiss() } label: {
                             Image(systemName: "xmark").font(.system(size: 13, weight: .semibold)).foregroundStyle(Palette.ink2)
                                 .frame(width: 32, height: 32).contentShape(Rectangle())
@@ -600,21 +600,22 @@ struct SaveStatus: View {
     let blank: Bool
 
     var body: some View {
+        // Quiet, beside the close button: small grey words, and only the check in green.
         TimelineView(.periodic(from: .now, by: 15)) { context in
-            HStack(spacing: 5) {
-                Image(systemName: blank ? "pencil" : "checkmark").font(.system(size: 11, weight: .bold))
-                Text(label(now: context.date)).font(.system(size: 13, weight: .semibold))
+            HStack(spacing: 4) {
+                if !blank {
+                    Image(systemName: "checkmark").font(.system(size: 10, weight: .semibold))
+                        .foregroundStyle(Color(hex: 0x2E7D46))
+                }
+                Text(label(now: context.date)).font(.system(size: 12))
+                    .foregroundStyle(Palette.ink3)
             }
-            .foregroundStyle(blank ? Palette.ink2 : Color(hex: 0x1F6B3B))
-            .padding(.horizontal, 10)
-            .frame(height: 28)
-            .background(blank ? Palette.sunk : Color(hex: 0xE3F0E6), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
             .accessibilityElement(children: .combine)
         }
     }
 
     private func label(now: Date) -> String {
-        if blank { return "New email" }
+        if blank { return "" }  // nothing to save yet: show nothing
         guard let savedAt else { return "Saved" }
         let seconds = now.timeIntervalSince(savedAt)
         if seconds < 20 { return "Saved · just now" }
