@@ -125,7 +125,7 @@ struct MessageDetail: View {
                         SummaryToggle(gist: gist, message: m).id(m.id).padding(.top, 20)
                     }
                     if m.folder != .spam {
-                        KeyFactsRow(subject: m.subject, text: body_?.plainText ?? m.snippet).padding(.top, 16)
+                        KeyFactsRow(subject: m.subject, text: body_?.plainText ?? m.snippet, hideCode: bodyShowsCode(m)).padding(.top, 16)
                     }
                     bodyView(m).padding(.top, 24)
                     if m.folder != .spam && !isNotice(m) {
@@ -388,7 +388,7 @@ struct MessageDetail: View {
                     SummaryToggle(gist: gist, message: message).id(message.id).padding(.top, 4)
                 }
                 if message.folder != .spam {
-                    KeyFactsRow(subject: message.subject, text: body_?.plainText ?? message.snippet).padding(.top, 12)
+                    KeyFactsRow(subject: message.subject, text: body_?.plainText ?? message.snippet, hideCode: bodyShowsCode(message)).padding(.top, 12)
                 }
                 bodyView(message).padding(.top, 20)
                 if !replies.isEmpty { quickReplies(message).padding(.top, 24) }
@@ -614,6 +614,14 @@ struct MessageDetail: View {
                 .buttonStyle(PillButtonStyle(kind: .secondary))
             }
         }
+    }
+
+    /// The email's text already shows its code large with Copy, so the chip above would say it twice.
+    private func bodyShowsCode(_ m: MailMessage) -> Bool {
+        guard let b = body_ else { return false }
+        if showOriginalDesign, m.folder != .spam, b.html != nil { return false }
+        let text = b.plainText.isEmpty ? m.snippet : b.plainText
+        return ReadableText.blocks(from: text).contains { if case .code = $0 { return true } else { return false } }
     }
 
     @ViewBuilder private func bodyView(_ m: MailMessage) -> some View {
@@ -979,10 +987,12 @@ struct SummaryToggle: View {
 struct KeyFactsRow: View {
     let subject: String
     let text: String
+    /// Leave out the "Copy code" chip when the email below already shows the code with its own Copy button.
+    var hideCode = false
     @State private var copied = false
 
     var body: some View {
-        let facts = KeyFacts.extract(subject: subject, text: text)
+        let facts = KeyFacts.extract(subject: subject, text: text).filter { !(hideCode && $0.hasPrefix("Code ")) }
         if !facts.isEmpty {
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: 8) { chips(facts) }
