@@ -252,6 +252,7 @@ enum BackgroundTheme: String, CaseIterable, Identifiable {
 struct SendButton: View {
     let enabled: Bool
     let sending: Bool
+    var title: String = "Send"
     let action: () -> Void
     @AppStorage(BackgroundTheme.storageKey) private var themeRaw = BackgroundTheme.porcelain.rawValue
     @AppStorage("mailboxPremium") private var premium = false
@@ -266,7 +267,7 @@ struct SendButton: View {
                     ProgressView().controlSize(.mini).tint(.white)
                     Text("Sending…")
                 } else {
-                    Text("Send")
+                    Text(title)
                     KeyCap("⌘↩", dark: live)
                 }
             }

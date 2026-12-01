@@ -161,6 +161,8 @@ struct ComposeDraft: Identifiable {
     var inReplyTo: String?
     var references: [String] = []
     var accountID: String?
+    /// Send later: when it goes out. Shown as a dashed pill on the email until you tap Schedule.
+    var sendAt: Date?
 
     /// Your text plus the earlier email: what gets saved and sent.
     var fullBody: String { quoted.isEmpty ? body : body + quoted }
@@ -192,6 +194,7 @@ struct ComposeDraft: Identifiable {
         inReplyTo = d.inReplyTo
         references = d.references
         accountID = d.accountID
+        sendAt = d.sendAt
         self.recovered = recovered
     }
 
@@ -320,6 +323,12 @@ struct ComposeView: View {
                     }
                     .padding(.top, 8)
 
+                    if let at = draft.sendAt {
+                        SendTimePill(date: at, onChange: { showSendLater = true }, onClear: clearSendTime)
+                            .padding(.top, 12)
+                            .transition(.opacity.combined(with: .move(edge: .top)))
+                    }
+
                     Rectangle().fill(Palette.hairline).frame(height: 1).padding(.top, 14)
                     TextField("Subject", text: $draft.subject)
                         .textFieldStyle(.plain)
@@ -359,19 +368,41 @@ struct ComposeView: View {
                         footerIcon("clock.arrow.circlepath", help: "Earlier versions") { showVersions = true }
                             .disabled(versions.count < 2)
                         if sendLaterEnabled && model.isPremium {
-                            Button { showSendLater = true } label: {
-                                Text("Send later")
+                            if draft.sendAt != nil {
+                                // A time is set: a small dashed clock to change it.
+                                Button { showSendLater = true } label: {
+                                    Image(systemName: "clock.fill")
+                                        .font(.system(size: 15))
+                                        .foregroundStyle(Palette.blue)
+                                        .frame(width: 36, height: 36)
+                                        .overlay(Circle().strokeBorder(Palette.blue.opacity(0.6), style: StrokeStyle(lineWidth: 1.5, dash: [4, 3])))
+                                        .contentShape(Circle())
+                                }
+                                .buttonStyle(PressableStyle())
+                                .help("Change when it sends")
+                                .accessibilityLabel("Change when it sends")
+                            } else {
+                                Button { showSendLater = true } label: {
+                                    HStack(spacing: 6) {
+                                        Image(systemName: "clock").font(.system(size: 13, weight: .semibold))
+                                        Text("Send later")
+                                    }
                                     .font(.system(size: 14, weight: .medium))
                                     .foregroundStyle(Palette.ink)
                                     .padding(.horizontal, 12)
                                     .frame(height: 36)
                                     .background(Color.white, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
                                     .overlay(RoundedRectangle(cornerRadius: 6, style: .continuous).strokeBorder(Palette.hairlineStrong))
+                                }
+                                .buttonStyle(PressableStyle())
+                                .disabled(!canSend)
                             }
-                            .buttonStyle(PressableStyle())
-                            .disabled(!canSend)
                         }
-                        SendButton(enabled: canSend, sending: sending) { Task { await send() } }
+                        if let at = draft.sendAt {
+                            SendButton(enabled: canSend, sending: false, title: "Schedule") { schedule(at) }
+                        } else {
+                            SendButton(enabled: canSend, sending: sending) { Task { await send() } }
+                        }
                     }
                     .padding(.vertical, 12)
                 }
@@ -425,10 +456,10 @@ struct ComposeView: View {
         }
         .sheet(isPresented: $showSendLater) {
             SendLaterPicker { date in
-                commitPending()
+                // Picking a time doesn't send anything yet: it shows on the email, and Send becomes Schedule.
                 showSendLater = false
-                model.scheduleSend(draft, at: date)
-                dismiss()
+                withAnimation(.snappy) { draft.sendAt = date }
+                if wasScheduled { model.scheduleSend(draft, at: date) }
             }
             .sheetSize(520)
             .dismissOnOutsideClick()
@@ -499,6 +530,23 @@ struct ComposeView: View {
             trailing()
         }
         Divider().overlay(Palette.hairline)
+    }
+
+    /// Reopened from Drafts already scheduled: changes to its time apply straight away.
+    private var wasScheduled: Bool { model.drafts.first(where: { $0.id == draft.id })?.sendAt != nil }
+
+    private func schedule(_ date: Date) {
+        commitPending()
+        saveNow()
+        model.scheduleSend(draft, at: date)
+        sent = true
+        model.closedDraft(draft.id)
+        dismiss()
+    }
+
+    private func clearSendTime() {
+        withAnimation(.snappy) { draft.sendAt = nil }
+        if wasScheduled { model.cancelScheduledSend(draft.id) }
     }
 
     private func send() async {
@@ -635,8 +683,10 @@ struct DraftsListView: View {
                                 .font(.system(size: 16, weight: .bold)).foregroundStyle(Palette.ink).lineLimit(1)
                             Spacer()
                             if let at = d.sendAt {
-                                Label("Sends " + at.formatted(.dateTime.weekday(.abbreviated).hour().minute()), systemImage: "clock")
-                                    .font(.system(size: 13, weight: .semibold)).foregroundStyle(Palette.snoozeInk)
+                                Label("Sends " + at.formatted(.dateTime.weekday(.abbreviated).hour().minute()), systemImage: "clock.fill")
+                                    .font(.system(size: 12.5, weight: .semibold)).foregroundStyle(Palette.blue)
+                                    .padding(.horizontal, 9).frame(height: 24)
+                                    .overlay(Capsule().strokeBorder(Palette.blue.opacity(0.55), style: StrokeStyle(lineWidth: 1.2, dash: [4, 3])))
                             } else {
                                 Text(Formatters.shortDate(d.updatedAt)).font(.system(size: 13)).foregroundStyle(Palette.ink2)
                             }
@@ -870,5 +920,51 @@ struct RecipientBox: View {
         guard list.indices.contains(i) else { return }
         list.remove(at: i)
         text = list.joined(separator: ", ")
+    }
+}
+
+
+/// The send time on an email you're writing: a dashed pill (like a time that isn't real yet).
+/// Tap it to change the time; × goes back to sending now.
+struct SendTimePill: View {
+    let date: Date
+    let onChange: () -> Void
+    let onClear: () -> Void
+
+    private var label: String {
+        let cal = Calendar.current
+        let time = date.formatted(date: .omitted, time: .shortened)
+        if cal.isDateInToday(date) { return "Sends today, \(time)" }
+        if cal.isDateInTomorrow(date) { return "Sends tomorrow, \(time)" }
+        return "Sends " + date.formatted(.dateTime.weekday(.wide).month(.abbreviated).day()) + ", \(time)"
+    }
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Button(action: onChange) {
+                HStack(spacing: 8) {
+                    Image(systemName: "clock.fill").font(.system(size: 15))
+                    Text(label).font(.system(size: 14.5, weight: .semibold)).lineLimit(1)
+                    Image(systemName: "chevron.right").font(.system(size: 11, weight: .bold))
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("\(label). Change the time")
+            Spacer(minLength: 8)
+            Button(action: onClear) {
+                Image(systemName: "xmark").font(.system(size: 12, weight: .bold))
+                    .frame(width: 28, height: 28).contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .help("Send now instead")
+            .accessibilityLabel("Don’t schedule, send now instead")
+        }
+        .foregroundStyle(Palette.blue)
+        .padding(.leading, 12)
+        .padding(.trailing, 6)
+        .frame(minHeight: 40)
+        .background(Palette.blue.opacity(0.05), in: Capsule())
+        .overlay(Capsule().strokeBorder(Palette.blue.opacity(0.55), style: StrokeStyle(lineWidth: 1.5, dash: [5, 4])))
     }
 }
