@@ -119,6 +119,7 @@ struct MenuBarPanel: View {
         .padding(16)
         .frame(width: 360)
         .background(AppBackground())
+        .background(MenuBarPinner())
     }
 
     private func open(_ message: MailMessage? = nil) {
@@ -191,7 +192,7 @@ struct PanelRow: View {
         HStack(spacing: 8) {
             Image(systemName: message.isRead ? "envelope.open" : "envelope.fill")
                 .font(.system(size: 11, weight: .semibold))
-                .foregroundStyle(message.isRead ? Palette.ink3 : Color(hex: theme.selection))
+                .foregroundStyle(message.isRead ? Palette.ink3 : Palette.ink)
                 .frame(width: 14)
             Text(message.from.displayName)
                 .font(.system(size: 13, weight: message.isRead ? .regular : .semibold))
@@ -221,7 +222,7 @@ struct PanelRow: View {
         .background {
             if hovering {
                 RoundedRectangle(cornerRadius: 6, style: .continuous)
-                    .fill(Color(hex: theme.selection).opacity(0.06))
+                    .fill(Color.white)
                     .overlay(RoundedRectangle(cornerRadius: 6, style: .continuous)
                         .strokeBorder(Color(hex: theme.selection).opacity(0.8), lineWidth: 1))
             }
@@ -232,4 +233,39 @@ struct PanelRow: View {
         .accessibilityAddTraits(.isButton)
         .accessibilityAction { open() }
     }
+}
+
+
+/// Keeps the panel's top edge right under the menu bar. AppKit keeps a window's bottom corner where it is
+/// when the window gets shorter, so when the panel's content shrank while it was open (emails handled, the
+/// list emptied to "You're all caught up"), the whole panel slid down the screen and left a gap under the
+/// menu bar. This keeps it hanging from the menu bar whatever its height.
+private struct MenuBarPinner: NSViewRepresentable {
+    final class PinView: NSView {
+        private var observer: NSObjectProtocol?
+
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            if let observer { NotificationCenter.default.removeObserver(observer) }
+            observer = nil
+            guard let window else { return }
+            observer = NotificationCenter.default.addObserver(forName: NSWindow.didResizeNotification, object: window,
+                                                              queue: .main) { [weak self] _ in self?.pin() }
+            pin()
+        }
+
+        func pin() {
+            guard let window, let screen = window.screen ?? NSScreen.main else { return }
+            // The panel hangs from the bottom edge of the menu bar.
+            let top = screen.visibleFrame.maxY
+            // Only close a gap (never push it up: with an auto-hiding menu bar the system places it itself).
+            guard window.isVisible, top - window.frame.maxY > 0.5 else { return }
+            window.setFrameOrigin(NSPoint(x: window.frame.minX, y: top - window.frame.height))
+        }
+
+        deinit { if let observer { NotificationCenter.default.removeObserver(observer) } }
+    }
+
+    func makeNSView(context: Context) -> PinView { PinView() }
+    func updateNSView(_ view: PinView, context: Context) { DispatchQueue.main.async { view.pin() } }
 }

@@ -127,6 +127,13 @@ struct RuleEditor: View {
                     Text("Yes").tag(MailRule.Attachment.with)
                     Text("No").tag(MailRule.Attachment.without)
                 }
+                Picker("arrives during", selection: $rule.during) {
+                    Text("Any time").tag(String?.none)
+                    Text("Any sale season").tag(String?.some("any"))
+                    ForEach(SaleCalendar.seasons(for: SaleCalendar.region)) { s in
+                        Text(s.title).tag(String?.some(s.id))
+                    }
+                }
             }
             Section("Then…") {
                 Picker("Put it in", selection: $rule.place) {

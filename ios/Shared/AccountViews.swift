@@ -681,6 +681,7 @@ struct SettingsView: View {
     @AppStorage(OfflineLine.key) private var showOffline = false
     @AppStorage(RowLabels.key) private var showRowLabels = true
     @AppStorage(PackagesSetting.key) private var showPackages = true
+    @AppStorage(NoReplyCards.key) private var noReplyCards = true
     @AppStorage(SummaryAutoOpen.key) private var summaryAutoOpen = SummaryAutoOpen.off.rawValue
     @AppStorage(SpamWholeSender.key) private var spamWholeSender = true
     @AppStorage(LearnHabits.key) private var learnHabits = true
@@ -802,6 +803,22 @@ struct SettingsView: View {
                     }
                     .buttonStyle(.plain)
                     Divider().overlay(Palette.hairline)
+                    NavigationLink { SaleSeasonsView() } label: {
+                        HStack(spacing: 12) {
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text("Sale seasons").font(.system(.body, weight: .semibold)).foregroundStyle(Palette.ink)
+                                Text(SaleSeasonsSetting.active().map { "On now: \($0.title)" }
+                                     ?? "Keeps the flood of sale emails around big sale days out of your Inbox.")
+                                    .font(.system(.footnote)).foregroundStyle(Palette.ink2)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
+                            Spacer()
+                            Image(systemName: "chevron.right").foregroundStyle(Palette.ink3)
+                        }
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    Divider().overlay(Palette.hairline)
                     Toggle(isOn: $model.tidyServer) {
                         VStack(alignment: .leading, spacing: 4) {
                             Text("Tidy my inbox everywhere").font(.system(.body, weight: .semibold)).foregroundStyle(Palette.ink)
@@ -904,6 +921,16 @@ struct SettingsView: View {
                             VStack(alignment: .leading, spacing: 4) {
                                 Text("Show labels in the email list").font(.system(.body, weight: .semibold)).foregroundStyle(Palette.ink)
                                 Text("A short word at the end of a row: Package, Bill due, Sign or Paid.")
+                                    .font(.system(.footnote)).foregroundStyle(Palette.ink2)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
+                        }
+                        .tint(Palette.blue)
+                        Divider().overlay(Palette.hairline).padding(.vertical, 6)
+                        Toggle(isOn: $noReplyCards) {
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text("Open no-reply emails as a card").font(.system(.body, weight: .semibold)).foregroundStyle(Palette.ink)
+                                Text("Emails from noreply addresses open as a light card you swipe away, with no Reply box, since nobody reads replies to them.")
                                     .font(.system(.footnote)).foregroundStyle(Palette.ink2)
                                     .fixedSize(horizontal: false, vertical: true)
                             }

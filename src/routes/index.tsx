@@ -218,7 +218,7 @@ function MacWindow() {
                   <svg aria-hidden width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round"><path d="M4 6h16M4 10h10M4 14h16M4 18h10" /></svg>
                   Summary
                 </span>
-                <span className="font-medium text-[#5B6669]">Hide ⌃</span>
+                <span className="font-medium text-[#4A5557]">Hide ⌃</span>
               </span>
               <span className="text-[12.5px] text-[#111617]">
                 Sign the lease renewal for Unit 4B by Friday to keep your current rent.
@@ -278,7 +278,7 @@ function MacRow({
       style={
         selected
           ? {
-              background: "linear-gradient(rgba(46,107,106,0.06), rgba(46,107,106,0.06)), #fff",
+              background: "#fff",
               border: "1px solid rgba(46,107,106,0.8)",
               boxShadow: "0 1px 4px rgba(46,107,106,0.18)",
             }
@@ -329,7 +329,7 @@ function PackagesCardMock() {
     <div className="flex flex-col gap-[9px] border-t border-[#C9D2D1] p-[14px]">
       <div className="flex items-baseline">
         <span className="flex-1 truncate text-[15px] font-semibold">{store}</span>
-        <span className={`text-[13px] ${strong ? "font-semibold text-[#2C4A52]" : "text-[#5B6669]"}`}>{status}</span>
+        <span className={`text-[13px] ${strong ? "font-semibold text-[#2C4A52]" : "text-[#4A5557]"}`}>{status}</span>
       </div>
       <div className="flex flex-col gap-1">
         <div className="flex gap-1">
@@ -339,18 +339,18 @@ function PackagesCardMock() {
         </div>
         <div className="flex gap-1">
           {stages.map((s, i) => (
-            <span key={s} className={`flex-1 truncate text-[11px] ${i === done ? "font-semibold text-[#2C4A52]" : "text-[#5B6669]"} ${i === 3 ? "text-right" : ""}`}>{s}</span>
+            <span key={s} className={`flex-1 truncate text-[11px] ${i === done ? "font-semibold text-[#2C4A52]" : "text-[#4A5557]"} ${i === 3 ? "text-right" : ""}`}>{s}</span>
           ))}
         </div>
       </div>
       {tracking ? (
         <div className="flex items-center gap-2">
-          <span className="min-w-0 flex-1 truncate text-[12.5px] tabular-nums text-[#5B6669]">{tracking[0]} · {tracking[1]}</span>
+          <span className="min-w-0 flex-1 truncate text-[12.5px] tabular-nums text-[#4A5557]">{tracking[0]} · {tracking[1]}</span>
           <span className="flex h-8 items-center rounded-[7px] bg-[#111617]/[0.06] px-2.5 text-[12.5px] font-semibold">Copy</span>
           <span className="flex h-8 items-center rounded-[7px] bg-[#111617] px-2.5 text-[12.5px] font-semibold text-white">Track on {tracking[0]} ↗</span>
         </div>
       ) : (
-        <span className="text-[12.5px] text-[#5B6669]">Tracking appears when the shop emails it</span>
+        <span className="text-[12.5px] text-[#4A5557]">Tracking appears when the shop emails it</span>
       )}
     </div>
   );
@@ -361,10 +361,44 @@ function PackagesCardMock() {
           <svg aria-hidden width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinejoin="round"><path d="M3 7.5L12 3l9 4.5v9L12 21l-9-4.5z" /><path d="M3 7.5L12 12l9-4.5M12 12v9" /></svg>
         </span>
         <span className="flex-1 text-[15px] font-semibold">Packages</span>
-        <svg aria-hidden width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#5B6669" strokeWidth="3" strokeLinecap="round"><path d="M6 15l6-6 6 6" /></svg>
+        <svg aria-hidden width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#4A5557" strokeWidth="3" strokeLinecap="round"><path d="M6 15l6-6 6 6" /></svg>
       </div>
       {row("Sole Supply", "Arrives today", 2, true, ["UPS", "1Z999AA10123456784"])}
       {row("Bright Home", "Ordered Sunday", 0, false)}
+    </div>
+  );
+}
+
+/** The app's Sale seasons screen, cropped to its list: the region row and three seasons with switches. */
+function SaleSeasonsMock() {
+  const sw = (on: boolean) => (
+    <span aria-hidden className="relative h-[31px] w-[51px] shrink-0 rounded-full" style={{ background: on ? "#2E6B6A" : "#E1E5E4" }}>
+      <span className="absolute top-[2px] h-[27px] w-[27px] rounded-full bg-white shadow-[0_1px_3px_rgba(0,0,0,0.2)]" style={{ left: on ? 22 : 2 }} />
+    </span>
+  );
+  const row = (title: string, dates: string, on: boolean, last = false) => (
+    <div className={`flex items-center gap-3 py-3 ${last ? "" : "border-b border-[#C9D2D1]"}`}>
+      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+        <span className="text-[16px] font-semibold">{title}</span>
+        <span className="text-[13px] text-[#4A5557]">{dates}</span>
+      </span>
+      {sw(on)}
+    </div>
+  );
+  return (
+    <div className="flex flex-col gap-3">
+      <div className="flex items-center gap-3 rounded-[14px] border border-[#DCE2E1] bg-white p-4">
+        <span className="flex flex-1 flex-col gap-0.5">
+          <span className="text-[16px] font-semibold">Region</span>
+          <span className="text-[13px] text-[#4A5557]">Seasons and dates follow your region</span>
+        </span>
+        <span className="text-[15px] text-[#4A5557]">United States ›</span>
+      </div>
+      <div className="rounded-[14px] border border-[#DCE2E1] bg-white px-4">
+        {row("Black Friday to Cyber Monday", "Nov 20 – Dec 2 · on now", true)}
+        {row("Holiday gift season", "Dec 3 – Dec 24", true)}
+        {row("Valentine’s Day", "Feb 1 – Feb 14", false, true)}
+      </div>
     </div>
   );
 }
@@ -867,6 +901,21 @@ function Features() {
         <FeatureCard
           icon={
             <svg {...iconProps}>
+              <rect x="3" y="5" width="18" height="16" rx="2" />
+              <path d="M3 10h18M8 3v4M16 3v4" />
+            </svg>
+          }
+          title="Sale seasons"
+          body="Around Black Friday, the holidays, Valentine’s and more, sales go to Noise, even from shops that usually reach your Inbox, or wait in Later until it’s over. People, receipts, shipping and your rules stay put. Dates follow your country."
+          tint=""
+        >
+          <AppCard className="p-4">
+            <SaleSeasonsMock />
+          </AppCard>
+        </FeatureCard>
+        <FeatureCard
+          icon={
+            <svg {...iconProps}>
               <path d="M3 7.5L12 3l9 4.5v9L12 21l-9-4.5z" />
               <path d="M3 7.5L12 12l9-4.5M12 12v9" />
             </svg>
@@ -996,7 +1045,7 @@ function IphoneSection() {
             </InlineIcon>
             up top.
             The rest
-            <InlineIcon from="#5B6669" to="#3C4749">
+            <InlineIcon from="#4A5557" to="#3C4749">
               <svg {...g}>
                 <circle cx="12" cy="13" r="8" />
                 <path d="M12 9v4l2.5 2" />
@@ -1018,7 +1067,7 @@ function IphoneSection() {
                   <span aria-hidden className="h-2.5 w-2.5 rounded-full" style={{ background: colour }} />
                   {title}
                 </span>
-                <span className="text-[14.5px] leading-relaxed text-[#5B6669]">{body}</span>
+                <span className="text-[14.5px] leading-relaxed text-[#4A5557]">{body}</span>
               </figcaption>
               {phone}
             </figure>
@@ -1165,7 +1214,7 @@ function PlanCard({
           <span className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
             <span className="font-display text-[34px] font-medium leading-none">
               {price}
-              <span className="text-sm font-normal text-[#5B6669]"> {unit}</span>
+              <span className="text-sm font-normal text-[#4A5557]"> {unit}</span>
             </span>
             {dealLabel && (
               <span className="rounded-full bg-[#111617] px-2 py-0.5 text-[11.5px] font-semibold text-white">{dealLabel}</span>
@@ -1177,7 +1226,7 @@ function PlanCard({
           >
             {cta}
           </a>
-          {note && <p className="text-center text-[12px] leading-snug text-[#5B6669]">{note}</p>}
+          {note && <p className="text-center text-[12px] leading-snug text-[#4A5557]">{note}</p>}
         </div>
         <ul className="flex flex-col gap-2.5 border-t border-[#111617]/[0.06] pt-4 text-[14.5px]">
           {features.map((f) => (
@@ -1237,7 +1286,7 @@ function Pricing() {
             role="tab"
             aria-selected={yearly === y}
             onClick={() => setYearly(y)}
-            className={`h-10 rounded-[9px] px-[18px] text-sm font-medium ${yearly === y ? "bg-[#111617] text-white" : "text-[#5B6669]"}`}
+            className={`h-10 rounded-[9px] px-[18px] text-sm font-medium ${yearly === y ? "bg-[#111617] text-white" : "text-[#4A5557]"}`}
           >
             {label}
           </button>
@@ -1534,6 +1583,10 @@ const THEMES: [string, string, string, boolean][] = [
 
 const MORE: [string, string][] = [
   [
+    "No-reply emails, as a card",
+    "Emails from noreply addresses open as a light card you swipe away, with no Reply box, since nobody reads replies to them.",
+  ],
+  [
     "One line per email",
     "A dense list with the time, sender and subject on one line under centred day bands — far more mail on screen than a typical email app.",
   ],
@@ -1572,6 +1625,7 @@ const MORE: [string, string][] = [
 ];
 
 const MORE_ICONS: Record<string, string> = {
+  "No-reply emails, as a card": "M5 5h14v14H5zM9 10l-2 2 2 2M7 12h6a3 3 0 0 1 3 3M4 20L20 4",
   "One line per email": "M4 6h16M4 11h16M4 16h16",
   "Rules that run themselves": "M4 7h10M4 12h6M4 17h10M17 5l3 3-3 3M17 14l3 3-3 3",
   "Clear a whole day at once": "M7 3v3M17 3v3M4 8h16M5 5h14v15H5zM9 14l2 2 4-4",
@@ -1774,7 +1828,7 @@ function TrustAndProviders() {
               </span>
               <span className="flex flex-col gap-0.5">
                 <span className="text-[13px] font-medium leading-tight sm:text-[15px]">{t}</span>
-                <span className="text-[12px] leading-snug text-[#5B6669] sm:text-[13.5px]">{sub}</span>
+                <span className="text-[12px] leading-snug text-[#4A5557] sm:text-[13.5px]">{sub}</span>
               </span>
             </li>
           ))}

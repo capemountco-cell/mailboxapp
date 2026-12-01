@@ -64,3 +64,24 @@ final class PackagesTests: XCTestCase {
         XCTAssertTrue(PackageTracker.shipments(in: msgs, now: now).isEmpty)
     }
 }
+
+final class NoReplyTests: XCTestCase {
+    private func m(_ from: String, replyTo: String? = nil) -> MailMessage {
+        MailMessage(id: "1", accountID: "a", uid: 1, serverMailbox: "INBOX", messageID: "1",
+                    from: EmailAddress(name: "", address: from),
+                    replyTo: replyTo.map { EmailAddress(name: "", address: $0) },
+                    subject: "s", date: Date(), snippet: "")
+    }
+
+    func testNoReplyAddresses() {
+        XCTAssertTrue(m("donotreply@email.schwab.com").isNoReply)
+        XCTAssertTrue(m("no-reply@accounts.google.com").isNoReply)
+        XCTAssertTrue(m("noreply@lovable.dev").isNoReply)
+        XCTAssertTrue(m("do_not_reply@apple.com").isNoReply)
+        XCTAssertTrue(m("orders-noreply@shop.com").isNoReply)
+        XCTAssertFalse(m("maya@hey.com").isNoReply)
+        XCTAssertFalse(m("support@shop.com").isNoReply)
+        // A real Reply-To means replies do reach someone.
+        XCTAssertFalse(m("noreply@shop.com", replyTo: "help@shop.com").isNoReply)
+    }
+}

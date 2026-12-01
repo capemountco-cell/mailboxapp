@@ -360,6 +360,7 @@ final class MailboxModel {
         if !arrivedThisSync.isEmpty {
             applyRules(to: arrivedThisSync)
             quietUnopenedSenders(arrivedThisSync)
+            applySaleSeasons(arrivedThisSync)
             arrivedThisSync = []
         }
         let previousSync = snapshot.lastSync
@@ -785,6 +786,33 @@ final class MailboxModel {
             snapshot.messages[i].newSender = nil
             if snapshot.messages[i].category.belongsInInbox { snapshot.messages[i].category = .promotion }
         }
+    }
+
+    /// Sale seasons: during a season that's on, new sale emails that reached the Inbox go to Noise (or wait in
+    /// Later until the day after it ends). People, receipts, shipping, codes, alerts and your rules stay put.
+    private func applySaleSeasons(_ ids: Set<String>) {
+        var moved: [MailMessage] = []
+        for i in snapshot.messages.indices where ids.contains(snapshot.messages[i].id) {
+            let m = snapshot.messages[i]
+            guard m.folder == .inbox, let season = SaleSeasonsSetting.active(at: m.date), m.looksLikeSale else { continue }
+            let key = m.from.address.lowercased()
+            guard !snapshot.senderLists.contacts.contains(key), !m.isFlagged,
+                  m.category != .alert, m.category != .important, m.category != .receipt,
+                  !Categorizer.isLoginCode(subject: m.subject, snippet: m.snippet),
+                  m.actionLabel == nil,
+                  PackageTracker.stage(in: m.subject + " " + m.snippet, subject: m.subject) == nil else { continue }
+            if RuleEngine.evaluate(rules.filter(\.enabled), for: m) != nil { continue }
+            if SaleSeasonsSetting.toLater, let end = season.next(after: m.date)?.end {
+                snapshot.messages[i].folder = .later
+                snapshot.messages[i].snoozedUntil = Calendar.current.date(bySettingHour: 9, minute: 0, second: 0, of: end) ?? end
+            } else {
+                snapshot.messages[i].folder = .noise
+                if snapshot.messages[i].category.belongsInInbox { snapshot.messages[i].category = .promotion }
+                moved.append(snapshot.messages[i])
+            }
+        }
+        persist()
+        if !moved.isEmpty { Task { await serverMove(moved, to: .noise) } }
     }
 
     private func applyRules(to ids: Set<String>, only: [MailRule]? = nil) {

@@ -7,6 +7,31 @@ enum PackagesSetting {
     static var isOn: Bool { UserDefaults.standard.object(forKey: key) as? Bool ?? true }
 }
 
+/// Settings › Appearance › "Open no-reply emails as a card" (on by default): emails from noreply@-style
+/// addresses open as a light card you swipe away, with no Reply box, since nobody reads replies to them.
+enum NoReplyCards {
+    static let key = "noReplyCards"
+    static var isOn: Bool { UserDefaults.standard.object(forKey: key) as? Bool ?? true }
+}
+
+/// The quiet line at the top of a no-reply email.
+struct NoReplyNote: View {
+    var body: some View {
+        HStack(spacing: 8) {
+            Image(systemName: "arrowshape.turn.up.left").font(.system(size: 12, weight: .semibold))
+                .overlay(Rectangle().frame(width: 18, height: 1.6).rotationEffect(.degrees(-35)))
+            Text("No-reply sender · replies to this address aren’t read")
+                .font(.system(size: 12.5, weight: .medium))
+        }
+        .foregroundStyle(Palette.ink2)
+        .padding(.horizontal, 10)
+        .frame(minHeight: 28)
+        .background(Palette.ink.opacity(0.05), in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("No-reply sender. Replies to this address aren't read.")
+    }
+}
+
 /// Settings › Appearance › "Show labels in the email list" (on by default): Package, Bill due, Sign, Paid.
 enum RowLabels {
     static let key = "showRowLabels"

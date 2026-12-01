@@ -28,13 +28,13 @@ export function PhoneSlice({ label, height = 380, width = 360, children }: { lab
   );
 }
 
-export const INK2 = "#5B6669";
-export const INK3 = "#6E787B";
+export const INK2 = "#4A5557";
+export const INK3 = "#5B6669";
 
-/** The app's envelope marks: closed = unopened (theme teal), open = read (grey). */
+/** The app's envelope marks: closed = unopened (ink), open = read (grey). */
 export function Envelope({ open }: { open?: boolean | undefined }) {
   return (
-    <svg aria-hidden width="16" height="14" viewBox="0 0 24 20" fill={open ? "none" : TEAL} stroke={open ? INK3 : TEAL} strokeWidth="1.8" strokeLinejoin="round">
+    <svg aria-hidden width="16" height="14" viewBox="0 0 24 20" fill={open ? "none" : "#111617"} stroke={open ? INK3 : "#111617"} strokeWidth="1.8" strokeLinejoin="round">
       {open ? (
         <>
           <path d="M3 9l9-6 9 6v9H3z" />
