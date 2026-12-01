@@ -5,6 +5,29 @@ import UserNotifications
 import MailboxCore
 
 /// A swipe action waiting a few seconds so it can be undone.
+/// Undo send: how long a sent email waits on the device before it goes out (0 = off). Default 10 seconds.
+enum UndoSend {
+    static let key = "undoSendSeconds"
+    static let choices = [0, 5, 10, 20, 30]
+    static var seconds: Int { UserDefaults.standard.object(forKey: key) as? Int ?? 10 }
+}
+
+/// An email waiting out its undo seconds: shown as the "Sending to …" bar with Undo.
+struct QueuedSend: Identifiable, Equatable {
+    let id = UUID()
+    let to: String
+    let subject: String
+    let deadline: Date
+    let seconds: Int
+}
+
+/// A draft brought back after Undo (or a send that failed), reopened in the compose window with a note.
+struct ReopenedDraft: Identifiable {
+    let id = UUID()
+    let draft: ComposeDraft
+    let note: String
+}
+
 struct PendingAction: Identifiable, Equatable {
     enum Kind: Equatable { case archive, trash, spam, notSpam, toInbox, toNoise, snooze(Date), unsnooze }
     let id = UUID()
@@ -1038,6 +1061,64 @@ final class MailboxModel {
             } catch {
                 // Stays scheduled; tried again on the next check.
             }
+        }
+    }
+
+    // MARK: Undo send
+
+    var queuedSend: QueuedSend?
+    var reopenedDraft: ReopenedDraft?
+    private var queued: (outgoing: OutgoingMessage, account: MailAccount, draft: ComposeDraft, saved: Bool)?
+    private var queuedTimer: Task<Void, Never>?
+
+    /// Sends with a few seconds to take it back (Settings › Writing › Undo send). The email waits on this
+    /// device; Undo means it never left. `saved`: the draft is in Drafts and is removed once it's really sent.
+    /// With Undo send off it goes straight out, and a failure is thrown as before.
+    func sendWithUndo(_ outgoing: OutgoingMessage, from account: MailAccount, draft: ComposeDraft, saved: Bool) async throws {
+        let seconds = UndoSend.seconds
+        guard seconds > 0 else {
+            try await send(outgoing, from: account)
+            if saved { sentDraft(draft.id) }
+            return
+        }
+        sendQueuedNow() // one at a time: an earlier email still waiting goes out now
+        queued = (outgoing, account, draft, saved)
+        let names = outgoing.to.map { $0.name.isEmpty ? $0.address : $0.name }
+        let to = names.count > 1 ? "\(names[0]) and \(names.count - 1) more" : (names.first ?? "")
+        let item = QueuedSend(to: to, subject: outgoing.subject, deadline: Date().addingTimeInterval(Double(seconds)), seconds: seconds)
+        withAnimation(.spring(response: 0.35, dampingFraction: 0.85)) { queuedSend = item }
+        queuedTimer = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(seconds))
+            guard !Task.isCancelled else { return }
+            await self?.deliverQueued()
+        }
+    }
+
+    /// Undo: the email is not sent and opens again exactly as it was.
+    func undoSend() {
+        guard let q = queued else { return }
+        queuedTimer?.cancel()
+        queued = nil
+        withAnimation(.spring(response: 0.35, dampingFraction: 0.85)) { queuedSend = nil }
+        reopenedDraft = ReopenedDraft(draft: q.draft, note: "Not sent. It’s back here to edit.")
+    }
+
+    /// Sends a waiting email straight away (another send, or the app going to the background).
+    func sendQueuedNow() {
+        guard queued != nil else { return }
+        queuedTimer?.cancel()
+        Task { await deliverQueued() }
+    }
+
+    private func deliverQueued() async {
+        guard let q = queued else { return }
+        queued = nil
+        withAnimation(.spring(response: 0.35, dampingFraction: 0.85)) { queuedSend = nil }
+        do {
+            try await send(q.outgoing, from: q.account)
+            if q.saved { sentDraft(q.draft.id) }
+        } catch {
+            reopenedDraft = ReopenedDraft(draft: q.draft, note: "Couldn’t send. Check your connection and try again.")
         }
     }
 

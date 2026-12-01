@@ -57,6 +57,7 @@ enum ListFilter: Hashable, CaseIterable {
 /// one short move away (Fitts's law). Below, one sheet: the list and the open email.
 struct MacRootView: View {
     @Environment(MailboxModel.self) private var model
+    @Environment(\.scenePhase) private var undoScenePhase
     @Environment(\.openSettings) private var openSettings
     @AppStorage(OfflineLine.key) private var showOffline = false
     @State private var place: SidebarItem = .folder(.inbox)
@@ -122,7 +123,11 @@ struct MacRootView: View {
         .background(WindowDragEnabler())
         .ignoresSafeArea()
         .overlay(alignment: .bottom) {
-            if let toast = model.toast {
+            if let queued = model.queuedSend {
+                UndoSendBar(item: queued) { model.undoSend() }
+                    .frame(maxWidth: 460)
+                    .padding(.bottom, 16)
+            } else if let toast = model.toast {
                 UndoToast(action: toast) { model.undo() }
                     .frame(maxWidth: 460)
                     .padding(.bottom, 16)
@@ -131,6 +136,13 @@ struct MacRootView: View {
         .animation(.spring(response: 0.35, dampingFraction: 0.85), value: model.toast)
         .sheet(item: $snoozing) { SnoozePicker(message: $0).environment(model).dismissOnOutsideClick() }
         .sheet(item: $draft) { ComposeView(draft: $0).environment(model).dismissOnOutsideClick() }
+        .sheet(item: Binding(get: { model.reopenedDraft }, set: { model.reopenedDraft = $0 })) { r in
+            ComposeView(draft: r.draft, notice: r.note).environment(model).dismissOnOutsideClick()
+        }
+        .onChange(of: undoScenePhase) { _, phase in
+            // Leaving the app: an email waiting out its undo seconds goes now, so it's never stuck.
+            if phase == .background { model.sendQueuedNow() }
+        }
         .sheet(isPresented: $showAddAccount) { AddAccountView().environment(model).dismissOnOutsideClick() }
         .sheet(isPresented: $model.showNotificationPrimer) { NotificationPrimer().environment(model).dismissOnOutsideClick() }
         .onReceive(NotificationCenter.default.publisher(for: .mailboxCompose)) { _ in draft = ComposeDraft(accountID: model.shownAccount?.id) }

@@ -230,9 +230,9 @@ struct MessageDetail: View {
         inlineSending = true
         inlineNote = nil
         do {
-            try await model.send(outgoing, from: account)
+            try await model.sendWithUndo(outgoing, from: account, draft: d, saved: false)
             inlineReply = ""
-            inlineNote = "Sent to \(m.from.displayName)"
+            inlineNote = UndoSend.seconds > 0 ? nil : "Sent to \(m.from.displayName)"
         } catch {
             inlineNote = "Couldn’t send. Check your connection and try again."
         }

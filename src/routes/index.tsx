@@ -320,6 +320,26 @@ function UndoBar({ children }: { children: ReactNode }) {
   );
 }
 
+/** The app's Undo send bar: the calm blue-grey card shown for a few seconds after Send, with a
+ *  ring counting down and Undo on the right. Same size and shape as the swipe Undo bar. */
+function UndoSendBar({ to, subject, left = 7, of = 10 }: { to: string; subject: string; left?: number; of?: number }) {
+  const c = 2 * Math.PI * 10;
+  return (
+    <div className="flex min-h-[56px] items-center gap-2.5 rounded-lg border border-[#CCDCE0] bg-[#E5EDEF] pl-3 pr-2 text-[#2C4A52] shadow-[0_6px_16px_rgba(16,40,40,0.12)]">
+      <svg role="img" aria-label={`${left} seconds left to undo`} width="26" height="26" viewBox="0 0 26 26" className="shrink-0">
+        <circle cx="13" cy="13" r="10" fill="none" stroke="currentColor" strokeOpacity="0.18" strokeWidth="3" />
+        <circle cx="13" cy="13" r="10" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeDasharray={c} strokeDashoffset={c * (1 - left / of)} transform="rotate(-90 13 13)" />
+        <text x="13" y="17" textAnchor="middle" fontSize="11" fontWeight="700" fill="currentColor">{left}</text>
+      </svg>
+      <span className="flex min-w-0 flex-1 flex-col">
+        <span className="truncate text-[14.5px] font-semibold">Sending to {to}…</span>
+        <span className="truncate text-[12.5px]">{subject}</span>
+      </span>
+      <span className="flex h-9 shrink-0 items-center rounded-[7px] bg-[#2C4A52]/[0.12] px-4 text-[15px] font-semibold">Undo</span>
+    </div>
+  );
+}
+
 /** The top of an open email in the app: From, To, Subject, Sent, with faint lines between. */
 function MailHeader({ from, address, to, subject, sent }: { from: string; address: string; to: string; subject: string; sent: string }) {
   const line = (label: string, value: ReactNode) => (
@@ -774,6 +794,27 @@ function Features() {
             <AppRow time="2:05 PM" from="Greenway" subject="Move-out checklist" read />
             <div className="px-4 pb-5 pt-4">
               <UndoBar>Marked 20 emails from Starbucks as spam</UndoBar>
+            </div>
+          </AppCard>
+        </FeatureCard>
+        <FeatureCard
+          icon={
+            <svg {...iconProps}>
+              <path d="M9 14L4 9l5-5" />
+              <path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11" />
+            </svg>
+          }
+          title="Undo send"
+          body="Spotted a typo the moment you hit Send? For a few seconds after, one tap on Undo brings it back to edit, before it ever leaves. Pick 5 to 30 seconds in Settings."
+          tint=""
+        >
+          <AppCard>
+            <AppBand>Today</AppBand>
+            <AppRow time="6:02 PM" from="Maya Chen" subject="Dinner Thursday?" read />
+            <AppRow time="5:40 PM" from="Chase" subject="Your statement is ready" read />
+            <AppRow time="4:15 PM" from="UPS" subject="Out for delivery today" read />
+            <div className="px-4 pb-5 pt-4">
+              <UndoSendBar to="Maya Chen" subject="Re: Dinner Thursday?" />
             </div>
           </AppCard>
         </FeatureCard>
