@@ -118,6 +118,9 @@ struct MessageDetail: View {
                     if let gist = m.gist, m.folder != .spam {
                         SummaryToggle(gist: gist, message: m).id(m.id).padding(.top, 20)
                     }
+                    if m.folder != .spam {
+                        KeyFactsRow(subject: m.subject, text: body_?.plainText ?? m.snippet).padding(.top, 16)
+                    }
                     bodyView(m).padding(.top, 24)
                     if m.folder != .spam {
                         // Reply right under the email: no trip to a toolbar or a new window.
@@ -348,6 +351,9 @@ struct MessageDetail: View {
                 .padding(.top, 16)
                 if let gist = message.gist, message.folder != .spam {
                     SummaryToggle(gist: gist, message: message).id(message.id).padding(.top, 4)
+                }
+                if message.folder != .spam {
+                    KeyFactsRow(subject: message.subject, text: body_?.plainText ?? message.snippet).padding(.top, 12)
                 }
                 bodyView(message).padding(.top, 20)
                 if !replies.isEmpty { quickReplies(message).padding(.top, 24) }
@@ -924,5 +930,48 @@ struct SummaryToggle: View {
             .buttonStyle(PressableStyle())
             .accessibilityLabel("Show summary")
         }
+    }
+}
+
+
+/// The few things worth knowing at a glance, found on the device: a code, an amount due,
+/// when a package arrives, a deadline to sign. Small outlined chips, like the Summary button.
+/// Shows nothing when the email has none.
+struct KeyFactsRow: View {
+    let subject: String
+    let text: String
+
+    var body: some View {
+        let facts = KeyFacts.extract(subject: subject, text: text)
+        if !facts.isEmpty {
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 8) { chips(facts) }
+                VStack(alignment: .leading, spacing: 8) { chips(facts) }
+            }
+            .accessibilityElement(children: .combine)
+            .accessibilityLabel(facts.joined(separator: ", "))
+        }
+    }
+
+    @ViewBuilder private func chips(_ facts: [String]) -> some View {
+        ForEach(facts, id: \.self) { fact in
+            HStack(spacing: 6) {
+                Image(systemName: icon(for: fact)).font(.system(size: 12, weight: .semibold))
+                Text(fact).font(.system(size: 13.5, weight: .semibold)).lineLimit(1)
+            }
+            .foregroundStyle(Palette.ink)
+            .padding(.horizontal, 10)
+            .frame(height: 30)
+            .overlay(RoundedRectangle(cornerRadius: 7, style: .continuous).strokeBorder(Palette.hairlineStrong))
+            .fixedSize()
+        }
+    }
+
+    private func icon(for fact: String) -> String {
+        if fact.hasPrefix("Code") { return "key" }
+        if fact.hasPrefix("Sign") { return "signature" }
+        if fact.hasPrefix("Arrives") || fact.hasPrefix("Out for") || fact.hasPrefix("Delivered") { return "shippingbox" }
+        if fact.hasPrefix("Total") { return "receipt" }
+        return "calendar"
     }
 }

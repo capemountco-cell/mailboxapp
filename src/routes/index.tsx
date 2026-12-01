@@ -223,6 +223,8 @@ function MacWindow() {
                 Sign the lease renewal for Unit 4B by Friday to keep your current rent.
               </span>
             </div>
+            {/* Key facts the app finds on the device, as small outlined chips. */}
+            <FactChip>Sign by Friday</FactChip>
             <span className="text-[13.5px] leading-[1.65] text-[#1F2729]">
               Greenway Properties has sent you a document to review and sign:{" "}
               <span className="underline" style={{ color: TEAL }}>
@@ -358,6 +360,21 @@ function OpenSummary({ children }: { children: ReactNode }) {
   );
 }
 
+/** A key fact the app finds on the device ("Sign by Friday", "Code 482913"): an outlined chip like the Summary button. */
+function FactChip({ children, large }: { children: ReactNode; large?: boolean }) {
+  return (
+    <span
+      className={`inline-flex items-center gap-1.5 self-start rounded-[7px] border border-[#B8C2C1] font-semibold text-[#111617] ${large ? "h-[30px] px-2.5 text-[13.5px]" : "h-[22px] px-2 text-[11px]"}`}
+    >
+      <svg aria-hidden width={large ? 13 : 10} height={large ? 13 : 10} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M3 17c3-1 4-6 6-6s1 5 3 5 3-3 4-3 2 2 5 2" />
+        <path d="M3 21h18" />
+      </svg>
+      {children}
+    </span>
+  );
+}
+
 /** The app's "Bring it back…" choices (the first options of the real sheet). */
 const SNOOZE_OPTIONS: [string, string, string][] = [
   ["Later Today", "Today, 1:30 PM", "M5 8h11v6a5 5 0 0 1-5 5H10a5 5 0 0 1-5-5zM16 10h2a2 2 0 0 1 0 4h-2M8 3v2M11 3v2"],
@@ -427,6 +444,9 @@ function ImportantScreen() {
         <MailHeader from="DocuSign" address="dse@docusign.net" to="Jordan Lee" subject="Lease renewal for Unit 4B" sent="Mon, Nov 30, 2026, 9:41 AM" />
         <div className="mt-5">
           <OpenSummary>Sign the renewal for Unit 4B by Friday to keep your current rent. It takes about two minutes.</OpenSummary>
+        </div>
+        <div className="mt-3">
+          <FactChip large>Sign by Friday</FactChip>
         </div>
         <p className="mt-5 text-[16px] leading-[1.5] text-[#2A3335]">
           Hi Jordan, Greenway Property has sent you a document to review and sign: Lease renewal, Unit 4B…

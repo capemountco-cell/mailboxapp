@@ -577,6 +577,7 @@ struct SettingsView: View {
     @AppStorage("showRowIcons") private var showRowIcons = false
     @AppStorage(SummaryAutoOpen.key) private var summaryAutoOpen = SummaryAutoOpen.off.rawValue
     @AppStorage(SpamWholeSender.key) private var spamWholeSender = true
+    @AppStorage(LearnHabits.key) private var learnHabits = true
     @State private var showPlans = false
     @State private var plansPreview: BackgroundTheme?
     @State private var showAdd = false
@@ -623,10 +624,23 @@ struct SettingsView: View {
                 }
 
                 section("Smart sorting") {
+                    Text("Sorting runs on this device: junk and newsletters go to Noise, bills, codes and people stay in your Inbox, and key facts like amounts due and delivery days show at the top of an email.")
+                        .font(.system(.footnote)).foregroundStyle(Palette.ink2)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Toggle(isOn: $learnHabits) {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text("Learn from what I do").font(.system(.body, weight: .semibold)).foregroundStyle(Palette.ink)
+                            Text("Senders you never open for a few weeks move to Noise. People you write to, starred mail and account alerts always stay. On this device only.")
+                                .font(.system(.footnote)).foregroundStyle(Palette.ink2)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
+                    .tint(Palette.blue)
+                    Divider().overlay(Palette.hairline).padding(.vertical, 6)
                     Toggle(isOn: $model.smartSorting) {
                         VStack(alignment: .leading, spacing: 4) {
-                            Text("Smart sorting & summaries").font(.system(.body, weight: .semibold)).foregroundStyle(Palette.ink)
-                            Text("Off by default. Turn on to double-check uncertain spam, add one-line summaries and suggest quick replies. When on, the sender, subject and a short preview of new emails go to Mailbox’s server; nothing is stored there.")
+                            Text("Server summaries & quick replies").font(.system(.body, weight: .semibold)).foregroundStyle(Palette.ink)
+                            Text("Off by default. Turn on for one-line summaries, quick replies, describe-it search and a second check on uncertain spam. When on, the sender, subject and a short preview of new emails go to Mailbox’s server; nothing is stored there.")
                                 .font(.system(.footnote)).foregroundStyle(Palette.ink2)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
