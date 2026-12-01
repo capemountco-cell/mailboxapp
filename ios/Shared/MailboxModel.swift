@@ -446,7 +446,7 @@ final class MailboxModel {
         var isSpam = false
         if case .spam = kind { isSpam = true }
         let siblings: [MailMessage] = (isSpam && SpamWholeSender.isOn && !senderKey.isEmpty)
-            ? snapshot.messages.filter { $0.id != message.id && $0.from.address.lowercased() == senderKey && [MailFolder.inbox, .noise].contains($0.folder) }
+            ? snapshot.messages.filter { $0.id != message.id && $0.from.address.lowercased() == senderKey && [MailFolder.inbox, .newsletters, .noise].contains($0.folder) }
             : []
         let label: String
         switch kind {
@@ -654,13 +654,13 @@ final class MailboxModel {
 
     /// How many emails already on this device a rule would catch.
     func matchCount(_ rule: MailRule) -> Int {
-        snapshot.messages.filter { [.inbox, .noise].contains($0.folder) && rule.matches($0) }.count
+        snapshot.messages.filter { [.inbox, .newsletters, .noise].contains($0.folder) && rule.matches($0) }.count
     }
 
     /// Runs one rule over the emails already here (after saving it). Returns how many it caught.
     @discardableResult
     func applyRuleToExisting(_ rule: MailRule) -> Int {
-        let ids = Set(snapshot.messages.filter { [.inbox, .noise].contains($0.folder) && rule.matches($0) }.map(\.id))
+        let ids = Set(snapshot.messages.filter { [.inbox, .newsletters, .noise].contains($0.folder) && rule.matches($0) }.map(\.id))
         guard !ids.isEmpty else { return 0 }
         applyRules(to: ids, only: [rule])
         return ids.count
@@ -770,7 +770,7 @@ final class MailboxModel {
             for i in snapshot.messages.indices where snapshot.messages[i].from.address.lowercased() == key {
                 snapshot.messages[i].newSender = nil
                 let f = snapshot.messages[i].folder
-                guard [MailFolder.inbox, .noise, .spam].contains(f), f != target else { continue }
+                guard [MailFolder.inbox, .newsletters, .noise, .spam].contains(f), f != target else { continue }
                 toMove.append(snapshot.messages[i])
                 snapshot.messages[i].folder = target
                 if target == .spam { snapshot.messages[i].category = .spam }
