@@ -3,6 +3,8 @@ import MailboxCore
 
 /// Noise: everything automated, grouped by sender so cleanup is one tap per sender.
 struct NoiseView: View {
+    /// Sale seasons settings, opened from the note at the top while a season is on.
+    @State private var showSeasons = false
     @Environment(MailboxModel.self) private var model
     @Environment(\.openURL) private var openURL
     var search: String = ""
@@ -27,6 +29,11 @@ struct NoiseView: View {
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.horizontal, Metrics.gutter)
                     .padding(.top, 12)
+                if let season = SaleSeasonsSetting.active() {
+                    SaleSeasonNote(season: season) { showSeasons = true }
+                        .padding(.horizontal, Metrics.gutter)
+                        .padding(.top, 10)
+                }
                 HStack(spacing: 10) {
                     Button { confirmClear = true } label: {
                         Label("Archive All", systemImage: "archivebox")
@@ -92,6 +99,9 @@ struct NoiseView: View {
             .padding(.bottom, 12)
         }
         .background(Color.clear)
+        .sheet(isPresented: $showSeasons) {
+            NavigationStack { SaleSeasonsView() }.environment(model).dismissOnOutsideClick()
+        }
         .refreshable { await model.refresh() }
         .sheet(item: $keepIssues) { g in
             KeepIssuesSheet(address: g.address, name: g.name).dismissOnOutsideClick()

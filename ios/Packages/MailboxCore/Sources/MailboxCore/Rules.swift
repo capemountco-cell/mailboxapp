@@ -22,6 +22,8 @@ public struct MailRule: Codable, Identifiable, Hashable, Sendable {
     public var important = false
     public var notify: Notify = .usual
     public var stopOthers = true
+    /// Only during sale seasons: nil = any time, "any" = any sale season, else one season's id.
+    public var during: String? = nil
     /// How many emails this rule has caught.
     public var hits = 0
 
@@ -70,6 +72,16 @@ public struct MailRule: Codable, Identifiable, Hashable, Sendable {
         case .with: if !m.hasAttachments { return false }
         case .without: if m.hasAttachments { return false }
         }
+        if let during {
+            let region = SaleCalendar.region
+            if during == "any" {
+                if !SaleCalendar.anySeason(at: m.date, region: region) { return false }
+            } else if let season = SaleCalendar.seasons(for: region).first(where: { $0.id == during }) {
+                if !season.contains(m.date) { return false }
+            } else {
+                return false
+            }
+        }
         return true
     }
 
@@ -80,6 +92,10 @@ public struct MailRule: Codable, Identifiable, Hashable, Sendable {
         if !subject.isEmpty { when.append("Subject has “\(subject)”") }
         if attachment == .with { when.append("With attachment") }
         if attachment == .without { when.append("No attachment") }
+        if let during {
+            when.append(during == "any" ? "During sale seasons"
+                        : "During " + (SaleCalendar.seasons(for: SaleCalendar.region).first { $0.id == during }?.title ?? "a sale season"))
+        }
         var then: [String] = []
         switch place {
         case .keep: break

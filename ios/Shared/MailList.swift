@@ -17,6 +17,8 @@ struct MailList: View {
     /// Search for this text (BlackBerry's "Search sender / subject").
     var onSearch: (String) -> Void = { _ in }
     @State private var makeRule: MailMessage?
+    /// iPhone: a no-reply email opened as a card you swipe away.
+    @State private var notice: MailMessage?
     /// The inbox tab that's open, so the empty message fits it.
     var category: MailCategory? = nil
 
@@ -64,14 +66,33 @@ struct MailList: View {
                 if messages.isEmpty { EmptyState(folder: folder, category: category).allowsHitTesting(false) }
             }
             .sheet(item: $makeRule) { MakeRuleSheet(message: $0).environment(model).dismissOnOutsideClick() }
+            #if os(iOS)
+            .sheet(item: $notice) { m in
+                NavigationStack {
+                    MessageDetail(messageID: m.id, onSnooze: { s in
+                        notice = nil
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) { onSnooze(s) }
+                    }, onReply: { _, _ in })
+                }
+                .environment(model)
+                .presentationDragIndicator(.visible)
+            }
+            #endif
     }
 
     @ViewBuilder private var list: some View {
         #if os(iOS)
         // Shorter rows than a typical mail app, so many more emails fit on screen.
+        // On a solid white card, so the theme's colour never sits behind what you read.
         List { rows }
             .environment(\.defaultMinListRowHeight, compact ? 34 : 44)
             .environment(\.defaultMinListHeaderHeight, 24)
+            .scrollContentBackground(.hidden)
+            .background(Color.white)
+            .clipShape(UnevenRoundedRectangle(topLeadingRadius: 14, topTrailingRadius: 14, style: .continuous))
+            .overlay(UnevenRoundedRectangle(topLeadingRadius: 14, topTrailingRadius: 14, style: .continuous)
+                .strokeBorder(Color(hex: 0xDCE2E1)))
+            .padding(.horizontal, 10)
         #else
         List { rows }
             .environment(\.defaultMinListRowHeight, compact ? 26 : 44)
@@ -148,9 +169,17 @@ struct MailList: View {
     @ViewBuilder private func row(_ message: MailMessage) -> some View {
         #if os(iOS)
         // Hidden link: the row opens the email without the grey arrow on the right.
-        ZStack {
-            NavigationLink(value: message.id) { EmptyView() }.opacity(0)
-            if compact { CompactRow(message: message) } else { MessageRow(message: message) }
+        if message.isNoReply && NoReplyCards.isOn {
+            // No-reply notices open as a light card you swipe away, not a conversation.
+            Button { notice = message } label: {
+                if compact { CompactRow(message: message) } else { MessageRow(message: message) }
+            }
+            .buttonStyle(.plain)
+        } else {
+            ZStack {
+                NavigationLink(value: message.id) { EmptyView() }.opacity(0)
+                if compact { CompactRow(message: message) } else { MessageRow(message: message) }
+            }
         }
         #else
         if compact {
@@ -161,7 +190,6 @@ struct MailList: View {
                         // White card, thin theme-coloured outline: clear contrast without a heavy colour block.
                         RoundedRectangle(cornerRadius: 6, style: .continuous)
                             .fill(Color.white)
-                            .overlay(RoundedRectangle(cornerRadius: 6, style: .continuous).fill(selectionAccent.opacity(0.06)))
                             .overlay(RoundedRectangle(cornerRadius: 6, style: .continuous)
                                 .strokeBorder(selectionAccent.opacity(0.8), lineWidth: 1))
                             .shadow(color: selectionAccent.opacity(0.18), radius: 4, y: 1)

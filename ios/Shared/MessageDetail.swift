@@ -66,7 +66,7 @@ struct MessageDetail: View {
         if let i = neighbors.firstIndex(of: message.id) {
             model.prefetch(ids: Array(neighbors.dropFirst(i + 1).prefix(2)))
         }
-        if message.folder != .spam {
+        if message.folder != .spam && !isNotice(message) {
             replies = await model.quickReplies(for: message, body: loaded.plainText)
         }
     }
@@ -78,6 +78,9 @@ struct MessageDetail: View {
         phoneContent(message)
         #endif
     }
+
+    /// A no-reply notice: no Reply box or button, a quiet note instead (Settings › Appearance).
+    private func isNotice(_ m: MailMessage) -> Bool { m.isNoReply && NoReplyCards.isOn }
 
     private func close() {
         #if os(macOS)
@@ -111,6 +114,7 @@ struct MessageDetail: View {
                             .padding(.bottom, 14)
                     }
                     labelledHeader(m)
+                    if isNotice(m) { NoReplyNote().padding(.top, 14) }
                     VStack(alignment: .leading, spacing: 16) {
                         if m.folder == .spam { spamCard(m) }
                         if m.isNewSender { screenerCard(m) }
@@ -124,7 +128,7 @@ struct MessageDetail: View {
                         KeyFactsRow(subject: m.subject, text: body_?.plainText ?? m.snippet).padding(.top, 16)
                     }
                     bodyView(m).padding(.top, 24)
-                    if m.folder != .spam {
+                    if m.folder != .spam && !isNotice(m) {
                         // Reply right under the email: no trip to a toolbar or a new window.
                         VStack(alignment: .leading, spacing: 10) {
                             if !replies.isEmpty {
@@ -262,8 +266,10 @@ struct MessageDetail: View {
                 .help("Archive (E) — then the next email opens")
                 macButton("Later", key: "L", labels: labels, symbol: "clock", tint: Palette.snoozeInk) { onSnooze(m) }
                     .modifier(SingleKeyShortcut(key: "l", enabled: shortcutsEnabled))
-                macButton("Reply", key: "R", labels: labels, symbol: "arrowshape.turn.up.left", tint: Palette.ink) { inlineFocused = true }
-                    .modifier(SingleKeyShortcut(key: "r", enabled: shortcutsEnabled))
+                if !isNotice(m) {
+                    macButton("Reply", key: "R", labels: labels, symbol: "arrowshape.turn.up.left", tint: Palette.ink) { inlineFocused = true }
+                        .modifier(SingleKeyShortcut(key: "r", enabled: shortcutsEnabled))
+                }
                 macButton("Forward", key: "F", labels: labels, symbol: "arrowshape.turn.up.right", tint: Palette.ink) { forward(m) }
                     .modifier(SingleKeyShortcut(key: "f", enabled: shortcutsEnabled))
                 // BlackBerry: U flips opened / unopened.
@@ -371,6 +377,7 @@ struct MessageDetail: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 labelledHeader(message)
+                if isNotice(message) { NoReplyNote().padding(.top, 12) }
                 VStack(alignment: .leading, spacing: 16) {
                     if message.folder == .spam { spamCard(message) }
                     if message.isNewSender { screenerCard(message) }
@@ -713,8 +720,12 @@ struct MessageDetail: View {
     private func actionBar(_ m: MailMessage) -> some View {
         HStack(spacing: 0) {
             barButton("Forward", symbol: "arrowshape.turn.up.right") { forward(m) }
-            Button { replyTaps += 1; onReply(m, nil) } label: {
-                Label("Reply", systemImage: "arrowshape.turn.up.left.fill")
+            Button {
+                replyTaps += 1
+                // A no-reply notice has nobody to write back to: its main button archives it instead.
+                if isNotice(m) { model.perform(.archive, on: m); close() } else { onReply(m, nil) }
+            } label: {
+                Label(isNotice(m) ? "Archive" : "Reply", systemImage: isNotice(m) ? "checkmark" : "arrowshape.turn.up.left.fill")
                     .labelStyle(.titleAndIcon)
                     .font(.system(size: 15, weight: .semibold))
                     .foregroundStyle(Palette.cream)

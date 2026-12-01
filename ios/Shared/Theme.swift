@@ -112,8 +112,8 @@ enum Palette {
     static let raised = Color(hex: 0xF2F6F5)     // fields, chips, cards on the sheet
     static let sunk = Color(hex: 0xEAF1F0)       // open/selected row
     static let ink = Color(hex: 0x111617)
-    static let ink2 = Color(hex: 0x5B6669)
-    static let ink3 = Color(hex: 0x6E787B)
+    static let ink2 = Color(hex: 0x4A5557)
+    static let ink3 = Color(hex: 0x5B6669)
     static let hairline = Color(hex: 0xC9D2D1)
     static let hairlineStrong = Color(hex: 0xB8C2C1)
 
@@ -200,6 +200,14 @@ enum BackgroundTheme: String, CaseIterable, Identifiable {
         case .slate:     return 0x8C9DB0
         case .amber:     return 0xE0A85C
         case .crimson:   return 0xD58A82
+        }
+    }
+
+    /// How strong the corner light is. Amber and Crimson are the loudest colours, so they get a little less.
+    var glowStrength: Double {
+        switch self {
+        case .amber, .crimson: return 0.42
+        default: return 0.5
         }
     }
 
@@ -394,11 +402,13 @@ struct AppBackground: View {
         ZStack {
             // Almost white everywhere…
             Color(hex: theme.base)
-            // …with the theme's colour in the top third only, fading out along a slight angle.
+            // …with a gentle hint of the theme's colour at the very top, fading out along a slight angle.
+            // About two-thirds of the old strength (the loudest themes a little less), gone a quarter of the way down,
+            // so it reads as colour, not a wash, and never sits under what you read.
             LinearGradient(stops: [
-                .init(color: Color(hex: theme.glow).opacity(0.75), location: 0),
-                .init(color: Color(hex: theme.stops.1), location: 0.18),
-                .init(color: Color(hex: theme.base).opacity(0), location: 0.36),
+                .init(color: Color(hex: theme.glow).opacity(theme.glowStrength), location: 0),
+                .init(color: Color(hex: theme.stops.1).opacity(0.85), location: 0.14),
+                .init(color: Color(hex: theme.base).opacity(0), location: 0.28),
             ], startPoint: UnitPoint(x: 0.62, y: 0), endPoint: UnitPoint(x: 0.38, y: 1))
         }
         .ignoresSafeArea()

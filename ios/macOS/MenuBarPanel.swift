@@ -191,7 +191,7 @@ struct PanelRow: View {
         HStack(spacing: 8) {
             Image(systemName: message.isRead ? "envelope.open" : "envelope.fill")
                 .font(.system(size: 11, weight: .semibold))
-                .foregroundStyle(message.isRead ? Palette.ink3 : Color(hex: theme.selection))
+                .foregroundStyle(message.isRead ? Palette.ink3 : Palette.ink)
                 .frame(width: 14)
             Text(message.from.displayName)
                 .font(.system(size: 13, weight: message.isRead ? .regular : .semibold))
@@ -221,7 +221,7 @@ struct PanelRow: View {
         .background {
             if hovering {
                 RoundedRectangle(cornerRadius: 6, style: .continuous)
-                    .fill(Color(hex: theme.selection).opacity(0.06))
+                    .fill(Color.white)
                     .overlay(RoundedRectangle(cornerRadius: 6, style: .continuous)
                         .strokeBorder(Color(hex: theme.selection).opacity(0.8), lineWidth: 1))
             }

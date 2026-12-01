@@ -56,7 +56,7 @@ struct CompactRow: View {
             // BlackBerry-style status mark: closed envelope = unopened, open = read, check = sent.
             Image(systemName: statusSymbol)
                 .font(.system(size: 12, weight: message.isRead ? .regular : .semibold))
-                .foregroundStyle(selected ? accent : (message.isRead && message.folder != .sent ? Palette.ink3 : Palette.blue))
+                .foregroundStyle(selected ? accent : (message.isRead && message.folder != .sent ? Palette.ink3 : Palette.ink))
                 .frame(width: 16)
                 .accessibilityLabel(statusLabel)
             Text(timeText)
@@ -104,7 +104,7 @@ struct MessageRow: View {
         let showAvatar = AvatarPolicy.shows(message, all: allAvatars)
         HStack(alignment: .top, spacing: 10) {
             Circle()
-                .fill(message.isRead ? Color.clear : Palette.blue)
+                .fill(message.isRead ? Color.clear : Palette.ink)
                 .frame(width: 8, height: 8)
                 .padding(.top, 7)
                 .accessibilityHidden(true)

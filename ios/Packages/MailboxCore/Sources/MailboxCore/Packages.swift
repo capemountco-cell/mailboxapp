@@ -123,7 +123,7 @@ public enum PackageTracker {
 
     // MARK: Reading the emails
 
-    static func stage(in text: String, subject: String) -> Shipment.Stage? {
+    public static func stage(in text: String, subject: String) -> Shipment.Stage? {
         let t = text.lowercased()
         func has(_ words: [String]) -> Bool { words.contains { t.contains($0) } }
         // Not parcels: "delivered" in a newsletter, a failed-delivery scam is already in Spam.
@@ -194,5 +194,23 @@ public enum PackageTracker {
         guard let m = re.firstMatch(in: s, range: NSRange(location: 0, length: ns.length)), m.numberOfRanges > 1,
               m.range(at: 1).location != NSNotFound else { return nil }
         return ns.substring(with: m.range(at: 1))
+    }
+}
+
+extension MailMessage {
+    /// Sent from an address that doesn't take replies (noreply@, donotreply@, no-reply@…), with no other
+    /// Reply-To to write back to. Such emails are notices, not conversations.
+    public var isNoReply: Bool {
+        func noReply(_ address: String) -> Bool {
+            let local = address.split(separator: "@").first.map { $0.lowercased() } ?? ""
+            let flat = local.replacingOccurrences(of: "-", with: "").replacingOccurrences(of: "_", with: "")
+                .replacingOccurrences(of: ".", with: "")
+            return flat.hasPrefix("noreply") || flat.hasPrefix("donotreply") || flat.hasPrefix("dontreply")
+                || flat.hasSuffix("noreply") || flat.hasSuffix("donotreply")
+        }
+        if let replyTo, !replyTo.address.isEmpty, replyTo.address.lowercased() != from.address.lowercased() {
+            return noReply(replyTo.address)
+        }
+        return noReply(from.address)
     }
 }
