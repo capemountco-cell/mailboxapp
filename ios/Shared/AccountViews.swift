@@ -692,14 +692,6 @@ struct SettingsView: View {
         @Bindable var model = model
         ScrollView {
             VStack(alignment: .leading, spacing: 28) {
-                section("Theme") {
-                    VStack(alignment: .leading, spacing: 10) {
-                        Text(model.isPremium ? "Pick the colour behind your mail." : "Porcelain is included. The other five come with Premium.")
-                            .font(.system(.footnote)).foregroundStyle(Palette.ink2)
-                        ThemePicker(onLocked: { plansPreview = $0; showPlans = true })
-                    }
-                }
-
                 section("Accounts") {
                     ForEach(model.accounts) { account in
                         HStack(spacing: 14) {
@@ -754,15 +746,28 @@ struct SettingsView: View {
                         .tint(Palette.blue)
                     }
                     Divider().overlay(Palette.hairline).padding(.vertical, 6)
-                    Toggle(isOn: $model.smartSorting) {
+                    Toggle(isOn: Binding(get: { model.serverAssistOn }, set: { on in
+                        if on && !model.isPremium { showPlans = true } else { model.smartSorting = on }
+                    })) {
                         VStack(alignment: .leading, spacing: 4) {
-                            Text("Server summaries & quick replies").font(.system(.body, weight: .semibold)).foregroundStyle(Palette.ink)
+                            HStack(spacing: 8) {
+                                Text("Server summaries & quick replies").font(.system(.body, weight: .semibold)).foregroundStyle(Palette.ink)
+                                PremiumBadge()
+                            }
                             Text("Off by default. Turn on for one-line summaries, quick replies, describe-it search and a second check on uncertain spam. When on, the sender, subject and a short preview of new emails go to Mailbox’s server; nothing is stored there.")
                                 .font(.system(.footnote)).foregroundStyle(Palette.ink2)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
                     }
                     .tint(Palette.blue)
+                    if !model.isPremium {
+                        Button { showPlans = true } label: {
+                            Label("On the Free plan — see plans", systemImage: "lock")
+                                .font(.system(size: 13.5, weight: .medium))
+                                .foregroundStyle(Palette.ink)
+                        }
+                        .buttonStyle(.plain)
+                    }
                     Divider().overlay(Palette.hairline).padding(.vertical, 6)
                     VStack(alignment: .leading, spacing: 4) {
                         Text("Open summaries automatically").font(.system(.body, weight: .semibold)).foregroundStyle(Palette.ink)
@@ -775,7 +780,7 @@ struct SettingsView: View {
                     }
                     .pickerStyle(.segmented)
                     .labelsHidden()
-                    .disabled(!model.smartSorting && !(OnDeviceWriter.isAvailable && onDeviceSummaries))
+                    .disabled(!model.serverAssistOn && !(OnDeviceWriter.isAvailable && onDeviceSummaries))
                 }
 
                 section("Filtering") {
@@ -824,11 +829,7 @@ struct SettingsView: View {
                             VStack(alignment: .leading, spacing: 4) {
                                 HStack(spacing: 8) {
                                     Text("Send later").font(.system(.body, weight: .semibold)).foregroundStyle(Palette.ink)
-                                    Text("Premium")
-                                        .font(.system(size: 11.5, weight: .semibold))
-                                        .foregroundStyle(Palette.snoozeInk)
-                                        .padding(.horizontal, 8).padding(.vertical, 2)
-                                        .background(Palette.snoozeTint, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                                    PremiumBadge()
                                 }
                                 Text("Adds “Send later” to the compose menu. Emails wait on your device and go out at the time you pick.")
                                     .font(.system(.footnote)).foregroundStyle(Palette.ink2)
@@ -902,6 +903,14 @@ struct SettingsView: View {
                             }
                         }
                         .tint(Palette.blue)
+                    }
+                }
+
+                section("Theme") {
+                    VStack(alignment: .leading, spacing: 10) {
+                        Text(model.isPremium ? "Pick the colour behind your mail." : "Porcelain is included. The other five come with Premium.")
+                            .font(.system(.footnote)).foregroundStyle(Palette.ink2)
+                        ThemePicker(onLocked: { plansPreview = $0; showPlans = true })
                     }
                 }
 
@@ -979,9 +988,17 @@ struct SettingsView: View {
     }
 
     private func section<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Eyebrow(text: title)
-            Card { VStack(alignment: .leading, spacing: 14) { content() } }
+        VStack(alignment: .leading, spacing: 10) {
+            // Bold, normal-case titles and solid white cards, so each group stands out from the background.
+            Text(title)
+                .font(.system(.title3, weight: .bold))
+                .foregroundStyle(Palette.ink)
+                .accessibilityAddTraits(.isHeader)
+            VStack(alignment: .leading, spacing: 14) { content() }
+                .padding(18)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(Color.white, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Color(hex: 0xDCE2E1), lineWidth: 1))
         }
     }
 }
@@ -1018,5 +1035,16 @@ struct PrivacyView: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
+    }
+}
+
+/// The small "Premium" tag beside a paid setting.
+struct PremiumBadge: View {
+    var body: some View {
+        Text("Premium")
+            .font(.system(size: 11.5, weight: .semibold))
+            .foregroundStyle(Palette.snoozeInk)
+            .padding(.horizontal, 8).padding(.vertical, 2)
+            .background(Palette.snoozeTint, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
     }
 }
