@@ -17,6 +17,8 @@ public struct MailboxSnapshot: Codable, Sendable, Equatable {
     public var rules: [MailRule]?
     /// Set once older Noise mail has been split into Newsletters and promotions.
     public var newslettersSplit: Bool?
+    /// Set once code emails that landed in Spam or Noise have been moved back to the Inbox.
+    public var codesRescued: Bool?
 
     public init() {}
 }

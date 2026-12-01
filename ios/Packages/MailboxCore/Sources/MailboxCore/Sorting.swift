@@ -104,10 +104,27 @@ public enum Categorizer {
         return c.belongsInInbox ? c : .everyday
     }
 
+    /// A sign-in, verification or one-time code ("Your login code is 545090"). These are wanted the
+    /// moment they arrive, so they're never Spam or Noise when the sender checks out.
+    public static func isLoginCode(subject: String, snippet: String) -> Bool {
+        let text = (subject + " " + snippet).lowercased()
+        let named = #"(verification|verify|login|log-in|log in|sign-in|sign in|signin|security|one-time|one time|confirmation|access|authentication|2fa|otp)\s+(code|pin|passcode)"#
+        let hasNamedCode = text.range(of: named, options: .regularExpression) != nil
+        let hasDigits = text.range(of: #"\b\d{4,8}\b"#, options: .regularExpression) != nil
+        let yourCodeIs = text.range(of: #"(your|the)\s+code\s+is\s*:?\s*\d{4,8}"#, options: .regularExpression) != nil
+            || text.range(of: #"\b\d{4,8}\s+is\s+your\b[^.\n]{0,30}\bcode\b"#, options: .regularExpression) != nil
+        return (hasNamedCode && hasDigits) || yourCodeIs
+    }
+
     public static func categorize(
         from: EmailAddress, subject: String, snippet: String, headers: MailHeaders,
         spam: SpamVerdict, isKnownContact: Bool, isFlagged: Bool, toMe: Bool
     ) -> MailCategory {
+        // A login code from a sender that checks out goes straight to the Inbox, unless the
+        // filter is all but certain it's a fake.
+        if isLoginCode(subject: subject, snippet: snippet), authenticated(headers), spam.score < 0.9 {
+            return .alert
+        }
         if spam.isSpam { return .spam }
         let bulk = isBulk(headers: headers, from: from)
         if isAccountAlert(subject: subject, snippet: snippet, headers: headers, bulk: bulk) { return .alert }

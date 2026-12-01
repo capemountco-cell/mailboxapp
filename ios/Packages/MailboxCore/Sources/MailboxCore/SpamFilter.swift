@@ -284,6 +284,9 @@ public struct SpamFilter: Sendable {
             logit += 0.8; reasons.append("It hides links behind a link shortener.")
         }
         if h["list-unsubscribe"] != nil && auth.contains("dkim=pass") { logit -= 1.0 }
+        // Sign-in and verification codes look "spammy" to word counts but are wanted mail.
+        if Categorizer.isLoginCode(subject: input.subject, snippet: String(input.body.prefix(400))),
+           !auth.contains("dmarc=fail"), !auth.contains("dkim=fail") { logit -= 2.5 }
 
         let score = 1 / (1 + exp(-logit))
         return SpamVerdict(score: score, reasons: score >= Self.uncertainLow ? reasons : [])
