@@ -286,11 +286,33 @@ struct AddAccountView: View {
         .opacity(canConnect || working ? 1 : 0.4)
         .padding(.top, 24)
 
+        if provider == .gmail {
+            // Google refuses to make a code in a few cases; say so plainly, one tap from the fix.
+            Button { showHelp = true } label: {
+                HStack(spacing: 12) {
+                    Image(systemName: "exclamationmark.circle").font(.system(size: 19, weight: .semibold))
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Google said “not available”?").font(.system(size: 15, weight: .semibold))
+                        Text("If it didn’t work, tap here. It’s a quick fix.").font(.system(size: 13))
+                    }
+                    Spacer(minLength: 0)
+                    Image(systemName: "chevron.right").font(.system(size: 13, weight: .bold))
+                }
+                .foregroundStyle(Tone.warn.ink)
+                .padding(.horizontal, 14)
+                .padding(.vertical, 12)
+                .toneBlock(.warn, radius: 10)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .padding(.top, 20)
+        }
+
         if let codeURL {
             HStack(spacing: 18) {
                 Button("Open \(provider.companyName)’s page again") { openURL(codeURL) }
-                if !provider.appPasswordSteps.isEmpty {
-                    Button(provider == .gmail ? "“Not available”?" : "Need help?") { showHelp = true }
+                if !provider.appPasswordSteps.isEmpty && provider != .gmail {
+                    Button("Need help?") { showHelp = true }
                 }
             }
             .font(.system(size: 14))
@@ -522,12 +544,25 @@ struct CodeHelpSheet: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 22) {
                     if provider == .gmail {
-                        Text("If Google says “The setting you are looking for is not available for your account”, it’s usually one of these.")
+                        Text("That’s Google, not Mailbox: it hides the code page in these cases. Most people only need the first one.")
                             .font(.system(size: 16)).foregroundStyle(Palette.ink2)
                             .fixedSize(horizontal: false, vertical: true)
                         HelpReason(number: 1,
+                                   title: "2-Step Verification is off",
+                                   detail: "Google only makes codes once it’s on. Turn it on (a text to your phone is fine), then tap Get code again.") {
+                            if let url = provider.appPasswordSteps.first.flatMap({ provider.url(for: $0, email: email) }) {
+                                Button { open(url) } label: {
+                                    HStack(spacing: 10) {
+                                        Text("Turn on 2-Step Verification")
+                                        Image(systemName: "arrow.up.right").font(.system(size: 14, weight: .bold))
+                                    }
+                                }
+                                .buttonStyle(PillButtonStyle(kind: .primary))
+                            }
+                        }
+                        HelpReason(number: 2,
                                    title: "Google opened a different account",
-                                   detail: "Your browser may be signed into another Google account, like a work one. Sign in as \(email.isEmpty ? "the account you’re connecting" : email) and the code page opens for it.") {
+                                   detail: "Check the photo at the top right of Google’s page. If it isn’t \(email.isEmpty ? "the account you’re connecting" : email), sign in as that account.") {
                             if let url = provider.appPasswordSteps.last.flatMap({ provider.url(for: $0, email: email) }) {
                                 Button { open(url) } label: {
                                     HStack(spacing: 10) {
@@ -536,29 +571,15 @@ struct CodeHelpSheet: View {
                                         Image(systemName: "arrow.up.right").font(.system(size: 14, weight: .bold))
                                     }
                                 }
-                                .buttonStyle(PillButtonStyle(kind: .primary))
-                            }
-                        }
-                        HelpReason(number: 2,
-                                   title: "2-Step Verification is off",
-                                   detail: "Google only shows the code page once it’s on. Turn it on, then come back and get your code.") {
-                            if let url = provider.appPasswordSteps.first.flatMap({ provider.url(for: $0, email: email) }) {
-                                Button { open(url) } label: {
-                                    HStack(spacing: 10) {
-                                        Text("Turn on 2-Step Verification")
-                                        Image(systemName: "arrow.up.right").font(.system(size: 14, weight: .bold))
-                                    }
-                                }
                                 .buttonStyle(PillButtonStyle(kind: .secondary))
                             }
                         }
-                        VStack(alignment: .leading, spacing: 8) {
-                            Text("Still not available?").font(.system(size: 15, weight: .semibold)).foregroundStyle(Palette.ink)
-                            Text("Work and school accounts may have codes switched off by whoever runs your email. Accounts that only use security keys need another 2-Step method, like your phone, first.")
-                                .font(.system(size: 15)).foregroundStyle(Palette.ink2)
-                                .fixedSize(horizontal: false, vertical: true)
-                        }
-                        .padding(.leading, 40)
+                        HelpReason(number: 3,
+                                   title: "You only sign in with a passkey or security key",
+                                   detail: "Add a phone number or authenticator app as a 2-Step method too, then try again.") { EmptyView() }
+                        HelpReason(number: 4,
+                                   title: "It’s a work or school account",
+                                   detail: "Whoever runs it may have codes switched off. Ask them, or use a personal Gmail.") { EmptyView() }
                     } else if let step = provider.appPasswordSteps.last {
                         Text(step.detail)
                             .font(.system(size: 17)).foregroundStyle(Palette.ink)
@@ -578,7 +599,7 @@ struct CodeHelpSheet: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
             .background(Palette.chrome)
-            .navigationTitle(provider == .gmail ? "Can’t get a code?" : "Getting your code")
+            .navigationTitle(provider == .gmail ? "Google said “not available”?" : "Getting your code")
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
