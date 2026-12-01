@@ -230,7 +230,7 @@ struct MacMessageRow: View {
                     Spacer(minLength: 6)
                     if hovering {
                         rowButton("checkmark", tint: Palette.ink,
-                                  help: message.folder == .inbox || message.folder == .later ? "Archive" : "Move to Inbox", action: onArchive)
+                                  help: [.inbox, .later, .newsletters].contains(message.folder) ? "Archive" : "Move to Inbox", action: onArchive)
                         rowButton("clock", tint: Palette.snoozeInk, help: "Later", action: onLater)
                     } else {
                         Text(timeText)
@@ -381,6 +381,7 @@ struct EmptyState: View {
         switch folder {
         case .inbox: return "sun.max.fill"
         case .later: return "clock.fill"
+        case .newsletters: return "newspaper"
         case .noise: return "tray.2"
         case .archive: return "checkmark"
         case .spam: return "flag.fill"
@@ -399,6 +400,7 @@ struct EmptyState: View {
         switch folder {
         case .inbox: return "All caught up."
         case .later: return "Nothing snoozed."
+        case .newsletters: return "No newsletters yet."
         case .noise: return "No noise. Lovely."
         case .archive: return "Nothing archived yet."
         case .spam: return "No spam. Nice."
@@ -417,7 +419,8 @@ struct EmptyState: View {
         switch folder {
         case .inbox: return "Only people and money-or-security alerts make it here. Everything else waits in Noise."
         case .later: return "Swipe left on any email to bring it back when you’re ready."
-        case .noise: return "Newsletters, promotions and automated mail land here — never in your Inbox."
+        case .newsletters: return "Newsletters you subscribe to get their own place, apart from promotions. They never notify you."
+        case .noise: return "Promotions and automated mail land here, never in your Inbox. Newsletters have their own place."
         case .archive: return "Swipe right on an email to archive it from your inbox."
         case .spam: return "Junk we catch lands here, with a plain-English reason why."
         default: return ""

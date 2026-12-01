@@ -17,13 +17,13 @@ struct RootView: View {
     @State private var showAddAccount = false
     @AppStorage(OfflineLine.key) private var showOffline = false
     @FocusState private var searchFocused: Bool
-    /// +1 when moving right (Later → Inbox → Noise), -1 when moving left: the list slides that way.
+    /// +1 when moving right (Later → Inbox → Newsletters → Noise), -1 when moving left: the list slides that way.
     @State private var slideDir = 1
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Namespace private var placesNS
 
     /// Redesign: places live in a bottom bar, in thumb reach (Fitts's law). The top only informs.
-    private let tabs: [MailFolder] = [.later, .inbox, .noise]
+    private let tabs: [MailFolder] = [.later, .inbox, .newsletters, .noise]
 
     var body: some View {
         @Bindable var model = model
@@ -241,7 +241,7 @@ struct RootView: View {
     }
 
     /// The bottom bar: a search field built in (like Safari's address bar), and below it just
-    /// three places — Later · Inbox · Noise — with Inbox in the middle. Swipe left or right on
+    /// four places — Later · Inbox · Newsletters · Noise — with Inbox in the middle. Swipe left or right on
     /// the bar to move to the next place.
     private var tabBar: some View {
         VStack(spacing: 14) {
@@ -323,7 +323,7 @@ struct RootView: View {
         .sensoryFeedback(.selection, trigger: folder)
     }
 
-    /// Later · Inbox · Noise. The black pill slides between them; swipe to move it.
+    /// Later · Inbox · Newsletters · Noise. The black pill slides between them; swipe to move it.
     private var placesRow: some View {
         HStack(spacing: 0) {
             ForEach(tabs, id: \.self) { f in placeButton(f) }
@@ -350,7 +350,8 @@ struct RootView: View {
 
     private func placeButton(_ f: MailFolder) -> some View {
         let selected = folder == f
-        let n = f == .later ? model.count(.later, unreadOnly: false) : model.count(f)
+        // Newsletters show no count: a quiet place to read, not a to-do list.
+        let n = f == .later ? model.count(.later, unreadOnly: false) : f == .newsletters ? 0 : model.count(f)
         return Button {
             if let a = tabs.firstIndex(of: folder), let b = tabs.firstIndex(of: f) { slideDir = b >= a ? 1 : -1 }
             withAnimation(.spring(response: 0.32, dampingFraction: 0.86)) { folder = f; category = nil }
@@ -358,6 +359,8 @@ struct RootView: View {
             HStack(spacing: 6) {
                 Text(f.title)
                     .font(.system(size: 15, weight: selected ? .semibold : .medium))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.75)
                 if n > 0 {
                     if f == .inbox {
                         Text("\(min(n, 99))")

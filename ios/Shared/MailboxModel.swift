@@ -46,6 +46,12 @@ final class MailboxModel {
         self.engine = engine
         self.assist = assist
         self.snapshot = store.load()
+        // Newsletters got their own place: split older Noise once into Newsletters and promotions.
+        if snapshot.newslettersSplit != true {
+            Categorizer.splitNewsletters(&snapshot.messages, lists: snapshot.senderLists)
+            snapshot.newslettersSplit = true
+            try? store.save(snapshot)
+        }
     }
 
     // MARK: Derived
@@ -674,7 +680,7 @@ final class MailboxModel {
                   !m.isFlagged, m.category != .alert, m.category != .important else { continue }
             snapshot.messages[i].folder = .noise
             snapshot.messages[i].newSender = nil
-            if snapshot.messages[i].category.belongsInInbox { snapshot.messages[i].category = .newsletter }
+            if snapshot.messages[i].category.belongsInInbox { snapshot.messages[i].category = .promotion }
         }
     }
 
@@ -768,7 +774,7 @@ final class MailboxModel {
                 toMove.append(snapshot.messages[i])
                 snapshot.messages[i].folder = target
                 if target == .spam { snapshot.messages[i].category = .spam }
-                else if snapshot.messages[i].category == .spam { snapshot.messages[i].category = target == .inbox ? .everyday : .newsletter }
+                else if snapshot.messages[i].category == .spam { snapshot.messages[i].category = target == .inbox ? .everyday : .promotion }
                 if target == .inbox && !snapshot.messages[i].category.belongsInInbox { snapshot.messages[i].category = .everyday }
             }
         }

@@ -25,7 +25,7 @@ final class ActionMailTests: XCTestCase {
     }
 
     func testMarketingWithTheSameWordsStaysOut() {
-        XCTAssertEqual(category("hello@brand.com", "Arriving today: 40% off everything"), .newsletter)
+        XCTAssertEqual(category("hello@brand.com", "Arriving today: 40% off everything"), .promotion)
     }
 
     func testFakesDoNotCount() {

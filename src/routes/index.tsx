@@ -149,6 +149,7 @@ function MacWindow() {
             Inbox
             <span className="rounded-[5px] bg-white/25 px-1.5 text-[10.5px] font-bold">13</span>
           </span>
+          <span className="px-2.5 py-1.5 text-[#3C4749]">Newsletters</span>
           <span className="px-2.5 py-1.5 text-[#3C4749]">Sent</span>
           <span className="px-2.5 py-1.5 text-[#3C4749]">More ⌄</span>
         </span>
@@ -687,12 +688,12 @@ function Features() {
             </svg>
           }
           title="Noise, out of the way"
-          body="Newsletters and promotions wait in Noise, one line per sender just like your inbox, and never notify you. Unsubscribe, keep or block each sender in one click."
+          body="Promotions and automated mail wait in Noise, one line per sender, and never notify you. Newsletters you read get their own place. Unsubscribe, keep or block each sender in one click."
           tint=""
         >
           <AppCard>
             <p className="px-4 pt-3 text-[14px]" style={{ color: INK2 }}>
-              Newsletters, promotions and automated mail wait here. They never notify you.
+              Promotions and automated mail wait here. They never notify you. Newsletters have their own place.
             </p>
             <div className="flex gap-2.5 px-4 pb-2 pt-3">
               <span className="flex h-[34px] items-center gap-1.5 rounded-lg border border-[#B8C2C1] bg-white px-3.5 text-[14px] font-semibold">
@@ -704,11 +705,11 @@ function Features() {
             <div className="relative pb-4">
               {(
                 [
-                  ["14", "Morning Brew", "Your Monday briefing", true],
                   ["9", "Airline Deals", "Fares from $59 this week", true],
                   ["6", "Shop Updates", "Your order has shipped", false],
                   ["12", "Starbucks", "Ready for Friendsgiving?", false],
                   ["31", "Spotify", "Your 2026 Wrapped is here", false],
+                  ["8", "Bright Home", "Your cart misses you", false],
                 ] as const
               ).map(([c, n, subj, unread], i) => (
                 <div key={n} className={`flex h-[38px] items-center gap-2 pl-4 ${i === 1 ? "bg-white/70" : ""}`}>
@@ -881,7 +882,7 @@ function IphoneSection() {
             waits for you.
           </h2>
           <p className="max-w-[680px] text-[16.5px] leading-relaxed text-[#4A5557]">
-            On iPhone, search lives in the bar under your thumb, and Later · Inbox · Noise are one
+            On iPhone, search lives in the bar under your thumb, and Later · Inbox · Newsletters · Noise are one
             swipe apart.
           </p>
         </div>

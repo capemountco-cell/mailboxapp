@@ -147,7 +147,8 @@ enum Palette {
         case .important: return trash
         case .alert: return Color(hex: 0x1F7A4D)
         case .everyday: return blue
-        case .newsletter: return list
+        case .newsletter: return blue
+        case .promotion: return list
         case .receipt: return archive
         case .spam: return ink3
         }
@@ -157,6 +158,7 @@ enum Palette {
         switch folder {
         case .inbox: return blue
         case .later: return snooze
+        case .newsletters: return blue
         case .noise: return list
         case .archive: return archive
         case .spam: return ink2
@@ -650,6 +652,7 @@ extension MailFolder {
         switch self {
         case .inbox: return "tray.fill"
         case .later: return "clock.fill"
+        case .newsletters: return "newspaper.fill"
         case .noise: return "tray.2.fill"
         case .archive: return "checkmark.circle.fill"
         case .spam: return "flag.fill"
@@ -663,6 +666,7 @@ extension MailFolder {
         switch self {
         case .inbox: return "tray"
         case .later: return "clock"
+        case .newsletters: return "newspaper"
         case .noise: return "square.stack.3d.up"
         case .archive: return "archivebox"
         case .spam: return "flag"
@@ -675,6 +679,7 @@ extension MailFolder {
         switch self {
         case .inbox: return "tray.fill"
         case .later: return "clock.fill"
+        case .newsletters: return "newspaper.fill"
         case .noise: return "square.stack.3d.up.fill"
         case .archive: return "archivebox.fill"
         case .spam: return "flag.fill"
@@ -700,6 +705,7 @@ extension MailCategory {
         case .alert: return "creditcard.fill"
         case .everyday: return "bubble.left.and.bubble.right.fill"
         case .newsletter: return "newspaper.fill"
+        case .promotion: return "tag.fill"
         case .receipt: return "bag.fill"
         case .spam: return "flag.fill"
         }

@@ -115,11 +115,64 @@ public enum Categorizer {
         if isFlagged || isKnownContact { return .important }
         let text = (subject + " " + snippet).lowercased()
         if receiptWords.contains(where: { text.contains($0) }) { return .receipt }
-        if bulk { return .newsletter }
+        if bulk { return isNewsletter(from: from, subject: subject, snippet: snippet, headers: headers) ? .newsletter : .promotion }
         // Mass mail sent "to" someone else (you were Bcc'd) is almost never personal.
-        if !toMe { return .newsletter }
+        if !toMe { return .promotion }
         if personalSignals.contains(where: { text.contains($0) }) { return .important }
         return .everyday
+    }
+
+    // MARK: Newsletters vs promotions
+
+    /// Headers and hosts of the services people use to publish newsletters.
+    static let newsletterHeaders = ["x-substack", "x-beehiiv-type", "x-convertkit", "x-ghost-mail", "x-buttondown",
+                                    "x-kit-subscriber", "x-revue"]
+    static let newsletterHosts = ["substack.com", "beehiiv.com", "ghost.io", "buttondown.email", "buttondown.com",
+                                  "convertkit.com", "kit.com", "mailerlite.com", "every.to", "medium.com"]
+    /// Clearly selling something, wherever it appears.
+    static let strongPromotionWords = ["% off", "shop now", "buy now", "order now", "free shipping", "free gift", "coupon",
+                                       "promo code", "flash sale", "sale ends", "deals end", "your cart", "back in stock",
+                                       "price drop", "last chance", "ends tonight", "points"]
+    /// Senders that sell, or that send automated notices rather than something to read.
+    static let promotionLocalParts = ["deals", "offers", "offer", "promo", "promos", "promotions", "marketing", "sales",
+                                      "shop", "store", "rewards", "recommendations", "jobs", "jobalerts"]
+    static let automatedLocalParts = ["noreply", "no-reply", "donotreply", "do-not-reply", "notifications", "notification",
+                                      "notify", "alerts", "alert", "account", "accounts", "security", "support", "billing",
+                                      "orders", "order", "receipts", "shipping", "service", "help", "mailer-daemon"]
+
+    private static func local(_ a: EmailAddress, matches parts: [String]) -> Bool {
+        let local = a.address.split(separator: "@").first.map { $0.lowercased() } ?? ""
+        return parts.contains { local == $0 || local.hasPrefix($0 + "+") || local.hasPrefix($0 + ".") || local.hasPrefix($0 + "-") || local.hasPrefix($0 + "_") }
+    }
+
+    /// Bulk mail that is something to read (an essay, a daily word, a news digest), not a sale or an automated notice.
+    public static func isNewsletter(from: EmailAddress, subject: String, snippet: String, headers: MailHeaders) -> Bool {
+        let subjectText = " " + subject.lowercased() + " "
+        let text = subjectText + snippet.lowercased() + " "
+        if strongPromotionWords.contains(where: { text.contains($0) }) { return false }
+        if promoWords.contains(where: { subjectText.contains($0) }) { return false }
+        if newsletterHeaders.contains(where: { headers[$0] != nil }) { return true }
+        let listID = (headers["list-id"] ?? "").lowercased()
+        let domain = from.address.split(separator: "@").last.map { $0.lowercased() } ?? ""
+        if newsletterHosts.contains(where: { domain == $0 || domain.hasSuffix("." + $0) || listID.contains($0) }) { return true }
+        if local(from, matches: promotionLocalParts) || local(from, matches: automatedLocalParts) { return false }
+        return true
+    }
+
+    /// One-time move for mail sorted before newsletters had their own place: real newsletters waiting in
+    /// Noise move to Newsletters, the rest of Noise's "newsletters" become promotions. Senders you sent to
+    /// Noise yourself stay there.
+    public static func splitNewsletters(_ messages: inout [MailMessage], lists: SenderLists) {
+        for i in messages.indices where messages[i].category == .newsletter {
+            let m = messages[i]
+            if isNewsletter(from: m.from, subject: m.subject, snippet: m.snippet, headers: MailHeaders()) {
+                if m.folder == .noise && lists.rule(for: m.from.address) == nil && !lists.isNoiseSender(m.from) {
+                    messages[i].folder = .newsletters
+                }
+            } else {
+                messages[i].category = .promotion
+            }
+        }
     }
 
     /// Where a message should live. The user's sender rules always win.
@@ -133,6 +186,7 @@ public enum Categorizer {
         if lists.isInboxSender(from) && category != .spam { return .inbox }
         if lists.isNoiseSender(from) { return .noise }
         if category == .spam { return .spam }
+        if category == .newsletter { return .newsletters }
         return category.belongsInInbox ? .inbox : .noise
     }
 }
@@ -237,7 +291,7 @@ public struct MailboxRoles: Codable, Sendable, Equatable {
 
     public func serverName(for folder: MailFolder) -> String? {
         switch folder {
-        case .inbox, .later: return inbox
+        case .inbox, .later, .newsletters: return inbox
         case .noise: return noise
         case .archive: return archive
         case .spam: return spam
