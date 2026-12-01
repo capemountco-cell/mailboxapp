@@ -29,6 +29,7 @@ struct CompactRow: View {
     @Environment(MailboxModel.self) private var model
     /// Short word labels at the end of a row (Package, Bill due, Sign, Paid). On unless turned off in Settings.
     @AppStorage(RowLabels.key) private var showLabels = true
+    @AppStorage(TapToCopyCodes.key) private var tapToCopy = false
 
     private var timeText: String {
         if message.folder == .later, let until = message.snoozedUntil { return Formatters.wake(until) }
@@ -77,7 +78,9 @@ struct CompactRow: View {
             if let first = message.attachments?.first {
                 FileTypeBadge(kind: first.kind)
             }
-            if showLabels, let label = message.actionLabel {
+            if tapToCopy, let code = message.oneTapCode {
+                RowCodeButton(code: code, message: message)
+            } else if showLabels, let label = message.actionLabel {
                 RowLabel(text: label.text, kind: label.tone)
             }
         }
@@ -92,6 +95,7 @@ struct MessageRow: View {
     let message: MailMessage
     @AppStorage(AvatarPolicy.key) private var allAvatars = false
     @AppStorage(RowLabels.key) private var showLabels = true
+    @AppStorage(TapToCopyCodes.key) private var tapToCopy = false
 
     private var timeText: String {
         if message.folder == .later, let until = message.snoozedUntil { return Formatters.wake(until) }
@@ -132,7 +136,9 @@ struct MessageRow: View {
                             .accessibilityLabel("Has attachment")
                     }
                     Spacer(minLength: 6)
-                    if showLabels, let label = message.actionLabel {
+                    if tapToCopy, let code = message.oneTapCode {
+                        RowCodeButton(code: code, message: message)
+                    } else if showLabels, let label = message.actionLabel {
                         RowLabel(text: label.text, kind: label.tone)
                     }
                     Text(timeText)

@@ -66,6 +66,7 @@ struct MailList: View {
                 if messages.isEmpty { EmptyState(folder: folder, category: category).allowsHitTesting(false) }
             }
             .sheet(item: $makeRule) { MakeRuleSheet(message: $0).environment(model).dismissOnOutsideClick() }
+            .overlay(alignment: .bottom) { CopiedCodeNote().padding(.bottom, 24) }
             #if os(iOS)
             .sheet(item: $notice) { m in
                 NavigationStack {
@@ -102,6 +103,7 @@ struct MailList: View {
     }
 
     @AppStorage(PackagesSetting.key) private var showPackages = true
+    @AppStorage(TapToCopyCodes.key) private var tapToCopy = false
 
     @ViewBuilder private var rows: some View {
         if folder == .inbox, showPackages, !model.shipments.isEmpty {
@@ -169,7 +171,16 @@ struct MailList: View {
     @ViewBuilder private func row(_ message: MailMessage) -> some View {
         #if os(iOS)
         // Hidden link: the row opens the email without the grey arrow on the right.
-        if message.isNoReply && NoReplyCards.isOn {
+        if tapToCopy, let code = message.oneTapCode {
+            // A code email: one tap copies the code, without opening it (press and hold to open).
+            Button { CodeCopier.copy(code, from: message, model: model) } label: {
+                if compact { CompactRow(message: message) } else { MessageRow(message: message) }
+            }
+            .buttonStyle(.plain)
+            .contextMenu {
+                Button { notice = message } label: { Label("Open email", systemImage: "envelope.open") }
+            }
+        } else if message.isNoReply && NoReplyCards.isOn {
             // No-reply notices open as a light card you swipe away, not a conversation.
             Button { notice = message } label: {
                 if compact { CompactRow(message: message) } else { MessageRow(message: message) }
