@@ -253,6 +253,42 @@ final class MailboxModel {
     private static let settingsChangedKey = "settingsChangedAt"
     private static let settingsFingerprintKey = "settingsFingerprint"
     private var applyingRemoteSettings = false
+
+    /// Accounts added on your other device that aren't on this one yet. Only the address travels;
+    /// each device needs its own code, so these are offered with an Add button.
+    private var heardAccounts: [MailAccount] = []
+    var accountsElsewhere: [MailAccount] {
+        let mine = Set(snapshot.accounts.map { $0.email.lowercased() })
+        return heardAccounts.filter { !mine.contains($0.email.lowercased()) }
+    }
+    /// Opens Add account filled in for one of `accountsElsewhere`.
+    var addAccountPrefill: MailAccount?
+    private static let dismissedElsewhereKey = "accountsElsewhereDismissed"
+
+    func dismissElsewhere(_ account: MailAccount) {
+        var gone = Set(UserDefaults.standard.stringArray(forKey: Self.dismissedElsewhereKey) ?? [])
+        gone.insert(account.email.lowercased())
+        UserDefaults.standard.set(Array(gone), forKey: Self.dismissedElsewhereKey)
+        heardAccounts.removeAll { $0.email.lowercased() == account.email.lowercased() }
+    }
+
+    /// What this device shares: its own accounts plus the ones it has heard of from the other device.
+    private var syncedAccounts: [MailAccount] {
+        var out = snapshot.accounts
+        for a in accountsElsewhere where !out.contains(where: { $0.email.lowercased() == a.email.lowercased() }) {
+            out.append(a)
+        }
+        return out
+    }
+
+    private func learnAccounts(from remote: SyncedSettings?) {
+        let gone = Set(UserDefaults.standard.stringArray(forKey: Self.dismissedElsewhereKey) ?? [])
+        var seen = Set<String>()
+        heardAccounts = (remote?.accounts ?? []).filter { a in
+            let e = a.email.lowercased()
+            return !gone.contains(e) && seen.insert(e).inserted
+        }
+    }
     private var settingsPushTask: Task<Void, Never>?
 
     /// What's shared, without the parts that change on their own (rule hit counts, people you've written to).
@@ -263,7 +299,9 @@ final class MailboxModel {
         let enc = JSONEncoder()
         enc.outputFormatting = .sortedKeys
         let a = (try? enc.encode(rules)) ?? Data(), b = (try? enc.encode(lists)) ?? Data()
-        return a.base64EncodedString() + "|" + b.base64EncodedString()
+        // A new account counts as a change too, so the other device hears about it.
+        let emails = snapshot.accounts.map { $0.email.lowercased() }.sorted().joined(separator: ",")
+        return a.base64EncodedString() + "|" + b.base64EncodedString() + "|" + emails
     }
 
     /// Called on every save: a changed rule or sender choice is sent to the account a few seconds later.
@@ -297,6 +335,7 @@ final class MailboxModel {
             // Couldn't reach the account: try again on the next check.
             return
         }
+        learnAccounts(from: remote)
         let hasAny = !(snapshot.rules ?? []).isEmpty || snapshot.senderLists != SenderLists()
         // First time both devices meet: keep everything from both, then share the result.
         if let remote, localChanged == nil, hasAny {
@@ -317,7 +356,7 @@ final class MailboxModel {
             persist()
             applyingRemoteSettings = false
             d.set(settingsFingerprint, forKey: Self.settingsFingerprintKey)
-            let merged = SyncedSettings(updatedAt: Date(), rules: snapshot.rules ?? [], senderLists: snapshot.senderLists)
+            let merged = SyncedSettings(updatedAt: Date(), rules: snapshot.rules ?? [], senderLists: snapshot.senderLists, accounts: syncedAccounts)
             if (try? await engine.pushSettings(merged, account: account, password: password)) != nil {
                 d.set(merged.updatedAt, forKey: Self.settingsChangedKey)
             }
@@ -338,7 +377,7 @@ final class MailboxModel {
         }
         let changedAt = localChanged ?? (hasAny ? Date() : nil)
         guard let changedAt, changedAt > (remote?.updatedAt ?? .distantPast) else { return }
-        let s = SyncedSettings(updatedAt: changedAt, rules: snapshot.rules ?? [], senderLists: snapshot.senderLists)
+        let s = SyncedSettings(updatedAt: changedAt, rules: snapshot.rules ?? [], senderLists: snapshot.senderLists, accounts: syncedAccounts)
         if (try? await engine.pushSettings(s, account: account, password: password)) != nil {
             d.set(changedAt, forKey: Self.settingsChangedKey)
         }

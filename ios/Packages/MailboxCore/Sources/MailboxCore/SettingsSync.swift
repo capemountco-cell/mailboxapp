@@ -8,11 +8,15 @@ public struct SyncedSettings: Codable, Equatable, Sendable {
     public var updatedAt: Date
     public var rules: [MailRule]
     public var senderLists: SenderLists
+    /// The email accounts added on any device (no passwords or codes: those never leave a device),
+    /// so the other device can offer to add them too. Missing in settings saved by older versions.
+    public var accounts: [MailAccount]?
 
-    public init(updatedAt: Date, rules: [MailRule], senderLists: SenderLists) {
+    public init(updatedAt: Date, rules: [MailRule], senderLists: SenderLists, accounts: [MailAccount]? = nil) {
         self.updatedAt = updatedAt
         self.rules = rules
         self.senderLists = senderLists
+        self.accounts = accounts
     }
 
     static let marker = "MAILBOX-SETTINGS:"
@@ -24,7 +28,7 @@ public struct SyncedSettings: Codable, Equatable, Sendable {
         enc.dateEncodingStrategy = .iso8601
         let data = (try? enc.encode(self)) ?? Data()
         let b64 = data.base64EncodedString(options: [.lineLength76Characters, .endLineWithLineFeed])
-        return "Mailbox keeps your rules and sender choices here so your iPhone and Mac stay in step. Please leave this message where it is.\n\n\(Self.marker)\n\(b64)\n\(Self.endMarker)\n"
+        return "Mailbox keeps your rules, sender choices and list of accounts (never passwords) here so your iPhone and Mac stay in step. Please leave this message where it is.\n\n\(Self.marker)\n\(b64)\n\(Self.endMarker)\n"
     }
 
     public static func from(body text: String) -> SyncedSettings? {

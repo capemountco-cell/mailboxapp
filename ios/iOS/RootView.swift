@@ -194,6 +194,14 @@ struct RootView: View {
                         Label(a.email, systemImage: "checkmark")
                     }
                     Divider()
+                    ForEach(model.accountsElsewhere) { account in
+                        Button {
+                            model.addAccountPrefill = account
+                            if model.canAddAccount { showAddAccount = true } else { showPlans = true }
+                        } label: {
+                            Label("Add \(account.email) from your other device", systemImage: "arrow.triangle.2.circlepath")
+                        }
+                    }
                     Button { if model.canAddAccount { showAddAccount = true } else { showPlans = true } } label: {
                         Label(model.canAddAccount ? "Add an account…" : "Add an account… · Premium", systemImage: "plus")
                     }

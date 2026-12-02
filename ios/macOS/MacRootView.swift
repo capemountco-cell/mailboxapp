@@ -535,6 +535,13 @@ struct MacRootView: View {
             }
             .buttonStyle(.plain)
             Rectangle().fill(Palette.hairline).frame(height: 1).padding(.vertical, 6)
+            ForEach(model.accountsElsewhere) { account in
+                panelLink("Add \(account.email) from your other device", symbol: "arrow.triangle.2.circlepath") {
+                    showAccountPanel = false
+                    model.addAccountPrefill = account
+                    if model.canAddAccount { showAddAccount = true } else { showPlans = true }
+                }
+            }
             panelLink(model.canAddAccount ? "Add an account…" : "Add an account… · Premium", symbol: "plus") {
                 showAccountPanel = false
                 if model.canAddAccount { showAddAccount = true } else { showPlans = true }
