@@ -88,10 +88,15 @@ jobs:
         working-directory: ios
         run: |
           status=0
+          # Fingerprint of the Mailbox app's own code: changes only when Mailbox changes.
+          hash=$(git ls-files -s Shared iOS Packages Resources | git hash-object --stdin)
+          echo "$hash" > Mailbox-ipa.hash
+          echo "Mailbox code fingerprint: $hash"
           xcodebuild -project Mailbox.xcodeproj -scheme Mailbox \
             -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' \
             -derivedDataPath build \
             CURRENT_PROJECT_VERSION=${{ github.run_number }} \
+            MAILBOX_SOURCE_HASH="$hash" \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
             build > build-ios.log 2>&1 || status=$?
           grep -E "error:|\*\* BUILD" build-ios.log | sort -u || true
@@ -292,7 +297,7 @@ jobs:
           cp Mailbox.dmg Mailbox-update.dmg
           shasum -a 256 Mailbox-update.dmg | cut -d' ' -f1 > Mailbox-update.sha256
           # The iPhone app file, served to buyers through the site's download page.
-          gh release create "$tag" Mailbox.dmg Mailbox-owner.dmg Mailbox-update.dmg Mailbox-update.sha256 Mailbox.ipa Sideload.dmg Sideload-iPhone.ipa \
+          gh release create "$tag" Mailbox.dmg Mailbox-owner.dmg Mailbox-update.dmg Mailbox-update.sha256 Mailbox.ipa Mailbox-ipa.hash Sideload.dmg Sideload-iPhone.ipa \
             --repo "${{ github.repository }}" \
             --target "${{ github.sha }}" \
             --title "Mailbox for Mac — build ${{ github.run_number }}" \

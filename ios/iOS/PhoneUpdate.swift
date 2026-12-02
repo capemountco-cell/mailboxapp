@@ -21,7 +21,14 @@ final class PhoneUpdate {
               (response as? HTTPURLResponse)?.statusCode == 200,
               let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
               let build = obj["build"] as? Int else { return }
-        newerBuild = build > ownBuild ? build : nil
+        // Newer only when Mailbox's own code changed: a release that only changed Sideload
+        // has a higher build number but the same fingerprint.
+        let ownHash = (Bundle.main.infoDictionary?["MailboxSourceHash"] as? String ?? "").lowercased()
+        if let latestHash = (obj["ipa_hash"] as? String)?.lowercased(), !ownHash.isEmpty, !ownHash.hasPrefix("$") {
+            newerBuild = build > ownBuild && latestHash != ownHash ? build : nil
+        } else {
+            newerBuild = build > ownBuild ? build : nil
+        }
     }
 }
 
