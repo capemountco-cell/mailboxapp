@@ -202,7 +202,11 @@ struct NoiseView: View {
                         .font(.system(size: 13.5, weight: g.unread > 0 ? .semibold : .regular))
                         .foregroundStyle(g.unread > 0 ? Palette.ink : Color(hex: 0x2A3335))
                         .lineLimit(1)
+                        #if os(macOS)
+                        .frame(minWidth: 140, maxWidth: .infinity, alignment: .leading)
+                        #else
                         .frame(maxWidth: .infinity, alignment: .leading)
+                        #endif
                 }
                 .frame(minHeight: CompactRow.rowHeight)
                 .contentShape(Rectangle())
@@ -218,6 +222,63 @@ struct NoiseView: View {
 
     @ViewBuilder private func actions(_ g: MailboxModel.SenderGroup) -> some View {
         #if os(macOS)
+        // Every action fits on wide windows; on narrower ones the rest fold into a "More" menu,
+        // so nothing is ever cut off at the edge of the list.
+        ViewThatFits(in: .horizontal) {
+            fullActions(g)
+            HStack(spacing: 14) { unsubscribeAction(g); moreMenu(g) }
+            moreMenu(g)
+        }
+        .layoutPriority(1)
+        #else
+        Menu { menuItems(g) } label: {
+            Group {
+                if working.contains(g.address) { ProgressView().controlSize(.mini) }
+                else { Image(systemName: "ellipsis").font(.system(size: 14, weight: .semibold)) }
+            }
+            .foregroundStyle(Palette.ink2)
+            .frame(width: 36, height: CompactRow.rowHeight)
+            .contentShape(Rectangle())
+        }
+        .accessibilityLabel("Actions for \(g.name)")
+        #endif
+    }
+
+    #if os(macOS)
+    @ViewBuilder private func unsubscribeAction(_ g: MailboxModel.SenderGroup) -> some View {
+        if model.unsubscribed.contains(g.address) {
+            Label("Unsubscribed", systemImage: "checkmark")
+                .font(.system(size: 12.5, weight: .medium))
+                .foregroundStyle(Palette.ink3)
+                .fixedSize()
+        } else if g.unsubscribe != nil {
+            Button { Task { await unsubscribe(g) } } label: {
+                if working.contains(g.address) { ProgressView().controlSize(.mini) } else { Text("Unsubscribe") }
+            }
+            .buttonStyle(RowTextAction(strong: true))
+        }
+    }
+
+    private func moreMenu(_ g: MailboxModel.SenderGroup) -> some View {
+        Menu {
+            Button { model.setRule(.inbox, for: g.address) } label: { Label("Keep in Inbox", systemImage: "tray") }
+            Button { keepIssues = g } label: { Label("Keep only issues like this…", systemImage: "line.3.horizontal.decrease") }
+            Button(role: .destructive) { model.setRule(.block, for: g.address) } label: { Label("Block", systemImage: "nosign") }
+        } label: {
+            Image(systemName: "ellipsis")
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(Palette.ink2)
+                .frame(width: 28, height: 24)
+                .contentShape(Rectangle())
+        }
+        .menuStyle(.borderlessButton)
+        .menuIndicator(.hidden)
+        .fixedSize()
+        .help("More")
+        .accessibilityLabel("More actions for \(g.name)")
+    }
+
+    private func fullActions(_ g: MailboxModel.SenderGroup) -> some View {
         HStack(spacing: 14) {
             if model.unsubscribed.contains(g.address) {
                 Label("Unsubscribed", systemImage: "checkmark")
@@ -237,19 +298,8 @@ struct NoiseView: View {
             Button("Block") { model.setRule(.block, for: g.address) }
                 .buttonStyle(RowTextAction())
         }
-        #else
-        Menu { menuItems(g) } label: {
-            Group {
-                if working.contains(g.address) { ProgressView().controlSize(.mini) }
-                else { Image(systemName: "ellipsis").font(.system(size: 14, weight: .semibold)) }
-            }
-            .foregroundStyle(Palette.ink2)
-            .frame(width: 36, height: CompactRow.rowHeight)
-            .contentShape(Rectangle())
-        }
-        .accessibilityLabel("Actions for \(g.name)")
-        #endif
     }
+    #endif
 
     @ViewBuilder private func menuItems(_ g: MailboxModel.SenderGroup) -> some View {
         if model.unsubscribed.contains(g.address) {
