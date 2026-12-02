@@ -1026,11 +1026,12 @@ struct KeyFactsRow: View {
                         Text(code).font(.system(size: 14, weight: .bold).monospacedDigit())
                     }
                     // Outlined like the small buttons in Noise: calm, not a dark block.
-                    .foregroundStyle(Palette.ink)
+                    // Turns solid green once copied.
+                    .foregroundStyle(copied ? Color.white : Palette.ink)
                     .padding(.horizontal, 12)
                     .frame(height: 34)
-                    .background(Color.white, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-                    .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(Palette.hairlineStrong))
+                    .background(copied ? Palette.moneyInk : Color.white, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(copied ? Color.clear : Palette.hairlineStrong))
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(PressableStyle())

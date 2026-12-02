@@ -143,9 +143,9 @@ private struct PackageRow: View {
                         DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { copied = false }
                     } label: {
                         Text(copied ? "Copied" : "Copy")
-                            .font(.system(size: 12.5, weight: .semibold)).foregroundStyle(Palette.ink)
+                            .font(.system(size: 12.5, weight: .semibold)).foregroundStyle(copied ? Color.white : Palette.ink)
                             .padding(.horizontal, 10).frame(minHeight: 32)
-                            .background(Palette.ink.opacity(0.06), in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+                            .background(copied ? Palette.moneyInk : Palette.ink.opacity(0.06), in: RoundedRectangle(cornerRadius: 7, style: .continuous))
                             .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
@@ -319,10 +319,10 @@ struct CopiedCodeNote: View {
                     Image(systemName: "checkmark").font(.system(size: 13, weight: .bold))
                     Text("Copied \(code)").font(.system(size: 14.5, weight: .semibold)).monospacedDigit()
                 }
-                .foregroundStyle(Tone.good.ink)
+                .foregroundStyle(.white)
                 .padding(.horizontal, 14)
                 .frame(minHeight: 44)
-                .toneBlock(.good)
+                .background(Palette.moneyInk, in: Capsule())
                 .shadow(color: Color(hex: 0x102828).opacity(0.12), radius: 16, y: 6)
                 .transition(.move(edge: .bottom).combined(with: .opacity))
                 .accessibilityAddTraits(.updatesFrequently)
