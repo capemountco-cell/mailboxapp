@@ -273,7 +273,13 @@ struct MessageDetail: View {
                 .buttonStyle(PressableStyle())
                 .modifier(SingleKeyShortcut(key: "e", enabled: shortcutsEnabled))
                 .help("Archive (E) — then the next email opens")
-                macButton("Later", key: "L", labels: labels, symbol: "clock", tint: Palette.snoozeInk) { onSnooze(m) }
+                Group {
+                if m.folder == .later {
+                    macButton("Undo", key: "L", labels: labels, symbol: "arrow.uturn.backward", tint: Palette.snoozeInk) { model.perform(.unsnooze, on: m) }
+                } else {
+                    macButton("Later", key: "L", labels: labels, symbol: "clock", tint: Palette.snoozeInk) { onSnooze(m) }
+                }
+                }
                     .modifier(SingleKeyShortcut(key: "l", enabled: shortcutsEnabled))
                 if !isNotice(m) {
                     macButton("Reply", key: "R", labels: labels, symbol: "arrowshape.turn.up.left", tint: Palette.ink) { inlineFocused = true }
