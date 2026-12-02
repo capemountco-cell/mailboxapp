@@ -738,8 +738,9 @@ struct MacRootView: View {
         }
         .padding(.horizontal, 14)
         .frame(height: 40)
-        .background(Color.white.opacity(0.75), in: RoundedRectangle(cornerRadius: 5, style: .continuous))
-        .focusOutline(searchFocused, radius: 5)
+        // Fully round: the only field shaped like this, so it reads as search.
+        .background(Color.white.opacity(0.75), in: Capsule())
+        .focusOutline(searchFocused, radius: 20)
         .background {
             Button("") { searchFocused = true }
                 .keyboardShortcut("k", modifiers: .command)

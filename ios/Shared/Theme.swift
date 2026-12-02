@@ -1022,8 +1022,10 @@ struct SearchField: View {
         }
         .padding(.leading, 16)
         .frame(minHeight: 48)
-        .background(Palette.raised, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-        .focusOutline(focused, rest: Palette.hairlineStrong)
+        .padding(.trailing, text.isEmpty ? 16 : 0)
+        // Fully round, like every search field in the app.
+        .background(Palette.raised, in: Capsule())
+        .focusOutline(focused, radius: 24, rest: Palette.hairlineStrong)
     }
 }
 

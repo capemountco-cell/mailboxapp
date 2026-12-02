@@ -165,7 +165,7 @@ function MacWindow() {
       <div className="flex h-[440px]">
         <div className="flex w-[400px] shrink-0 flex-col border-r border-[#C9D2D1]">
           <div className="px-3 py-2.5">
-            <span className="flex h-8 items-center gap-2 rounded-[5px] border border-[#C9D2D1] px-2.5 text-xs text-[#4A5557]">
+            <span className="flex h-8 items-center gap-2 rounded-full border border-[#C9D2D1] px-2.5 text-xs text-[#4A5557]">
               <SearchGlyph /> Describe an email or file…
             </span>
           </div>

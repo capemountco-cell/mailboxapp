@@ -339,25 +339,20 @@ struct RootView: View {
                 .padding(.leading, 16)
                 .padding(.trailing, search.isEmpty ? 16 : 4)
                 .frame(height: 48)
-                .background(searching ? Color.white : Palette.ink.opacity(0.05), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-                // Focused: a teal ring with a soft glow, the app's one colour for "this is active".
-                .overlay {
-                    if searching {
-                        RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Palette.blue, lineWidth: 1.5)
-                    }
-                }
-                .background {
-                    if searching {
-                        RoundedRectangle(cornerRadius: 15, style: .continuous).fill(Palette.blue.opacity(0.12)).padding(-3)
-                    }
-                }
+                // The same field open or closed (no ring, no colour change), and the app's only fully round
+                // field, so it reads as search at a glance.
+                .background(Palette.ink.opacity(0.05), in: Capsule())
                 if searching {
-                    Button("Cancel") { endSearch() }
-                        .font(.system(size: 16, weight: .semibold))
-                        .foregroundStyle(Palette.ink)
-                        .buttonStyle(.plain)
-                        .frame(minHeight: 48)
-                        .accessibilityLabel("Close search")
+                    Button { endSearch() } label: {
+                        Image(systemName: "xmark")
+                            .font(.system(size: 16, weight: .semibold))
+                            .foregroundStyle(Palette.ink)
+                            .frame(width: 48, height: 48)
+                            .background(Palette.ink.opacity(0.06), in: Circle())
+                            .contentShape(Circle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Close search")
                     .transition(.move(edge: .trailing).combined(with: .opacity))
                 }
             }
