@@ -1,7 +1,7 @@
 //! sideload-engine — signs an .ipa with the user's own Apple ID and installs it on the
 //! iPhone connected by cable. It talks to the Sideload Mac app in JSON lines:
 //!
-//!   stdin, first line:   {"apple_id": "...", "password": "..."}
+//!   stdin, first line:   {"apple_id": "...", "password": "...", "mailbox_key": "..."?}
 //!   stdout events:       {"event":"status","text":"..."}
 //!                        {"event":"progress","value":0.42}
 //!                        {"event":"code","to":"your devices"}   (waits for a reply on stdin)
@@ -24,6 +24,9 @@ use sideload_engine::core::{self, Target};
 struct Login {
     apple_id: String,
     password: String,
+    /// The Mailbox download key, placed inside Sideload for iPhone with --with-pairing.
+    #[serde(default)]
+    mailbox_key: Option<String>,
 }
 
 fn emit(v: Value) {
@@ -78,7 +81,7 @@ async fn main() {
         ipa,
         login.apple_id,
         login.password,
-        Target::Usbmuxd { pairing_into_app },
+        Target::Usbmuxd { pairing_into_app, mailbox_key: login.mailbox_key },
         Arc::new(emit),
         Arc::new(tokio::sync::Mutex::new(rx)),
     )

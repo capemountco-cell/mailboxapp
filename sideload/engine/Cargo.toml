@@ -17,13 +17,14 @@ path = "src/main.rs"
 
 [dependencies]
 isideload = "0.5.2"
-idevice = { version = "0.1.61", default-features = false, features = ["usbmuxd", "ring", "tcp"] }
+idevice = { version = "0.1.61", default-features = false, features = ["usbmuxd", "ring", "tcp", "pair"] }
 rustls = { version = "0.23", default-features = false, features = ["ring"] }
-tokio = { version = "1.40.0", features = ["rt-multi-thread", "macros", "sync"] }
+tokio = { version = "1.40.0", features = ["rt-multi-thread", "macros", "sync", "time"] }
 zip = { version = "8.6", default-features = false, features = ["deflate"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 plist = "1"
+uuid = { version = "1", features = ["v4"] }
 tracing = "0.1"
 tracing-subscriber = "0.3"
 

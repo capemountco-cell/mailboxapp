@@ -186,6 +186,46 @@ enum Renewal {
     }
 }
 
+/// App files installed with Sideload, kept in its Documents/Apps folder so each can be renewed
+/// (signed and installed again) before its 7 days run out.
+enum AppLibrary {
+    private static var folder: URL {
+        FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0].appendingPathComponent("Apps", isDirectory: true)
+    }
+
+    /// Names of the kept apps, newest first.
+    static var names: [String] {
+        let files = (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: [.contentModificationDateKey])) ?? []
+        return files
+            .filter { $0.pathExtension.lowercased() == "ipa" }
+            .sorted {
+                let a = (try? $0.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate) ?? .distantPast
+                let b = (try? $1.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate) ?? .distantPast
+                return a > b
+            }
+            .map { $0.deletingPathExtension().lastPathComponent }
+            .filter { $0 != "Mailbox" && $0 != "Sideload" }
+    }
+
+    static func url(_ name: String) -> URL? {
+        let url = folder.appendingPathComponent("\(name).ipa")
+        return FileManager.default.fileExists(atPath: url.path) ? url : nil
+    }
+
+    /// Copies an app file into the folder (replacing an older one of the same name).
+    static func keep(_ ipa: URL, as name: String) -> URL? {
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let dest = folder.appendingPathComponent("\(name).ipa")
+        try? FileManager.default.removeItem(at: dest)
+        do { try FileManager.default.copyItem(at: ipa, to: dest) } catch { return nil }
+        return dest
+    }
+
+    static func remove(_ name: String) {
+        if let url = url(name) { try? FileManager.default.removeItem(at: url) }
+    }
+}
+
 /// Sideload renews itself by signing and installing its own copy again.
 enum SelfPack {
     static func ipa() -> URL? {
@@ -234,8 +274,15 @@ final class IPADownloader: ObservableObject {
     enum State: Equatable { case idle, downloading, ready, failed(String) }
 
     @Published var state: State = .idle
+    /// The download key: from the Mailbox page (sideload://open), else the one the Mac placed
+    /// inside this app when it put Sideload on the iPhone.
     private var key: String {
-        get { UserDefaults.standard.string(forKey: "mailboxKey") ?? "" }
+        get {
+            if let saved = UserDefaults.standard.string(forKey: "mailboxKey"), !saved.isEmpty { return saved }
+            guard let url = Bundle.main.url(forResource: "mailbox", withExtension: "key"),
+                  let text = try? String(contentsOf: url, encoding: .utf8) else { return "" }
+            return text.trimmingCharacters(in: .whitespacesAndNewlines)
+        }
         set { UserDefaults.standard.set(newValue, forKey: "mailboxKey") }
     }
 
