@@ -229,7 +229,7 @@ enum BackgroundTheme: String, CaseIterable, Identifiable {
     /// The thin outline an input box gets when it's tapped: a deep shade of the theme's colour.
     var focus: UInt32 {
         switch self {
-        case .porcelain: return 0x4A5560
+        case .porcelain: return 0x2E6B6A // the app's teal: the one colour for the thing to do
         case .sage:      return 0x3F7A47
         case .sky:       return 0x2D7480
         case .slate:     return 0x4D5F73

@@ -90,10 +90,10 @@ struct MailList: View {
             .environment(\.defaultMinListHeaderHeight, 24)
             .scrollContentBackground(.hidden)
             .background(Color.white)
-            .clipShape(UnevenRoundedRectangle(topLeadingRadius: 14, topTrailingRadius: 14, style: .continuous))
-            .overlay(UnevenRoundedRectangle(topLeadingRadius: 14, topTrailingRadius: 14, style: .continuous)
-                .strokeBorder(Palette.hairline))
-            .padding(.horizontal, 10)
+            // Edge to edge on the white page: no frame, and no gap above the first day.
+            .listSectionSpacing(0)
+            .contentMargins(.top, 0, for: .scrollContent)
+            .overlay(alignment: .top) { Rectangle().fill(Palette.hairline).frame(height: 1) }
         #else
         List { rows }
             .environment(\.defaultMinListRowHeight, compact ? 26 : 44)
@@ -125,16 +125,16 @@ struct MailList: View {
                 // Press and hold a date to clear everything on or before it (BlackBerry's "mark prior opened").
                 // Centred band, like BlackBerry, in every list style.
                 Text(group.title)
-                    .font(.system(size: 12, weight: group.title == "Today" ? .bold : .semibold))
-                    .foregroundStyle(Palette.ink)
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(group.title == "Today" ? Palette.ink : Palette.ink2)
                     .frame(maxWidth: .infinity, alignment: .center)
                     .multilineTextAlignment(.center)
                     .frame(height: 24)
                     // The band runs edge to edge. On the Mac the list insets its headers, so the
                     // band's fill and bottom line reach past that inset to both edges of the list.
                     .background {
-                        Palette.ink.opacity(0.05)
-                            .overlay(alignment: .bottom) { Rectangle().fill(Palette.ink.opacity(0.13)).frame(height: 1) }
+                        Palette.chrome
+                            .overlay(alignment: .bottom) { Rectangle().fill(Palette.hairline).frame(height: 1) }
                             #if os(macOS)
                             .padding(.horizontal, -24)
                             #endif

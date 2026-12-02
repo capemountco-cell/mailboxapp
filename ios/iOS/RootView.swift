@@ -283,7 +283,7 @@ struct RootView: View {
                 .padding(.leading, 16)
                 .padding(.trailing, search.isEmpty ? 16 : 4)
                 .frame(height: 48)
-                .background(searching ? Color.white : Palette.ink.opacity(0.05), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                .background(searching ? Color.white : Palette.sunk, in: Capsule())
                 .focusOutline(searching, rest: .clear)
                 if searching {
                     Button { endSearch() } label: {
@@ -291,7 +291,7 @@ struct RootView: View {
                             .font(.system(size: 16, weight: .semibold))
                             .foregroundStyle(Palette.ink)
                             .frame(width: 48, height: 48)
-                            .background(Palette.ink.opacity(0.06), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                            .background(Palette.sunk, in: Circle())
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel("Close search")
@@ -310,8 +310,7 @@ struct RootView: View {
         .frame(maxWidth: .infinity)
         .background {
             ZStack(alignment: .top) {
-                Rectangle().fill(.ultraThinMaterial)
-                Color(hex: 0xFAFAF9).opacity(0.78)
+                Color.white
                 Rectangle().fill(Palette.hairline).frame(height: 1)
             }
             .ignoresSafeArea(edges: .bottom)
@@ -379,8 +378,7 @@ struct RootView: View {
                             .foregroundStyle(.white)
                             .padding(.horizontal, 6)
                             .frame(minHeight: 18)
-                            .background(Color.white.opacity(selected ? 0.22 : 0), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-                            .background { if !selected { AccentFill(radius: 8) } }
+                            .background(Palette.blue, in: Capsule())
                     } else {
                         Text("\(min(n, 99))").font(.system(size: 13, weight: .medium))
                             .contentTransition(.numericText())
@@ -388,11 +386,12 @@ struct RootView: View {
                 }
             }
             .animation(.snappy, value: n)
-            .foregroundStyle(selected ? Palette.cream : Palette.ink2)
+            // Selected: a soft grey pill with ink words (colour is kept for the one thing to do).
+            .foregroundStyle(selected ? Palette.ink : Palette.ink2)
             .frame(maxWidth: .infinity, minHeight: 40)
             .background {
                 if selected {
-                    AccentFill(radius: 8).matchedGeometryEffect(id: "placePill", in: placesNS)
+                    Capsule().fill(Palette.sunk).matchedGeometryEffect(id: "placePill", in: placesNS)
                 }
             }
             .contentShape(Rectangle())
