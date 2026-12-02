@@ -1022,7 +1022,7 @@ struct KeyFactsRow: View {
                 } label: {
                     HStack(spacing: 7) {
                         Image(systemName: copied ? "checkmark" : "doc.on.doc").font(.system(size: 12, weight: .bold))
-                        Text(copied ? "Copied" : "Copy code").font(.system(size: 13.5, weight: .semibold))
+                        Text(copied ? "Copied" : "Copy").font(.system(size: 13.5, weight: .semibold)).lineLimit(1)
                         Text(code).font(.system(size: 14, weight: .bold).monospacedDigit())
                     }
                     // Outlined like the small buttons in Noise: calm, not a dark block.
