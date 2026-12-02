@@ -89,11 +89,9 @@ struct MailList: View {
             .environment(\.defaultMinListRowHeight, compact ? 34 : 44)
             .environment(\.defaultMinListHeaderHeight, 24)
             .scrollContentBackground(.hidden)
-            .background(Color.white)
-            // Edge to edge on the white page: no frame, and no gap above the first day.
+            // Flat on the page, like Noise: no white panel, no frame, no gap above the first day.
             .listSectionSpacing(0)
             .contentMargins(.top, 0, for: .scrollContent)
-            .overlay(alignment: .top) { Rectangle().fill(Palette.hairline).frame(height: 1) }
         #else
         List { rows }
             .environment(\.defaultMinListRowHeight, compact ? 26 : 44)
@@ -124,21 +122,15 @@ struct MailList: View {
                 // "Today" is where you act: full ink. The past steps back into grey.
                 // Press and hold a date to clear everything on or before it (BlackBerry's "mark prior opened").
                 // Centred band, like BlackBerry, in every list style.
+                // A small grey day label on the page, like Noise: no filled band.
                 Text(group.title)
-                    .font(.system(size: 12, weight: .semibold))
+                    .font(.system(size: 11.5, weight: .semibold))
                     .foregroundStyle(group.title == "Today" ? Palette.ink : Palette.ink2)
-                    .frame(maxWidth: .infinity, alignment: .center)
-                    .multilineTextAlignment(.center)
-                    .frame(height: 24)
-                    // The band runs edge to edge. On the Mac the list insets its headers, so the
-                    // band's fill and bottom line reach past that inset to both edges of the list.
-                    .background {
-                        Palette.chrome
-                            .overlay(alignment: .bottom) { Rectangle().fill(Palette.hairline).frame(height: 1) }
-                            #if os(macOS)
-                            .padding(.horizontal, -24)
-                            #endif
-                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.top, 8)
+                    .padding(.bottom, 2)
+                    .padding(.horizontal, Metrics.gutter)
+                    .background(Color.clear)
                     .listRowInsets(EdgeInsets())
                 .textCase(nil)
                 .contentShape(Rectangle())
@@ -157,10 +149,10 @@ struct MailList: View {
                     .listRowBackground(Color.clear)
                     .listRowSeparator(.hidden)
                     #else
-                    .listRowInsets(compact ? EdgeInsets(top: 0, leading: 14, bottom: 0, trailing: 14)
+                    .listRowInsets(compact ? EdgeInsets(top: 0, leading: Metrics.gutter, bottom: 0, trailing: Metrics.gutter)
                                            : EdgeInsets(top: 0, leading: 12, bottom: 0, trailing: 20))
                     .listRowBackground(selection == message.id ? Palette.blue.opacity(0.09) : Color.clear)
-                    .listRowSeparatorTint(Palette.hairline)
+                    .listRowSeparator(.hidden)
                     #endif
                     .swipeActions(edge: .leading, allowsFullSwipe: true) { leadingActions(message) }
                     .swipeActions(edge: .trailing, allowsFullSwipe: true) { trailingActions(message) }
@@ -314,11 +306,13 @@ struct CategoryBar: View {
     /// Quiet text tabs with an underline (same as the Mac), instead of heavy chips.
     var body: some View {
         // Four short tabs, centred (they always fit on one line).
-        HStack(spacing: 26) {
+        // Left-aligned, like the tabs in Noise.
+        HStack(spacing: 22) {
             tab("All", selected: category == nil) { category = nil }
             ForEach([MailCategory.important, .alert, .everyday], id: \.self) { c in
                 tab(c.shortTitle, selected: category == c) { category = (category == c ? nil : c) }
             }
+            Spacer(minLength: 0)
         }
         .frame(maxWidth: .infinity)
         .padding(.horizontal, Metrics.gutter)

@@ -1025,10 +1025,12 @@ struct KeyFactsRow: View {
                         Text(copied ? "Copied" : "Copy code").font(.system(size: 13.5, weight: .semibold))
                         Text(code).font(.system(size: 14, weight: .bold).monospacedDigit())
                     }
-                    .foregroundStyle(Palette.cream)
+                    // Outlined like the small buttons in Noise: calm, not a dark block.
+                    .foregroundStyle(Palette.ink)
                     .padding(.horizontal, 12)
-                    .frame(height: 32)
-                    .background { AccentFill(radius: 7) }
+                    .frame(height: 34)
+                    .background(Color.white, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(Palette.hairlineStrong))
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(PressableStyle())
