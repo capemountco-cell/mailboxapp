@@ -55,7 +55,7 @@ public struct MailEngine: Sendable {
     public func sync(
         _ account: MailAccount, password: String, roles: MailboxRoles, folder: MailFolder,
         known knownIn: [UInt32: MailMessage], filter: SpamFilter, days: Int = 30, limit: Int = 150, now: Date = Date(),
-        knownValidity: UInt32? = nil
+        knownValidity: UInt32? = nil, wholeFolder: Bool = false, depth: Int = 1500
     ) async throws -> SyncResult {
         guard let box = roles.serverName(for: folder) else { return SyncResult(messages: [], removedIDs: []) }
         return try await session(account, password: password) { client in
@@ -67,21 +67,41 @@ public struct MailEngine: Sendable {
                 known = [:]
             }
             let since = Calendar.current.date(byAdding: .day, value: -days, to: now) ?? now
-            var uids = try await client.uidSearch("SINCE \(IMAPParse.searchDate(since))")
+            // The Inbox shows everything still in it, however old (like Gmail and Apple Mail): every email
+            // in the folder is listed, the newest `depth` are kept in the app, and up to `limit` not yet
+            // downloaded come down per check, newest first, so a big inbox fills in over a few checks.
+            // Other folders keep to the last `days`.
+            var uids = try await client.uidSearch(wholeFolder ? "ALL" : "SINCE \(IMAPParse.searchDate(since))")
             uids.sort()
             // Everything still on the server counts as present, even past the download limit:
             // otherwise older emails in a busy inbox would vanish from the app on every check.
             let present = Set(uids)
-            if uids.count > limit { uids = Array(uids.suffix(limit)) }
-            let newUIDs = uids.filter { known[$0] == nil }
+            let newUIDs: [UInt32]
+            if wholeFolder {
+                if uids.count > depth { uids = Array(uids.suffix(depth)) }
+                newUIDs = Array(uids.filter { known[$0] == nil }.suffix(limit))
+            } else {
+                if uids.count > limit { uids = Array(uids.suffix(limit)) }
+                newUIDs = uids.filter { known[$0] == nil }
+            }
             var out: [MailMessage] = []
             // Fetch in chunks to keep responses small.
             for chunk in stride(from: 0, to: newUIDs.count, by: 40).map({ Array(newUIDs[$0..<min($0 + 40, newUIDs.count)]) }) {
                 let fetched = try await Self.fetchAll(chunk, client: client)
-                out += fetched.map { MessageBuilder.build(fetched: $0, account: account, serverMailbox: box, folder: folder, filter: filter) }
+                out += fetched.map { f in
+                    var m = MessageBuilder.build(fetched: f, account: account, serverMailbox: box, folder: folder, filter: filter)
+                    // Older mail you've kept in your Inbox stays there as you left it: it isn't re-sorted into
+                    // Noise (and filed away on the server) just because it is downloaded for the first time.
+                    if wholeFolder, m.date < since {
+                        if [.noise, .newsletters].contains(m.folder) { m.folder = .inbox }
+                        m.newSender = nil
+                    }
+                    return m
+                }
             }
             // Refresh read/flag state for messages we already have.
-            let existing = uids.filter { known[$0] != nil }
+            // (Read and starred state for the newest few hundred; older ones rarely change.)
+            let existing = Array(uids.filter { known[$0] != nil }.suffix(wholeFolder ? 400 : limit))
             if !existing.isEmpty {
                 for f in try await client.fetchFlags(uids: existing) {
                     guard var m = known[f.uid] else { continue }
@@ -90,7 +110,7 @@ public struct MailEngine: Sendable {
                     out.append(m)
                 }
             }
-            let removed = Set(known.filter { !present.contains($0.key) && $0.value.date >= since }.map(\.value.id))
+            let removed = Set(known.filter { !present.contains($0.key) && (wholeFolder || $0.value.date >= since) }.map(\.value.id))
             return SyncResult(messages: out, removedIDs: removed.union(renumbered), uidValidity: info.uidValidity)
         }
     }

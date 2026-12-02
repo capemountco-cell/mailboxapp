@@ -59,6 +59,62 @@ final class BusyInboxTests: XCTestCase {
     }
 }
 
+final class OldInboxMailTests: XCTestCase {
+    /// An email still in the Inbox shows up however old it is, and a big inbox fills in over a few checks.
+    func testInboxShowsOldMailAndFillsInNewestFirst() async throws {
+        let server = FakeIMAPServer()
+        server.boxes["INBOX"] = (1...7).map {
+            .init(uid: UInt32($0), raw: Samples.message(from: "A <a@a.com>", subject: "Mail \($0)", body: "x"), flags: [])
+        }
+        let engine = MailEngine { _ in server.transport() }
+        let account = MailAccount(provider: .gmail, email: "me@gmail.com", displayName: "Me")
+        let first = try await engine.sync(account, password: "app-pass", roles: MailboxRoles(), folder: .inbox,
+                                          known: [:], filter: SpamFilter(), limit: 3, wholeFolder: true)
+        XCTAssertEqual(Set(first.messages.map(\.uid)), [5, 6, 7], "newest first")
+        var known: [UInt32: MailMessage] = [:]
+        for m in first.messages { known[m.uid] = m }
+        let second = try await engine.sync(account, password: "app-pass", roles: MailboxRoles(), folder: .inbox,
+                                           known: known, filter: SpamFilter(), limit: 3, wholeFolder: true)
+        XCTAssertEqual(Set(second.messages.map(\.uid)), [2, 3, 4, 5, 6, 7], "the next older ones come down, the rest stay")
+        XCTAssertTrue(second.removedIDs.isEmpty)
+    }
+
+    /// An old email that leaves the Inbox (archived elsewhere) leaves the app too.
+    func testOldMailArchivedElsewhereIsRemoved() async throws {
+        let server = FakeIMAPServer()
+        server.boxes["INBOX"] = (1...2).map {
+            .init(uid: UInt32($0), raw: Samples.message(from: "A <a@a.com>", subject: "Mail \($0)", body: "x"), flags: [])
+        }
+        let engine = MailEngine { _ in server.transport() }
+        let account = MailAccount(provider: .gmail, email: "me@gmail.com", displayName: "Me")
+        let first = try await engine.sync(account, password: "app-pass", roles: MailboxRoles(), folder: .inbox,
+                                          known: [:], filter: SpamFilter(), wholeFolder: true)
+        var known: [UInt32: MailMessage] = [:]
+        for var m in first.messages { m.date = Date(timeIntervalSince1970: 0); known[m.uid] = m }
+        server.boxes["INBOX"]!.removeAll { $0.uid == 1 }
+        let second = try await engine.sync(account, password: "app-pass", roles: MailboxRoles(), folder: .inbox,
+                                           known: known, filter: SpamFilter(), wholeFolder: true)
+        XCTAssertEqual(second.removedIDs, [known[1]!.id])
+    }
+
+    /// A months-old newsletter you kept in your Inbox isn't moved to Noise when it's first downloaded.
+    func testOldKeptMailIsNotResorted() async throws {
+        let server = FakeIMAPServer()
+        server.boxes["INBOX"] = [.init(uid: 1, raw: Samples.message(from: "Shop <news@shop.com>", subject: "50% off everything",
+                                                                   body: "Sale ends tonight. Unsubscribe here.",
+                                                                   extraHeaders: "List-Unsubscribe: <mailto:u@shop.com>\n"), flags: ["\\Seen"])]
+        let engine = MailEngine { _ in server.transport() }
+        let account = MailAccount(provider: .gmail, email: "me@gmail.com", displayName: "Me")
+        let later = Date().addingTimeInterval(400 * 86_400) // the sample is dated July 2026: make it "old"
+        let r = try await engine.sync(account, password: "app-pass", roles: MailboxRoles(), folder: .inbox,
+                                      known: [:], filter: SpamFilter(), now: later, wholeFolder: true)
+        XCTAssertEqual(r.messages.first?.folder, .inbox)
+        let recent = try await engine.sync(account, password: "app-pass", roles: MailboxRoles(), folder: .inbox,
+                                           known: [:], filter: SpamFilter(), now: Date(timeIntervalSince1970: 1_784_000_000), wholeFolder: true)
+        XCTAssertNotEqual(recent.messages.first?.folder, .inbox, "recent promotions are still sorted")
+    }
+}
+
 final class DraftKeepTests: XCTestCase {
     func testDraftWithOnlyCcOrAttachmentIsKept() {
         XCTAssertTrue(Draft().isBlank)

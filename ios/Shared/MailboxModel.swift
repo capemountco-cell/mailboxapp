@@ -503,7 +503,10 @@ final class MailboxModel {
                 do {
                     let result = try await engine.sync(account, password: password, roles: roles, folder: folder,
                                                        known: known, filter: filter, limit: folder == .sent ? 60 : 150,
-                                                       knownValidity: snapshot.uidValidity?[validityKey])
+                                                       knownValidity: snapshot.uidValidity?[validityKey],
+                                                       // The Inbox shows everything still in it, however old.
+                                                       wholeFolder: folder == .inbox,
+                                                       depth: max(300, 1500 / max(1, snapshot.accounts.count)))
                     merge(result, folder: folder, account: account)
                     if result.uidValidity != 0 {
                         var validity = snapshot.uidValidity ?? [:]
@@ -610,7 +613,11 @@ final class MailboxModel {
             } else {
                 snapshot.messages.append(incoming)
                 index[incoming.id] = snapshot.messages.count - 1
-                if folder == .inbox || folder == .noise { arrivedThisSync.insert(incoming.id) }
+                // Only recent mail gets the automatic sorting (rules, habits, sale seasons): older mail you
+                // kept in your Inbox, downloaded now that the Inbox shows everything, stays as you left it.
+                if folder == .inbox || folder == .noise, incoming.date > Date().addingTimeInterval(-30 * 86_400) {
+                    arrivedThisSync.insert(incoming.id)
+                }
             }
             if folder == .sent {
                 for r in incoming.to + incoming.cc { snapshot.senderLists.contacts.insert(r.address.lowercased()) }
