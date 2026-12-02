@@ -28,8 +28,8 @@ export function PhoneSlice({ label, height = 380, width = 360, children }: { lab
   );
 }
 
-export const INK2 = "#4A5557";
-export const INK3 = "#5B6669";
+export const INK2 = "#535461";
+export const INK3 = "#70707D";
 
 /** The app's envelope marks: closed = unopened (ink), open = read (grey). */
 export function Envelope({ open }: { open?: boolean | undefined }) {
@@ -53,10 +53,10 @@ export function Envelope({ open }: { open?: boolean | undefined }) {
 /** The app's compact row: envelope · time · sender · subject, 34pt tall. */
 /** The app's row labels: a short word at the end of a row, in a calm colour. */
 const LABELS = {
-  Sign: ["#EEF1F0", "#2A3335"],
-  "Bill due": ["#FBF0DA", "#744B08"],
+  Sign: ["#F0F1F4", "#535461"],
+  "Bill due": ["#FBF0DA", "#8A5A00"],
   Package: ["#E5EDEF", "#2C4A52"],
-  Paid: ["#E1EFE3", "#2E5A34"],
+  Paid: ["#E1EFE3", "#036E43"],
 } as const;
 
 export function AppRow({ time, from, subject, read, label }: { time: string; from: string; subject: string; read?: boolean; label?: keyof typeof LABELS }) {
@@ -71,7 +71,7 @@ export function AppRow({ time, from, subject, read, label }: { time: string; fro
       <span className={`w-[90px] shrink-0 truncate text-[13.5px] ${read ? "text-[#2A3335]" : "font-bold"}`}>{from}</span>
       <span className={`min-w-0 flex-1 truncate text-[13.5px] ${read ? "text-[#2A3335]" : "font-semibold"}`}>{subject}</span>
       {label && (
-        <span className="shrink-0 rounded-[6px] px-[7px] py-[2px] text-[11px] font-semibold" style={{ background: LABELS[label][0], color: LABELS[label][1] }}>
+        <span className="shrink-0 text-[11px] font-semibold" style={{ color: LABELS[label][1] }}>
           {label}
         </span>
       )}

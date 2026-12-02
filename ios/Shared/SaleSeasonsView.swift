@@ -93,7 +93,7 @@ struct SaleSeasonsView: View {
                     }
                     .padding(16)
                     .background(Color.white, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-                    .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Color(hex: 0xDCE2E1)))
+                    .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Palette.hairline))
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
@@ -117,7 +117,7 @@ struct SaleSeasonsView: View {
                 }
                 .padding(.horizontal, 16)
                 .background(Color.white, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-                .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Color(hex: 0xDCE2E1)))
+                .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Palette.hairline))
             }
             .padding(Metrics.gutter)
             .frame(maxWidth: 640, alignment: .leading)
@@ -138,7 +138,7 @@ struct SaleSeasonsView: View {
             .padding(16)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(Color.white, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Color(hex: 0xDCE2E1)))
+            .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Palette.hairline))
     }
 }
 
@@ -181,7 +181,7 @@ struct RegionPicker: View {
                 }
                 .padding(.horizontal, 16)
                 .background(Color.white, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-                .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Color(hex: 0xDCE2E1)))
+                .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Palette.hairline))
             }
             .padding(Metrics.gutter)
             .frame(maxWidth: 640, alignment: .leading)

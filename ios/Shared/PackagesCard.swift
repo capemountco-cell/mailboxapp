@@ -94,7 +94,7 @@ struct PackagesCard: View {
             }
         }
         .background(Color.white, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Color(hex: 0xDCE2E1)))
+        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Palette.hairline))
     }
 
     private var icon: some View {
@@ -175,7 +175,7 @@ private struct PackageRow: View {
         return VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 4) {
                 ForEach(Shipment.Stage.allCases, id: \.self) { stage in
-                    Capsule().fill(stage.rawValue <= done ? tint : Color(hex: 0xDCE2E1)).frame(height: 4)
+                    Capsule().fill(stage.rawValue <= done ? tint : Palette.hairline).frame(height: 4)
                 }
             }
             HStack(spacing: 4) {
@@ -230,19 +230,16 @@ struct RowLabel: View {
         Text(text)
             .font(.system(size: 11, weight: .semibold))
             .foregroundStyle(ink)
-            .padding(.horizontal, 7)
-            .padding(.vertical, 2)
-            .background(fill, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
             .lineLimit(1)
             .fixedSize()
     }
 
     private var ink: Color {
         switch kind {
-        case .neutral: return Color(hex: 0x2A3335)
+        case .neutral: return Palette.ink2
         case .info: return Tone.info.ink
-        case .warn: return Tone.warn.ink
-        case .good: return Tone.good.ink
+        case .warn: return Color(hex: 0x8A5A00)
+        case .good: return Color(hex: 0x036E43)
         }
     }
 
