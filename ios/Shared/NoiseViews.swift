@@ -337,14 +337,10 @@ struct ScreenerStrip: View {
                 ForEach(people.prefix(2)) { m in
                     VStack(alignment: .leading, spacing: 10) {
                         Button { onOpen(m) } label: {
-                            HStack(spacing: 10) {
+                            ChoiceCardHeader(title: m.from.displayName, lines: [m.subject]) {
                                 Avatar(address: m.from, size: 32)
-                                VStack(alignment: .leading, spacing: 1) {
-                                    Text(m.from.displayName).font(.system(.subheadline, weight: .semibold)).foregroundStyle(Palette.ink)
-                                    Text(m.subject).font(.system(.caption)).foregroundStyle(Palette.ink2).lineLimit(1)
-                                }
-                                Spacer()
                             }
+                            .lineLimit(1)
                             .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
@@ -464,8 +460,51 @@ struct SenderChoice: View {
     }
 }
 
+/// The one header every choice card uses (New sender, Spam, Unsubscribe): a 32 pt round icon or avatar,
+/// a semibold title and grey lines under it.
+struct ChoiceCardHeader<Leading: View>: View {
+    let title: String
+    let lines: [String]
+    @ViewBuilder var leading: Leading
+
+    var body: some View {
+        HStack(alignment: lines.count > 1 ? .top : .center, spacing: 10) {
+            leading.frame(width: 32, height: 32)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).font(.system(size: 14.5, weight: .semibold)).foregroundStyle(Palette.ink)
+                ForEach(lines, id: \.self) { line in
+                    Text(line).font(.system(size: 12.5)).foregroundStyle(Palette.ink2)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            Spacer(minLength: 0)
+        }
+    }
+}
+
+extension ChoiceCardHeader where Leading == ChoiceCardIcon {
+    init(symbol: String, title: String, lines: [String]) {
+        self.title = title
+        self.lines = lines
+        self.leading = ChoiceCardIcon(symbol: symbol)
+    }
+}
+
+/// The round grey icon at the start of a choice card.
+struct ChoiceCardIcon: View {
+    let symbol: String
+    var body: some View {
+        Image(systemName: symbol)
+            .font(.system(size: 14, weight: .semibold))
+            .foregroundStyle(Palette.ink)
+            .frame(width: 32, height: 32)
+            .background(Palette.sunk, in: Circle())
+            .accessibilityHidden(true)
+    }
+}
+
 /// A grey tray of choices; the first is the suggested one, raised in white.
-/// Used by the New sender card and the Spam card so they look alike.
+/// Used by the New sender, Spam and Unsubscribe cards so they all look alike.
 struct ChoiceTray: View {
     struct Choice {
         let title: String
