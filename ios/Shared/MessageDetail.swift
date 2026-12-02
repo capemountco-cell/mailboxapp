@@ -735,12 +735,14 @@ struct MessageDetail: View {
             } label: {
                 Label(isNotice(m) ? "Archive" : "Reply", systemImage: isNotice(m) ? "checkmark" : "arrowshape.turn.up.left.fill")
                     .labelStyle(.titleAndIcon)
+                    .lineLimit(1)
+                    .fixedSize(horizontal: true, vertical: false)
                     .font(.system(size: 15, weight: .semibold))
                     .foregroundStyle(Palette.cream)
                     .padding(.horizontal, 26)
                     .frame(height: 46)
-                    .background(AccentFill(radius: 8))
-                    .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                    .background(AccentFill(radius: 23))
+                    .contentShape(Capsule())
             }
             .buttonStyle(PressableStyle())
             .frame(maxWidth: .infinity)
@@ -751,10 +753,16 @@ struct MessageDetail: View {
                 .accessibilityLabel("More: archive, move, unsubscribe, block, trash")
         }
         .padding(.horizontal, 12)
-        .padding(.vertical, 6)
-        .glass(8, opacity: 0.62)
-        .padding(.horizontal, 10)
-        .padding(.bottom, 4)
+        .padding(.top, 6)
+        // A plain white bar with a hairline on top, docked to the bottom edge (no floating card).
+        .frame(maxWidth: .infinity)
+        .background {
+            ZStack(alignment: .top) {
+                Color.white
+                Rectangle().fill(Palette.hairline).frame(height: 1)
+            }
+            .ignoresSafeArea(edges: .bottom)
+        }
     }
 
     private func forward(_ m: MailMessage) {
@@ -1017,10 +1025,13 @@ struct KeyFactsRow: View {
                         Text(copied ? "Copied" : "Copy code").font(.system(size: 13.5, weight: .semibold))
                         Text(code).font(.system(size: 14, weight: .bold).monospacedDigit())
                     }
-                    .foregroundStyle(Palette.cream)
+                    // Outlined like the small buttons in Noise: calm, not a dark block.
+                    // Turns solid green once copied.
+                    .foregroundStyle(copied ? Color.white : Palette.ink)
                     .padding(.horizontal, 12)
-                    .frame(height: 32)
-                    .background { AccentFill(radius: 7) }
+                    .frame(height: 34)
+                    .background(copied ? Palette.moneyInk : Color.white, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(copied ? Color.clear : Palette.hairlineStrong))
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(PressableStyle())

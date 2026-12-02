@@ -152,7 +152,14 @@ final class MailboxModel {
 
     /// Noise grouped by sender, busiest first, so cleanup is one tap per sender.
     func noiseGroups(category: MailCategory? = nil, search: String = "") -> [SenderGroup] {
-        let items = messages(in: .noise, category: category, search: search)
+        // Newsletters live inside Noise as their own tab; "All" shows them with the rest.
+        let items: [MailMessage]
+        if category == .newsletter {
+            items = messages(in: .newsletters, search: search)
+        } else {
+            items = messages(in: .noise, category: category, search: search)
+                + (category == nil ? messages(in: .newsletters, search: search) : [])
+        }
         let grouped = Dictionary(grouping: items) { $0.from.address.lowercased() }
         return grouped.compactMap { address, list -> SenderGroup? in
             guard let latest = list.max(by: { $0.date < $1.date }) else { return nil }
@@ -1065,10 +1072,10 @@ final class MailboxModel {
     /// Archives everything in Noise in one go.
     func clearNoise() {
         commitPending()
-        let items = snapshot.messages.filter { $0.folder == .noise }
+        let items = snapshot.messages.filter { $0.folder == .noise || $0.folder == .newsletters }
         guard !items.isEmpty else { return }
         withAnimation {
-            for i in snapshot.messages.indices where snapshot.messages[i].folder == .noise {
+            for i in snapshot.messages.indices where snapshot.messages[i].folder == .noise || snapshot.messages[i].folder == .newsletters {
                 snapshot.messages[i].folder = .archive
                 snapshot.messages[i].isRead = true
             }

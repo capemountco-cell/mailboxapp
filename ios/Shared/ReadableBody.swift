@@ -52,10 +52,10 @@ struct ReadableBody: View {
                 Button { copy(code) } label: {
                     Label(copied == code ? "Copied" : "Copy", systemImage: copied == code ? "checkmark" : "doc.on.doc")
                         .font(.system(size: 13, weight: .semibold))
-                        .foregroundStyle(Palette.ink2)
+                        .foregroundStyle(copied == code ? Color.white : Palette.ink2)
                         .padding(.horizontal, 10)
                         .frame(height: 30)
-                        .background(Palette.ink.opacity(0.06), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+                        .background(copied == code ? Palette.moneyInk : Palette.ink.opacity(0.06), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Copy code \(code)")

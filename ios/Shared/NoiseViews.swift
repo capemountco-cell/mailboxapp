@@ -19,11 +19,11 @@ struct NoiseView: View {
 
     var body: some View {
         let groups = model.noiseGroups(category: filter, search: search)
-        let total = model.count(.noise, unreadOnly: false)
+        let total = model.count(.noise, unreadOnly: false) + model.count(.newsletters, unreadOnly: false)
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 // One calm line of explanation, then two small actions that never wrap.
-                Text("Promotions and automated mail wait here. They never notify you. Newsletters have their own place.")
+                Text("Newsletters, promotions and automated mail wait here. They never notify you.")
                     .font(.system(size: 14))
                     .foregroundStyle(Palette.ink2)
                     .fixedSize(horizontal: false, vertical: true)
@@ -67,8 +67,9 @@ struct NoiseView: View {
                 .padding(.top, 12)
                 .padding(.bottom, 8)
 
-                HStack(spacing: 22) {
+                HStack(spacing: 18) {
                     filterTab("All", value: nil)
+                    filterTab("Newsletters", value: .newsletter)
                     filterTab("Promotions", value: .promotion)
                     filterTab("Receipts", value: .receipt)
                     Spacer()
