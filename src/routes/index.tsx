@@ -1317,7 +1317,7 @@ function Pricing() {
           href="/download"
           note="First launch: System Settings → Privacy & Security → Open Anyway."
           features={[
-            "Mac app download",
+            "Mac and iPhone app downloads",
             "Spam and Noise filtering",
             "One email account",
             "30 on-device summaries a month",
@@ -1335,7 +1335,6 @@ function Pricing() {
           dealLabel={dealLabel}
           features={[
             "Everything in Free",
-            "Mac and iPhone app downloads, any time",
             "Unlimited accounts and summaries",
             "Server summaries and quick replies",
             "Describe-it search and file finder",
@@ -1351,23 +1350,31 @@ function Pricing() {
           cta="Buy Lifetime"
           href="/api/checkout?plan=lifetime"
           dealLabel={dealLabel}
-          features={["Everything in Premium", "Mac and iPhone downloads forever", "No subscription", "All future updates"]}
+          features={["Everything in Premium", "No subscription", "All future updates"]}
         />
       </div>
       <div className="flex flex-wrap items-center justify-between gap-4 rounded-[14px] border border-[#111617]/[0.08] bg-white/70 px-5 py-4 sm:px-6">
         <div className="flex items-center gap-3.5">
           <img src="/sideload-icon.png" alt="" width={40} height={40} className="h-10 w-10 rounded-[10px]" />
           <p className="text-[15px] leading-snug text-[#2A3335]">
-            <b className="font-semibold text-[#111617]">Sideload</b> puts the iPhone app on your phone in one click.
-            Free, for Mac.
+            <b className="font-semibold text-[#111617]">The iPhone app is free.</b> Sideload, our free Mac app,
+            puts it on your phone in one click.
           </p>
         </div>
-        <a
-          href="/sideload"
-          className="inline-flex h-11 items-center justify-center rounded-[10px] bg-[#111617] px-5 text-[14.5px] font-medium text-white hover:bg-[#263032]"
-        >
-          Download Sideload
-        </a>
+        <div className="flex flex-wrap gap-2.5">
+          <a
+            href="/api/ipa"
+            className="inline-flex h-11 items-center justify-center rounded-[10px] border border-[#D5DCDC] bg-white px-5 text-[14.5px] font-medium hover:bg-[#F6F7F7]"
+          >
+            iPhone app (.ipa)
+          </a>
+          <a
+            href="/sideload"
+            className="inline-flex h-11 items-center justify-center rounded-[10px] bg-[#111617] px-5 text-[14.5px] font-medium text-white hover:bg-[#263032]"
+          >
+            Download Sideload
+          </a>
+        </div>
       </div>
     </section>
   );
@@ -1380,7 +1387,7 @@ const FAQS: [string, string][] = [
   ],
   [
     "How do I get the iPhone app?",
-    "Premium and Lifetime include the iPhone app as a direct download. After you buy, your personal download page has the Mac app, the iPhone app and a step-by-step guide. The easiest way to install it is Sideload, our free one-button Mac app: plug in your iPhone, enter your Apple ID and press Install. You can also use AltStore or SideStore, which update it by themselves. You can download again any time.",
+    "It's free. The easiest way to install it is Sideload, our free one-button Mac app: plug in your iPhone, enter your Apple ID and press Install. After that, Sideload on your iPhone keeps it up to date. You can also download the iPhone app file (.ipa) from this page and use AltStore or SideStore.",
   ],
   [
     "Why does my Mac say Mailbox can't be opened?",
