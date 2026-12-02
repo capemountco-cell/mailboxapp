@@ -19,7 +19,7 @@ struct MailboxMacApp: App {
             .preferredColorScheme(.light)
             .frame(minWidth: 900, minHeight: 600)
             .onAppear {
-                model.startAutoRefresh(every: 120)
+                model.startAutoRefresh(every: 60)
                 AppUpdater.shared.start()
             }
         }
@@ -40,7 +40,7 @@ struct MailboxMacApp: App {
             MenuBarPanel()
                 .environment(model)
                 .preferredColorScheme(.light)
-                .onAppear { model.startAutoRefresh(every: 120) }
+                .onAppear { model.startAutoRefresh(every: 60) }
         } label: {
             MenuBarLabel(summary: model.summary)
         }

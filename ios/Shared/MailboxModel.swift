@@ -448,7 +448,7 @@ final class MailboxModel {
 
     // MARK: Sync
 
-    func startAutoRefresh(every seconds: TimeInterval = 180) {
+    func startAutoRefresh(every seconds: TimeInterval = 60) {
         autoRefresh?.cancel()
         autoRefresh = Task { [weak self] in
             while !Task.isCancelled {
