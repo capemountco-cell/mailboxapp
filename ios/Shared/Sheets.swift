@@ -1,5 +1,7 @@
 import SwiftUI
 import MailboxCore
+import PhotosUI
+import UniformTypeIdentifiers
 
 // MARK: - Snooze
 
@@ -152,6 +154,8 @@ struct ComposeDraft: Identifiable {
     var recovered = false
     var to = ""
     var cc = ""
+    /// Hidden copies: other people don't see these addresses.
+    var bcc = ""
     var subject = ""
     /// What you write.
     var body = ""
@@ -163,6 +167,16 @@ struct ComposeDraft: Identifiable {
     var accountID: String?
     /// Send later: when it goes out. Shown as a dashed pill on the email until you tap Schedule.
     var sendAt: Date?
+    /// Bold, italic, underline and links in what you write (nil = plain text).
+    var rich: [RichRun]?
+    /// Files sent with it (the files themselves are kept with the draft on the device).
+    var attachments: [DraftAttachment] = []
+
+    /// The formatted version to send, or nil for plain text.
+    var html: String? {
+        guard let rich, RichText.hasFormatting(rich), RichText.plainText(rich) == body else { return nil }
+        return RichText.html(rich, quoted: quoted)
+    }
 
     /// Your text plus the earlier email: what gets saved and sent.
     var fullBody: String { quoted.isEmpty ? body : body + quoted }
@@ -187,6 +201,7 @@ struct ComposeDraft: Identifiable {
         id = d.id
         to = d.to
         cc = d.cc
+        bcc = d.bcc ?? ""
         subject = d.subject
         let parts = ComposeDraft.split(d.body)
         body = parts.body
@@ -195,6 +210,8 @@ struct ComposeDraft: Identifiable {
         references = d.references
         accountID = d.accountID
         sendAt = d.sendAt
+        rich = d.rich.flatMap { RichText.plainText($0) == parts.body ? $0 : nil }
+        attachments = d.attachments ?? []
         self.recovered = recovered
     }
 
@@ -228,9 +245,19 @@ struct ComposeView: View {
     var notice: String? = nil
     @AppStorage("sendLaterEnabled") private var sendLaterEnabled = false
     @State private var showSendLater = false
-    @State private var showCc = false
+    /// Bcc: opened from the arrow beside Cc.
+    @State private var showBcc = false
+    private var bccShown: Bool { showBcc || !draft.bcc.isEmpty }
+    /// The typing area's formatting (bold, italic, underline, bullets, links).
+    @State private var editor = RichTextController()
+    @State private var showLink = false
+    @State private var linkText = ""
+    @State private var showFiles = false
+    @State private var showPhotos = false
+    @State private var photoItems: [PhotosPickerItem] = []
     @State private var toPending = ""
     @State private var ccPending = ""
+    @State private var bccPending = ""
     @State private var sending = false
     @State private var problem: String?
     @State private var savedAt: Date?
@@ -242,7 +269,7 @@ struct ComposeView: View {
     @FocusState private var focus: Field?
     @Environment(\.scenePhase) private var scenePhase
 
-    enum Field { case to, cc, subject, body }
+    enum Field { case to, cc, bcc, subject, body }
 
     /// Saves to the device on every change (a few kilobytes, instant), so nothing is ever lost.
     private func saveNow() {
@@ -263,6 +290,7 @@ struct ComposeView: View {
     private func commitPending() {
         draft.to = joined(draft.to, toPending); toPending = ""
         draft.cc = joined(draft.cc, ccPending); ccPending = ""
+        draft.bcc = joined(draft.bcc, bccPending); bccPending = ""
     }
 
     private func joined(_ list: String, _ pending: String) -> String {
@@ -274,19 +302,22 @@ struct ComposeView: View {
         !recipients.isEmpty && recipients.allSatisfy { $0.address.contains("@") && $0.address.contains(".") } && !sending
     }
 
-    var body: some View {
-        Group {
-                VStack(alignment: .leading, spacing: 0) {
-                    // Header: title, saved state, expand (iPhone: full height already) and close.
-                    HStack(spacing: 10) {
-                        Text(draft.inReplyTo == nil ? (draft.quoted.isEmpty ? "New email" : "Forward") : "Reply")
-                            .font(.system(size: 16, weight: .semibold))
-                            .foregroundStyle(Palette.ink)
-                        Spacer()
-                        SaveStatus(savedAt: savedAt, blank: draft.to.isEmpty && draft.subject.isEmpty && draft.body.isEmpty)
+    @ViewBuilder private var composeHeader: some View {
+                    // Header: the title on the left, a round close button in the middle, the saved state on the right.
+                    ZStack {
+                        HStack {
+                            Text(draft.inReplyTo == nil ? (draft.quoted.isEmpty ? "New email" : "Forward") : "Reply")
+                                .font(.system(size: 16, weight: .semibold))
+                                .foregroundStyle(Palette.ink)
+                            Spacer()
+                            SaveStatus(savedAt: savedAt, blank: draft.to.isEmpty && draft.subject.isEmpty && draft.body.isEmpty)
+                        }
                         Button { saveNow(); dismiss() } label: {
-                            Image(systemName: "xmark").font(.system(size: 13, weight: .semibold)).foregroundStyle(Palette.ink2)
-                                .frame(width: 32, height: 32).contentShape(Rectangle())
+                            Image(systemName: "xmark").font(.system(size: 13, weight: .bold)).foregroundStyle(Palette.ink)
+                                .frame(width: 36, height: 36)
+                                .background(Palette.sunk, in: Circle())
+                                .frame(width: 44, height: 44)
+                                .contentShape(Circle())
                         }
                         .buttonStyle(.plain)
                         .help("Close (your draft is kept)")
@@ -296,41 +327,41 @@ struct ComposeView: View {
                     .padding(.top, 16)
                     .padding(.bottom, 12)
 
-                    // To and Cc as outlined boxes; addresses become chips.
-                    HStack(alignment: .top, spacing: 12) {
-                        Text("TO").font(.system(size: 11.5, weight: .semibold)).foregroundStyle(Palette.ink2)
-                            .frame(width: 26, alignment: .leading).padding(.top, 13)
-                        RecipientBox(text: $draft.to, typing: $toPending, focus: $focus, field: .to)
-                    }
-                    HStack(alignment: .top, spacing: 12) {
-                        Text("CC").font(.system(size: 11.5, weight: .semibold)).foregroundStyle(Palette.ink2)
-                            .frame(width: 26, alignment: .leading).padding(.top, 13)
-                        if showCc || !draft.cc.isEmpty {
-                            RecipientBox(text: $draft.cc, typing: $ccPending, focus: $focus, field: .cc)
-                        } else {
-                            Button { withAnimation(.snappy) { showCc = true }; focus = .cc } label: {
-                                HStack {
-                                    Text("Add Cc").font(.system(size: 14)).foregroundStyle(Palette.ink3)
-                                    Spacer()
-                                    Image(systemName: "chevron.down").font(.system(size: 11, weight: .semibold)).foregroundStyle(Palette.ink3)
-                                }
-                                .padding(.horizontal, 12)
-                                .frame(minHeight: 40)
-                                .background(Color.white.opacity(0.7), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
-                                .overlay(RoundedRectangle(cornerRadius: 6, style: .continuous).strokeBorder(Palette.hairline))
-                                .contentShape(Rectangle())
+    }
+
+    @ViewBuilder private var recipientFields: some View {
+                    // To and Cc as outlined boxes; addresses become chips. Bcc opens from the arrow beside Cc.
+                    VStack(spacing: 8) {
+                        boxRow("TO") { RecipientBox(text: $draft.to, typing: $toPending, focus: $focus, field: .to) }
+                        HStack(alignment: .top, spacing: 8) {
+                            boxRow("CC") { RecipientBox(text: $draft.cc, typing: $ccPending, focus: $focus, field: .cc) }
+                            Button {
+                                withAnimation(.snappy) { showBcc.toggle() }
+                                if showBcc { focus = .bcc }
+                            } label: {
+                                Image(systemName: "chevron.down").font(.system(size: 11, weight: .semibold)).foregroundStyle(Palette.ink3)
+                                    .rotationEffect(.degrees(bccShown ? 180 : 0))
+                                    .frame(width: 24, height: 40).contentShape(Rectangle())
                             }
                             .buttonStyle(.plain)
+                            .help(bccShown ? "Hide Bcc" : "Show Bcc")
+                            .accessibilityLabel(bccShown ? "Hide Bcc" : "Show Bcc")
+                            .disabled(!draft.bcc.isEmpty)
+                        }
+                        if bccShown {
+                            boxRow("BCC") {
+                                RecipientBox(text: $draft.bcc, typing: $bccPending, focus: $focus, field: .bcc,
+                                             placeholder: "Hidden from everyone else")
+                            }
+                            .padding(.trailing, 32)
+                            .transition(.opacity.combined(with: .move(edge: .top)))
                         }
                     }
-                    .padding(.top, 8)
 
-                    if let at = draft.sendAt {
-                        SendTimePill(date: at, onChange: { showSendLater = true }, onClear: clearSendTime)
-                            .padding(.top, 12)
-                            .transition(.opacity.combined(with: .move(edge: .top)))
-                    }
+    }
 
+    @ViewBuilder private var editorArea: some View {
+        Group {
                     Rectangle().fill(Palette.hairline).frame(height: 1).padding(.top, 14)
                     TextField("Subject", text: $draft.subject)
                         .textFieldStyle(.plain)
@@ -340,16 +371,40 @@ struct ComposeView: View {
                         .frame(minHeight: 46)
                     Rectangle().fill(Palette.hairline).frame(height: 1)
 
-                    // The typing area fills the space and scrolls by itself.
-                    TextEditor(text: $draft.body)
-                        .font(.system(size: 15.5))
-                        .lineSpacing(4)
-                        .scrollContentBackground(.hidden)
-                        .foregroundStyle(Palette.ink)
-                        .frame(maxHeight: .infinity)
+                    #if os(macOS)
+                    // Formatting, always in reach on the Mac (⌘B, ⌘I, ⌘U, ⌘K work too).
+                    FormatBar(controller: editor, dark: false, onLink: openLinkBox)
                         .padding(.top, 8)
-                        .padding(.horizontal, -5)
-                        .focused($focus, equals: .body)
+                    #endif
+
+                    // The typing area fills the space and scrolls by itself.
+                    RichTextEditor(text: $draft.body, rich: $draft.rich, controller: editor)
+                        .frame(maxHeight: .infinity)
+                        #if os(iOS)
+                        // While typing on iPhone: a dark formatting bar floats at the bottom of the text.
+                        .overlay(alignment: .bottom) {
+                            if editor.isFocused {
+                                FormatBar(controller: editor, dark: true, onLink: openLinkBox)
+                                    .padding(.bottom, 8)
+                                    .transition(.opacity.combined(with: .move(edge: .bottom)))
+                            }
+                        }
+                        .animation(.snappy, value: editor.isFocused)
+                        #endif
+
+                    if !draft.attachments.isEmpty {
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            HStack(spacing: 6) {
+                                ForEach(draft.attachments) { a in
+                                    AttachmentChip(attachment: a) {
+                                        withAnimation(.snappy) { draft.attachments.removeAll { $0.id == a.id } }
+                                        model.removeAttachment(a, from: draft.id)
+                                    }
+                                }
+                            }
+                        }
+                        .padding(.vertical, 8)
+                    }
                     if !draft.quoted.isEmpty {
                         QuotedFold(text: draft.quoted, isForward: draft.inReplyTo == nil)
                             .padding(.vertical, 10)
@@ -361,14 +416,39 @@ struct ComposeView: View {
                             .padding(.bottom, 8)
                     }
 
+        }
+    }
+
+    @ViewBuilder private var composeFooter: some View {
+        Group {
                     // Footer: from which account, quiet draft tools, then Send later and Send.
                     Rectangle().fill(Palette.hairline).frame(height: 1).padding(.horizontal, -Metrics.gutter)
-                    HStack(spacing: 6) {
+                    HStack(spacing: 4) {
                         fromPicker
-                        Spacer(minLength: 8)
+                        Spacer(minLength: 6)
                         footerIcon("trash", help: "Delete draft") { confirmDiscard = true }
+                        #if os(iOS)
+                        Menu {
+                            Button { showPhotos = true } label: { Label("Photo or video", systemImage: "photo") }
+                            Button { showFiles = true } label: { Label("File", systemImage: "doc") }
+                        } label: {
+                            Image(systemName: "paperclip").font(.system(size: 14, weight: .medium)).foregroundStyle(Palette.ink2)
+                                .frame(width: 34, height: 34).contentShape(Rectangle())
+                        }
+                        .menuIndicator(.hidden)
+                        .accessibilityLabel("Attach a file")
+                        #else
+                        footerIcon("paperclip", help: "Attach a file") { showFiles = true }
+                        #endif
                         footerIcon("clock.arrow.circlepath", help: "Earlier versions") { showVersions = true }
                             .disabled(versions.count < 2)
+                        sendControls
+                    }
+                    .padding(.vertical, 12)
+        }
+    }
+
+    @ViewBuilder private var sendControls: some View {
                         if sendLaterEnabled && model.isPremium {
                             if draft.sendAt != nil {
                                 // A time is set: a small dashed clock to change it.
@@ -385,25 +465,25 @@ struct ComposeView: View {
                                 .accessibilityLabel("Change when it sends")
                             } else {
                                 Button { showSendLater = true } label: {
-                                    HStack(spacing: 6) {
-                                        Image(systemName: "clock").font(.system(size: 13, weight: .semibold))
-                                        Text("Send later")
-                                    }
-                                    .font(.system(size: 14, weight: .medium))
-                                    .foregroundStyle(Palette.ink)
-                                    .padding(.horizontal, 12)
-                                    .frame(height: 36)
-                                    .background(Color.white, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
-                                    .overlay(RoundedRectangle(cornerRadius: 6, style: .continuous).strokeBorder(Palette.hairlineStrong))
+                                    Text("Send later")
+                                        .font(.system(size: 14, weight: .medium))
+                                        .foregroundStyle(Palette.ink)
+                                        .padding(.horizontal, 12)
+                                        .frame(height: 36)
+                                        .background(Color.white, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+                                        .overlay(RoundedRectangle(cornerRadius: 6, style: .continuous).strokeBorder(Palette.hairlineStrong))
                                 }
                                 .buttonStyle(PressableStyle())
                                 .disabled(!canSend)
+                                .padding(.leading, 4)
                             }
                         }
                         if let at = draft.sendAt {
                             SendButton(enabled: canSend, sending: false, title: "Schedule") { schedule(at) }
+                                .padding(.leading, 4)
                         } else {
                             SendButton(enabled: canSend, sending: sending) { Task { await send() } }
+                                .padding(.leading, 4)
                                 // Like iMessage: press and hold Send (right-click on Mac) to send it later instead.
                                 .contextMenu {
                                     if sendLaterEnabled && model.isPremium {
@@ -411,22 +491,65 @@ struct ComposeView: View {
                                     }
                                 }
                         }
+    }
+
+    private var composeCore: some View {
+                VStack(alignment: .leading, spacing: 0) {
+                    composeHeader
+                    recipientFields
+                    if let at = draft.sendAt {
+                        SendTimePill(date: at, onChange: { showSendLater = true }, onClear: clearSendTime)
+                            .padding(.top, 12)
+                            .transition(.opacity.combined(with: .move(edge: .top)))
                     }
-                    .padding(.vertical, 12)
+
+                    editorArea
+                    composeFooter
                 }
                 .padding(.horizontal, Metrics.gutter)
             .background(Color.white.opacity(0.92))
             .background(AppBackground())
             .onAppear {
-                focus = draft.to.isEmpty ? .to : .body
+                if draft.to.isEmpty {
+                    focus = .to
+                } else {
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { editor.focus() }
+                }
                 model.openedDraft(draft.id)
                 showRecoveredBanner = draft.recovered
                 saveNow()
             }
             .onChange(of: draft.to) { _, _ in saveNow() }
             .onChange(of: draft.cc) { _, _ in saveNow() }
+            .onChange(of: draft.bcc) { _, _ in saveNow() }
             .onChange(of: draft.subject) { _, _ in saveNow() }
             .onChange(of: draft.body) { _, _ in saveNow() }
+            .onChange(of: draft.rich) { _, _ in saveNow() }
+            .onChange(of: draft.attachments) { _, _ in saveNow() }
+            .onChange(of: photoItems) { _, items in addPhotos(items) }
+    }
+
+    var body: some View {
+        Group {
+            composeCore
+            .fileImporter(isPresented: $showFiles, allowedContentTypes: [.item], allowsMultipleSelection: true) { result in
+                if case .success(let urls) = result { addFiles(urls) }
+            }
+            .photosPicker(isPresented: $showPhotos, selection: $photoItems, maxSelectionCount: 10,
+                          matching: .any(of: [.images, .videos]))
+            .alert("Add a link", isPresented: $showLink) {
+                TextField("example.com", text: $linkText)
+                    .autocorrectionDisabled()
+                    #if os(iOS)
+                    .textInputAutocapitalization(.never)
+                    .keyboardType(.URL)
+                    #endif
+                Button("Add") { editor.setLink(linkText) }
+                if editor.onLink { Button("Remove link", role: .destructive) { editor.setLink("") } }
+                Button("Cancel", role: .cancel) { editor.focus() }
+            } message: {
+                Text("The selected words open this address.")
+            }
             .onChange(of: scenePhase) { _, phase in
                 // Leaving the app (or the screen locking): save and copy to the Drafts folder right away.
                 if phase != .active { saveNow(); model.syncDraftSoon(draft.id, immediately: true) }
@@ -460,6 +583,7 @@ struct ComposeView: View {
                 DraftVersionsView(versions: versions) { v in
                     draft.subject = v.subject
                     let parts = ComposeDraft.split(v.body)
+                    draft.rich = nil
                     draft.body = parts.body
                     draft.quoted = parts.quoted
                     showVersions = false
@@ -492,13 +616,68 @@ struct ComposeView: View {
     }
 
     /// Which account this goes from: a small chip with the account's initial.
+    /// A small capital label on the left (TO, CC, BCC) and the boxed field.
+    private func boxRow<Content: View>(_ label: String, @ViewBuilder _ content: () -> Content) -> some View {
+        HStack(alignment: .top, spacing: 12) {
+            Text(label).font(.system(size: 11.5, weight: .semibold)).foregroundStyle(Palette.ink2)
+                .frame(width: 30, alignment: .leading).padding(.top, 13)
+            content()
+        }
+    }
+
+    private func openLinkBox() {
+        linkText = editor.prepareLink()
+        showLink = true
+    }
+
+    /// Files picked in Files (or Finder on the Mac).
+    private func addFiles(_ urls: [URL]) {
+        for url in urls {
+            let scoped = url.startAccessingSecurityScopedResource()
+            defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+            guard let data = try? Data(contentsOf: url) else { problem = "Couldn’t add \(url.lastPathComponent)."; continue }
+            addData(data, name: url.lastPathComponent, type: UTType(filenameExtension: url.pathExtension))
+        }
+    }
+
+    private func addPhotos(_ items: [PhotosPickerItem]) {
+        guard !items.isEmpty else { return }
+        Task {
+            for item in items {
+                guard let data = try? await item.loadTransferable(type: Data.self) else { continue }
+                let type = item.supportedContentTypes.first
+                let ext = type?.preferredFilenameExtension ?? "jpg"
+                let isVideo = type?.conforms(to: .movie) ?? false
+                addData(data, name: "\(isVideo ? "Video" : "Photo") \(draft.attachments.count + 1).\(ext)", type: type)
+            }
+            photoItems = []
+        }
+    }
+
+    /// Gmail and most providers take up to 25 MB per email.
+    private func addData(_ data: Data, name: String, type: UTType?) {
+        let total = draft.attachments.reduce(0) { $0 + $1.size } + data.count
+        guard total <= 25_000_000 else { problem = "Files can add up to 25 MB per email. \(name) is too big to add."; return }
+        guard let a = model.addAttachment(data, filename: name, mimeType: type?.preferredMIMEType ?? "application/octet-stream",
+                                          to: draft.id) else {
+            problem = "Couldn’t add \(name)."
+            return
+        }
+        problem = nil
+        withAnimation(.snappy) { draft.attachments.append(a) }
+    }
+
     @ViewBuilder private var fromPicker: some View {
         let label = HStack(spacing: 6) {
             Text(String((account?.email ?? "?").prefix(1)).uppercased())
                 .font(.system(size: 10.5, weight: .bold)).foregroundStyle(.white)
                 .frame(width: 20, height: 20)
                 .background(AccountColor.of(account), in: Circle())
-            Text(account?.email ?? "No account").font(.system(size: 13, weight: .medium)).foregroundStyle(Palette.ink).lineLimit(1)
+            Text(account?.email ?? "No account").font(.system(size: 13, weight: .medium)).foregroundStyle(Palette.ink)
+                .lineLimit(1).truncationMode(.middle)
+                #if os(iOS)
+                .frame(maxWidth: 120, alignment: .leading)
+                #endif
             if model.accounts.count > 1 {
                 Image(systemName: "chevron.down").font(.system(size: 9.5, weight: .bold)).foregroundStyle(Palette.ink2)
             }
@@ -578,8 +757,10 @@ struct ComposeView: View {
         problem = nil
         let outgoing = OutgoingMessage(
             from: EmailAddress(name: account.displayName == account.email ? "" : account.displayName, address: account.email),
-            to: recipients, cc: AddressParser.parseList(joined(draft.cc, ccPending)), subject: draft.subject, body: draft.fullBody,
-            inReplyTo: draft.inReplyTo, references: draft.references)
+            to: recipients, cc: AddressParser.parseList(joined(draft.cc, ccPending)),
+            bcc: AddressParser.parseList(joined(draft.bcc, bccPending)), subject: draft.subject, body: draft.fullBody,
+            inReplyTo: draft.inReplyTo, references: draft.references,
+            html: draft.html, attachments: model.attachmentsToSend(draft))
         do {
             saveNow()
             sent = true
@@ -686,62 +867,121 @@ struct DraftVersionsView: View {
     }
 }
 
-/// Every saved draft, newest first.
+/// Every saved draft, set like the inbox: centred day bands and one line per draft.
+/// Drafts waiting to send later come first, under their own band.
 struct DraftsListView: View {
     @Environment(MailboxModel.self) private var model
     var onOpen: (ComposeDraft) -> Void
 
+    private var groups: [(title: String, items: [Draft])] {
+        let later = model.drafts.filter { $0.sendAt != nil }.sorted { ($0.sendAt ?? .distantFuture) < ($1.sendAt ?? .distantFuture) }
+        var out: [(String, [Draft])] = later.isEmpty ? [] : [("Sending later", later)]
+        for d in model.drafts where d.sendAt == nil {
+            let t = MailList.bandTitle(d.updatedAt)
+            if out.last?.0 == t { out[out.count - 1].1.append(d) } else { out.append((t, [d])) }
+        }
+        return out.map { (title: $0.0, items: $0.1) }
+    }
+
     var body: some View {
         List {
-            if model.drafts.isEmpty {
-                Text("No drafts. Anything you start writing is saved here automatically.")
-                    .font(.system(size: 15)).foregroundStyle(Palette.ink2)
-                    .listRowBackground(Palette.paper)
-            }
-            ForEach(model.drafts) { d in
-                Button { onOpen(ComposeDraft(d)) } label: {
-                    VStack(alignment: .leading, spacing: 3) {
-                        HStack {
-                            Text(d.subject.isEmpty ? "(No subject)" : d.subject)
-                                .font(.system(size: 16, weight: .bold)).foregroundStyle(Palette.ink).lineLimit(1)
-                            Spacer()
-                            if let at = d.sendAt {
-                                Label("Sends " + at.formatted(.dateTime.weekday(.abbreviated).hour().minute()), systemImage: "clock.fill")
-                                    .font(.system(size: 12.5, weight: .semibold)).foregroundStyle(Palette.blue)
-                                    .padding(.horizontal, 9).frame(height: 24)
-                                    .overlay(Capsule().strokeBorder(Palette.blue.opacity(0.55), style: StrokeStyle(lineWidth: 1.2, dash: [4, 3])))
-                            } else {
-                                Text(Formatters.shortDate(d.updatedAt)).font(.system(size: 13)).foregroundStyle(Palette.ink2)
-                            }
+            ForEach(groups, id: \.title) { group in
+                Section {
+                    ForEach(group.items) { d in row(d) }
+                } header: {
+                    Text(group.title)
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(group.title == "Today" || group.title == "Sending later" ? Palette.ink : Palette.ink2)
+                        .frame(maxWidth: .infinity, alignment: .center)
+                        .frame(height: 24)
+                        .background {
+                            Palette.chrome
+                                .overlay(alignment: .bottom) { Rectangle().fill(Palette.hairline).frame(height: 1) }
+                                #if os(macOS)
+                                .padding(.horizontal, -24)
+                                #endif
                         }
-                        if !d.to.isEmpty { Text("To \(d.to)").font(.system(size: 14)).foregroundStyle(Palette.ink2).lineLimit(1) }
-                        Text(d.body.split(whereSeparator: { $0.isNewline }).joined(separator: " "))
-                            .font(.system(size: 14)).foregroundStyle(Palette.ink2).lineLimit(1)
-                    }
-                    .frame(minHeight: 64, alignment: .leading)
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .listRowBackground(Palette.paper)
-                .swipeActions {
-                    Button(role: .destructive) { model.discardDraft(d.id) } label: { Label("Delete", systemImage: "trash") }
-                    if d.sendAt != nil {
-                        Button { model.cancelScheduledSend(d.id) } label: { Label("Don’t send", systemImage: "clock.badge.xmark") }
-                            .tint(Palette.snoozeInk)
-                    }
-                }
-                .contextMenu {
-                    if d.sendAt != nil {
-                        Button { model.cancelScheduledSend(d.id) } label: { Label("Cancel Send later", systemImage: "clock.badge.xmark") }
-                    }
-                    Button(role: .destructive) { model.discardDraft(d.id) } label: { Label("Delete draft", systemImage: "trash") }
+                        .listRowInsets(EdgeInsets())
+                        .textCase(nil)
                 }
             }
         }
         .listStyle(.plain)
         .scrollContentBackground(.hidden)
+        #if os(iOS)
+        .listSectionSpacing(0)
+        .contentMargins(.top, 0, for: .scrollContent)
+        #endif
+        .environment(\.defaultMinListRowHeight, 40)
+        .environment(\.defaultMinListHeaderHeight, 24)
+        .overlay(alignment: .top) { Rectangle().fill(Palette.hairline).frame(height: 1) }
+        .overlay {
+            if model.drafts.isEmpty {
+                Text("No drafts. Anything you start writing is saved here.")
+                    .font(.system(size: 15)).foregroundStyle(Palette.ink2)
+                    .multilineTextAlignment(.center)
+                    .padding(40)
+            }
+        }
+        .safeAreaInset(edge: .bottom) {
+            if !model.drafts.isEmpty {
+                Text("Anything you start writing is saved here. Swipe left to delete.")
+                    .font(.system(size: 12.5)).foregroundStyle(Palette.ink2)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 12)
+            }
+        }
         .background(Palette.paper)
         .onAppear { model.loadDrafts() }
+    }
+
+    /// Mark · time · to · subject and the start of the text, like an inbox row.
+    private func row(_ d: Draft) -> some View {
+        let preview = d.body.split(whereSeparator: { $0.isNewline }).joined(separator: " ")
+        let subject = d.subject.isEmpty ? "(No subject)" : d.subject
+        return Button { onOpen(ComposeDraft(d)) } label: {
+            HStack(spacing: 8) {
+                Image(systemName: d.sendAt != nil ? "clock" : "pencil")
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(d.sendAt != nil ? Palette.blue : Palette.ink3)
+                    .frame(width: 16)
+                Text(d.sendAt.map { $0.formatted(.dateTime.weekday(.abbreviated).hour()) }
+                     ?? d.updatedAt.formatted(date: .omitted, time: .shortened))
+                    .font(.system(size: 11.5, weight: d.sendAt != nil ? .semibold : .regular).monospacedDigit())
+                    .foregroundStyle(d.sendAt != nil ? Palette.blue : Palette.ink2)
+                    .frame(width: 62, alignment: .leading)
+                    .lineLimit(1)
+                Text(d.to.isEmpty ? "No one yet" : d.to)
+                    .font(.system(size: 13.5))
+                    .foregroundStyle(d.to.isEmpty ? Palette.ink3 : Color(hex: 0x2A3335))
+                    .frame(width: CompactRow.senderWidth, alignment: .leading)
+                    .lineLimit(1)
+                Text(preview.isEmpty ? subject : subject + " · " + preview)
+                    .font(.system(size: 13.5))
+                    .foregroundStyle(Color(hex: 0x2A3335))
+                    .lineLimit(1)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .frame(minHeight: 40)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .listRowInsets(EdgeInsets(top: 0, leading: Metrics.gutter, bottom: 0, trailing: Metrics.gutter))
+        .listRowBackground(Color.clear)
+        .listRowSeparator(.hidden)
+        .swipeActions {
+            Button(role: .destructive) { model.discardDraft(d.id) } label: { Label("Delete", systemImage: "trash") }
+            if d.sendAt != nil {
+                Button { model.cancelScheduledSend(d.id) } label: { Label("Don’t send", systemImage: "clock.badge.xmark") }
+                    .tint(Palette.snoozeInk)
+            }
+        }
+        .contextMenu {
+            if d.sendAt != nil {
+                Button { model.cancelScheduledSend(d.id) } label: { Label("Cancel Send later", systemImage: "clock.badge.xmark") }
+            }
+            Button(role: .destructive) { model.discardDraft(d.id) } label: { Label("Delete draft", systemImage: "trash") }
+        }
     }
 }
 
@@ -881,6 +1121,7 @@ struct RecipientBox: View {
     @Binding var typing: String
     var focus: FocusState<ComposeView.Field?>.Binding
     let field: ComposeView.Field
+    var placeholder = "Add people"
 
     private var chips: [EmailAddress] { AddressParser.parseList(text) }
 
@@ -905,7 +1146,7 @@ struct RecipientBox: View {
                 .frame(height: 26)
                 .background(Palette.ink.opacity(0.05), in: RoundedRectangle(cornerRadius: 5, style: .continuous))
             }
-            TextField(chips.isEmpty ? "Add people" : "", text: $typing)
+            TextField(chips.isEmpty ? placeholder : "", text: $typing)
                 .textFieldStyle(.plain)
                 .font(.system(size: 14))
                 .foregroundStyle(Palette.ink)

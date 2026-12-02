@@ -61,7 +61,8 @@ struct MailList: View {
             .listStyle(.plain)
             .scrollContentBackground(.hidden)
             .background(Color.clear)
-            .refreshable { await model.refresh() }
+            // Pull to refresh lets go straight away: the only loading sign is the small one beside the title.
+            .refreshable { Task { await model.refresh() } }
             .overlay {
                 if messages.isEmpty { EmptyState(folder: folder, category: category).allowsHitTesting(false) }
             }
@@ -312,13 +313,12 @@ struct CategoryBar: View {
     /// Quiet text tabs with an underline (same as the Mac), instead of heavy chips.
     var body: some View {
         // Four short tabs, centred (they always fit on one line).
-        // Left-aligned, like the tabs in Noise.
-        HStack(spacing: 22) {
+        // Four short tabs, centred.
+        HStack(spacing: 26) {
             tab("All", selected: category == nil) { category = nil }
             ForEach([MailCategory.important, .alert, .everyday], id: \.self) { c in
                 tab(c.shortTitle, selected: category == c) { category = (category == c ? nil : c) }
             }
-            Spacer(minLength: 0)
         }
         .frame(maxWidth: .infinity)
         .padding(.horizontal, Metrics.gutter)

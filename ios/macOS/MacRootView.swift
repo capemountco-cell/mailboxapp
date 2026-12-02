@@ -535,6 +535,13 @@ struct MacRootView: View {
             }
             .buttonStyle(.plain)
             Rectangle().fill(Palette.hairline).frame(height: 1).padding(.vertical, 6)
+            ForEach(model.accountsElsewhere) { account in
+                panelLink("Add \(account.email) from your other device", symbol: "arrow.triangle.2.circlepath") {
+                    showAccountPanel = false
+                    model.addAccountPrefill = account
+                    if model.canAddAccount { showAddAccount = true } else { showPlans = true }
+                }
+            }
             panelLink(model.canAddAccount ? "Add an account…" : "Add an account… · Premium", symbol: "plus") {
                 showAccountPanel = false
                 if model.canAddAccount { showAddAccount = true } else { showPlans = true }
@@ -731,8 +738,9 @@ struct MacRootView: View {
         }
         .padding(.horizontal, 14)
         .frame(height: 40)
-        .background(Color.white.opacity(0.75), in: RoundedRectangle(cornerRadius: 5, style: .continuous))
-        .focusOutline(searchFocused, radius: 5)
+        // Fully round: the only field shaped like this, so it reads as search.
+        .background(Color.white.opacity(0.75), in: Capsule())
+        .focusOutline(searchFocused, radius: 20)
         .background {
             Button("") { searchFocused = true }
                 .keyboardShortcut("k", modifiers: .command)

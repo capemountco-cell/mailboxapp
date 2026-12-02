@@ -39,6 +39,8 @@ struct PendingAction: Identifiable, Equatable {
 @MainActor
 @Observable
 final class MailboxModel {
+    /// The running model, for actions taken straight from a notification.
+    static weak var current: MailboxModel?
     // Stored state
     private(set) var snapshot: MailboxSnapshot
     private let store: SnapshotStore
@@ -60,6 +62,8 @@ final class MailboxModel {
     private var pendingRevert: (() -> Void)?
     /// Other emails from the same sender moved along with a "spam" action, still waiting to be sent to the server.
     private var pendingSiblings: [MailMessage] = []
+    /// The email as it was before the waiting action, so a failure can really put it back.
+    private var pendingOriginal: MailMessage?
     private var autoRefresh: Task<Void, Never>?
 
     init(store: SnapshotStore = SnapshotStore(url: SnapshotStore.defaultURL()),
@@ -91,6 +95,7 @@ final class MailboxModel {
             try? store.save(snapshot)
         }
         refreshShipments()
+        MailboxModel.current = self
     }
 
     // MARK: Derived
@@ -253,6 +258,42 @@ final class MailboxModel {
     private static let settingsChangedKey = "settingsChangedAt"
     private static let settingsFingerprintKey = "settingsFingerprint"
     private var applyingRemoteSettings = false
+
+    /// Accounts added on your other device that aren't on this one yet. Only the address travels;
+    /// each device needs its own code, so these are offered with an Add button.
+    private var heardAccounts: [MailAccount] = []
+    var accountsElsewhere: [MailAccount] {
+        let mine = Set(snapshot.accounts.map { $0.email.lowercased() })
+        return heardAccounts.filter { !mine.contains($0.email.lowercased()) }
+    }
+    /// Opens Add account filled in for one of `accountsElsewhere`.
+    var addAccountPrefill: MailAccount?
+    private static let dismissedElsewhereKey = "accountsElsewhereDismissed"
+
+    func dismissElsewhere(_ account: MailAccount) {
+        var gone = Set(UserDefaults.standard.stringArray(forKey: Self.dismissedElsewhereKey) ?? [])
+        gone.insert(account.email.lowercased())
+        UserDefaults.standard.set(Array(gone), forKey: Self.dismissedElsewhereKey)
+        heardAccounts.removeAll { $0.email.lowercased() == account.email.lowercased() }
+    }
+
+    /// What this device shares: its own accounts plus the ones it has heard of from the other device.
+    private var syncedAccounts: [MailAccount] {
+        var out = snapshot.accounts
+        for a in accountsElsewhere where !out.contains(where: { $0.email.lowercased() == a.email.lowercased() }) {
+            out.append(a)
+        }
+        return out
+    }
+
+    private func learnAccounts(from remote: SyncedSettings?) {
+        let gone = Set(UserDefaults.standard.stringArray(forKey: Self.dismissedElsewhereKey) ?? [])
+        var seen = Set<String>()
+        heardAccounts = (remote?.accounts ?? []).filter { a in
+            let e = a.email.lowercased()
+            return !gone.contains(e) && seen.insert(e).inserted
+        }
+    }
     private var settingsPushTask: Task<Void, Never>?
 
     /// What's shared, without the parts that change on their own (rule hit counts, people you've written to).
@@ -263,7 +304,9 @@ final class MailboxModel {
         let enc = JSONEncoder()
         enc.outputFormatting = .sortedKeys
         let a = (try? enc.encode(rules)) ?? Data(), b = (try? enc.encode(lists)) ?? Data()
-        return a.base64EncodedString() + "|" + b.base64EncodedString()
+        // A new account counts as a change too, so the other device hears about it.
+        let emails = snapshot.accounts.map { $0.email.lowercased() }.sorted().joined(separator: ",")
+        return a.base64EncodedString() + "|" + b.base64EncodedString() + "|" + emails
     }
 
     /// Called on every save: a changed rule or sender choice is sent to the account a few seconds later.
@@ -297,6 +340,7 @@ final class MailboxModel {
             // Couldn't reach the account: try again on the next check.
             return
         }
+        learnAccounts(from: remote)
         let hasAny = !(snapshot.rules ?? []).isEmpty || snapshot.senderLists != SenderLists()
         // First time both devices meet: keep everything from both, then share the result.
         if let remote, localChanged == nil, hasAny {
@@ -317,7 +361,7 @@ final class MailboxModel {
             persist()
             applyingRemoteSettings = false
             d.set(settingsFingerprint, forKey: Self.settingsFingerprintKey)
-            let merged = SyncedSettings(updatedAt: Date(), rules: snapshot.rules ?? [], senderLists: snapshot.senderLists)
+            let merged = SyncedSettings(updatedAt: Date(), rules: snapshot.rules ?? [], senderLists: snapshot.senderLists, accounts: syncedAccounts)
             if (try? await engine.pushSettings(merged, account: account, password: password)) != nil {
                 d.set(merged.updatedAt, forKey: Self.settingsChangedKey)
             }
@@ -338,7 +382,7 @@ final class MailboxModel {
         }
         let changedAt = localChanged ?? (hasAny ? Date() : nil)
         guard let changedAt, changedAt > (remote?.updatedAt ?? .distantPast) else { return }
-        let s = SyncedSettings(updatedAt: changedAt, rules: snapshot.rules ?? [], senderLists: snapshot.senderLists)
+        let s = SyncedSettings(updatedAt: changedAt, rules: snapshot.rules ?? [], senderLists: snapshot.senderLists, accounts: syncedAccounts)
         if (try? await engine.pushSettings(s, account: account, password: password)) != nil {
             d.set(changedAt, forKey: Self.settingsChangedKey)
         }
@@ -406,7 +450,7 @@ final class MailboxModel {
 
     // MARK: Sync
 
-    func startAutoRefresh(every seconds: TimeInterval = 180) {
+    func startAutoRefresh(every seconds: TimeInterval = 60) {
         autoRefresh?.cancel()
         autoRefresh = Task { [weak self] in
             while !Task.isCancelled {
@@ -423,7 +467,6 @@ final class MailboxModel {
         wakeSnoozed()
         guard hasAccounts else { return }
         isSyncing = true
-        defer { isSyncing = false }
         var problems: [SyncProblem] = []
         var unreachable = false
         var reached = false
@@ -454,7 +497,9 @@ final class MailboxModel {
                         problems.append(SyncProblem(title: "Sign in again to keep getting mail", detail: account.email, fixInSettings: true))
                     } else {
                         // A dropped signal, a slow network or a hiccup on the server: say nothing and retry soon.
+                        // Carry on with the other folders, so one bad folder never hides mail in the rest.
                         unreachable = true
+                        continue
                     }
                     break
                 }
@@ -482,6 +527,8 @@ final class MailboxModel {
         }
         syncProblem = problems.first
         persist()
+        // Mail is in: let the next check start even while summaries are still being written.
+        isSyncing = false
         await smartSort()
         await onDeviceSummaries()
         notifyNewMail(previousSync: previousSync)
@@ -543,8 +590,11 @@ final class MailboxModel {
         }
         // Keep the cache a sensible size.
         if snapshot.messages.count > 2000 {
+            // Emails waiting in Later are always kept, however old, so they come back when due.
             snapshot.messages.sort { $0.date > $1.date }
-            snapshot.messages = Array(snapshot.messages.prefix(2000))
+            let later = snapshot.messages.filter { $0.folder == .later }
+            let rest = snapshot.messages.filter { $0.folder != .later }
+            snapshot.messages = Array(rest.prefix(max(0, 2000 - later.count))) + later
         }
     }
 
@@ -582,7 +632,10 @@ final class MailboxModel {
             if ![MailFolder.archive, .trash, .noise, .spam].contains(snapshot.messages[i].folder) {
                 snapshot.messages.remove(at: i)
             } else {
+                // Keep showing it, but forget the old folder's number: left in place it could match a
+                // different email in the new folder, and that email would then never be downloaded.
                 snapshot.messages[i].serverMailbox = mailbox
+                snapshot.messages[i].uid = 0
             }
             return
         }
@@ -681,6 +734,7 @@ final class MailboxModel {
         let action = PendingAction(kind: kind, messageID: message.id, label: label)
         toast = action
         pendingSiblings = siblings
+        pendingOriginal = before
         pendingRevert = { [weak self] in
             withAnimation {
                 self?.update(before.id) { $0 = before }
@@ -707,6 +761,20 @@ final class MailboxModel {
     }
 
     /// Runs the waiting action right away (e.g. when a new action starts).
+    /// One-tap actions from a notification: done at once, with no undo wait.
+    func performFromNotification(_ action: String, messageID: String) {
+        guard let m = message(id: messageID) else { return }
+        switch action {
+        case "block": setRule(.block, for: m.from.address)
+        case "noise":
+            setRule(.noise, for: m.from.address)
+        case "archive":
+            perform(.archive, on: m)
+            commitPending()
+        default: break
+        }
+    }
+
     private func commitPending() {
         guard let t = toast, let task = pendingTask else { return }
         task.cancel()
@@ -715,8 +783,9 @@ final class MailboxModel {
         toast = nil
         let siblings = pendingSiblings
         pendingSiblings = []
-        if let m = message(id: t.messageID) {
-            let original = m
+        let before = pendingOriginal
+        pendingOriginal = nil
+        if let original = before ?? message(id: t.messageID) {
             Task { await self.finish(t, original: original, siblings: siblings) }
         }
     }
@@ -1102,14 +1171,30 @@ final class MailboxModel {
     func saveDraft(_ c: ComposeDraft) -> Draft? {
         var d = draftStore.load(c.id) ?? Draft(id: c.id)
         d.accountID = c.accountID ?? snapshot.accounts.first?.id
-        d.to = c.to; d.cc = c.cc; d.subject = c.subject; d.body = c.fullBody
+        d.to = c.to; d.cc = c.cc; d.bcc = c.bcc.isEmpty ? nil : c.bcc; d.subject = c.subject; d.body = c.fullBody
         d.inReplyTo = c.inReplyTo; d.references = c.references
+        d.rich = c.rich
+        d.attachments = c.attachments.isEmpty ? nil : c.attachments
         let saved = draftStore.save(d)
         syncDraftSoon(c.id)
         return saved
     }
 
     func openedDraft(_ id: UUID) { draftStore.markOpen(id) }
+
+    /// Keeps a copy of a file with the draft (so it survives the app closing) and returns its description.
+    func addAttachment(_ data: Data, filename: String, mimeType: String, to draftID: UUID) -> DraftAttachment? {
+        draftStore.addAttachment(data, filename: filename, mimeType: mimeType, to: draftID)
+    }
+
+    func removeAttachment(_ a: DraftAttachment, from draftID: UUID) { draftStore.removeAttachment(a, draftID: draftID) }
+
+    /// The draft's files, ready to send.
+    func attachmentsToSend(_ c: ComposeDraft) -> [OutgoingAttachment] {
+        c.attachments.compactMap { a in
+            draftStore.attachmentData(a, draftID: c.id).map { OutgoingAttachment(filename: a.filename, mimeType: a.mimeType, data: $0) }
+        }
+    }
 
     func closedDraft(_ id: UUID) {
         draftStore.markClosed(id)
@@ -1213,14 +1298,20 @@ final class MailboxModel {
 
     /// Sends any scheduled emails whose time has come. Runs on every check for mail.
     func sendDueScheduled() async {
-        for d in draftStore.dueToSend() {
-            guard let account = snapshot.accounts.first(where: { $0.id == d.accountID }) ?? snapshot.accounts.first else { continue }
+        for d in draftStore.dueToSend() where !scheduledInFlight.contains(d.id) {
+            // Only ever from the account it was written in; never quietly from a different one.
+            guard let account = snapshot.accounts.first(where: { $0.id == d.accountID })
+                    ?? (d.accountID == nil ? snapshot.accounts.first : nil) else { continue }
             let to = AddressParser.parseList(d.to)
-            guard !to.isEmpty else { continue }
+            guard !to.isEmpty || !AddressParser.parseList(d.cc).isEmpty || !AddressParser.parseList(d.bcc ?? "").isEmpty else { continue }
+            // Two checks can overlap: claim it so it's sent once.
+            scheduledInFlight.insert(d.id)
+            defer { scheduledInFlight.remove(d.id) }
             let outgoing = OutgoingMessage(
                 from: EmailAddress(name: account.displayName == account.email ? "" : account.displayName, address: account.email),
-                to: to, cc: AddressParser.parseList(d.cc), subject: d.subject, body: d.body,
-                inReplyTo: d.inReplyTo, references: d.references)
+                to: to, cc: AddressParser.parseList(d.cc), bcc: AddressParser.parseList(d.bcc ?? ""), subject: d.subject, body: d.body,
+                inReplyTo: d.inReplyTo, references: d.references,
+                html: d.html, attachments: draftStore.outgoingAttachments(for: d))
             do {
                 try await send(outgoing, from: account)
                 sentDraft(d.id)
@@ -1229,6 +1320,9 @@ final class MailboxModel {
             }
         }
     }
+
+    /// Scheduled emails being sent right now, so overlapping checks never send one twice.
+    private var scheduledInFlight: Set<UUID> = []
 
     // MARK: Undo send
 
@@ -1271,15 +1365,27 @@ final class MailboxModel {
 
     /// Sends a waiting email straight away (another send, or the app going to the background).
     func sendQueuedNow() {
-        guard queued != nil else { return }
+        guard let q = queued else { return }
         queuedTimer?.cancel()
-        Task { await deliverQueued() }
+        // Take it now: a new email may be queued before this task runs, and must not replace it.
+        queued = nil
+        withAnimation(.spring(response: 0.35, dampingFraction: 0.85)) { queuedSend = nil }
+        Task { await deliver(q) }
     }
 
     private func deliverQueued() async {
         guard let q = queued else { return }
         queued = nil
         withAnimation(.spring(response: 0.35, dampingFraction: 0.85)) { queuedSend = nil }
+        await deliver(q)
+    }
+
+    private func deliver(_ q: (outgoing: OutgoingMessage, account: MailAccount, draft: ComposeDraft, saved: Bool)) async {
+        #if os(iOS)
+        // Leaving the app mid-send: ask iOS for time to finish, so the email isn't cut off halfway.
+        let bg = UIApplication.shared.beginBackgroundTask(withName: "Sending email")
+        defer { if bg != .invalid { UIApplication.shared.endBackgroundTask(bg) } }
+        #endif
         do {
             try await send(q.outgoing, from: q.account)
             if q.saved { sentDraft(q.draft.id) }
@@ -1329,7 +1435,16 @@ final class MailboxModel {
         let started = Date()
         guard let result = try? await engine.saveDraftToServer(d, account: account, password: password, roles: roles) else { return false }
         // Re-read: the person may have kept typing while we uploaded.
-        d = draftStore.load(id) ?? d
+        guard let latest = draftStore.load(id) else {
+            // Sent or deleted while uploading: remove the copy we just made, and don't bring the draft back.
+            var gone = d
+            gone.serverMailbox = result.mailbox
+            gone.serverUID = result.uid
+            let engine = self.engine
+            Task.detached { try? await engine.deleteDraftFromServer(gone, account: account, password: password) }
+            return false
+        }
+        d = latest
         d.serverMailbox = result.mailbox
         d.serverUID = result.uid
         d.serverSyncedAt = started
@@ -1448,8 +1563,10 @@ final class MailboxModel {
             let content = UNMutableNotificationContent()
             content.title = m.from.displayName
             content.subtitle = m.category == .alert ? "Account & money · \(m.subject)" : m.subject
-            content.body = m.gist ?? m.snippet
+            content.body = Self.cleanPreview(m.gist ?? m.snippet)
             content.sound = .default
+            // Press and hold for Archive, Send to Noise and Block sender.
+            content.categoryIdentifier = NotificationRouter.mailCategory
             content.threadIdentifier = m.category.rawValue
             center.add(UNNotificationRequest(identifier: "mail-\(m.id)", content: content, trigger: nil))
         }
@@ -1464,6 +1581,12 @@ final class MailboxModel {
         let recent = Set(snapshot.messages.map(\.id))
         UserDefaults.standard.set(Array(notified.intersection(recent)), forKey: Self.notifiedKey)
         center.setBadgeCount(NotificationPlanner.badge(for: snapshot.messages)) { _ in }
+    }
+
+    /// Drops "[image: Google]" and similar picture labels from a notification's text.
+    static func cleanPreview(_ text: String) -> String {
+        text.replacingOccurrences(of: #"\[(image|img)[^\]]*\]\s*"#, with: "", options: [.regularExpression, .caseInsensitive])
+            .trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
     /// Called by the system in the background (iPhone) — sync, wake snoozed mail, notify.

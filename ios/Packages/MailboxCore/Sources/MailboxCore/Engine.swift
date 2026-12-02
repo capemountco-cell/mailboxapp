@@ -58,13 +58,15 @@ public struct MailEngine: Sendable {
             let since = Calendar.current.date(byAdding: .day, value: -days, to: now) ?? now
             var uids = try await client.uidSearch("SINCE \(IMAPParse.searchDate(since))")
             uids.sort()
-            if uids.count > limit { uids = Array(uids.suffix(limit)) }
+            // Everything still on the server counts as present, even past the download limit:
+            // otherwise older emails in a busy inbox would vanish from the app on every check.
             let present = Set(uids)
+            if uids.count > limit { uids = Array(uids.suffix(limit)) }
             let newUIDs = uids.filter { known[$0] == nil }
             var out: [MailMessage] = []
             // Fetch in chunks to keep responses small.
             for chunk in stride(from: 0, to: newUIDs.count, by: 40).map({ Array(newUIDs[$0..<min($0 + 40, newUIDs.count)]) }) {
-                let fetched = try await client.fetchSummaries(uids: chunk)
+                let fetched = try await Self.fetchAll(chunk, client: client)
                 out += fetched.map { MessageBuilder.build(fetched: $0, account: account, serverMailbox: box, folder: folder, filter: filter) }
             }
             // Refresh read/flag state for messages we already have.
@@ -82,11 +84,35 @@ public struct MailEngine: Sendable {
         }
     }
 
+    /// Fetches every email in `uids`, so one the server can't read (or we can't parse) never hides the others.
+    /// Anything the batch left out is tried on its own, then with headers only.
+    static func fetchAll(_ uids: [UInt32], client: IMAPClient) async throws -> [FetchedMessage] {
+        var got: [FetchedMessage] = []
+        do {
+            got = try await client.fetchSummaries(uids: uids)
+        } catch MailError.commandFailed {
+            // A refusal of the whole batch: fall through and try each email on its own.
+        }
+        var have = Set(got.map(\.uid))
+        got = got.filter { uids.contains($0.uid) }
+        let missing = uids.filter { !have.contains($0) }
+        guard !missing.isEmpty else { return got }
+        for uid in missing {
+            if uids.count > 1, let one = try? await client.fetchSummaries(uids: [uid]).first(where: { $0.uid == uid }) {
+                got.append(one); have.insert(uid); continue
+            }
+            if let light = try? await client.fetchHeaders(uids: [uid]).first(where: { $0.uid == uid }) {
+                got.append(light); have.insert(uid)
+            }
+        }
+        return got
+    }
+
     /// Moves a message to the server folder for `folder`.
     /// Returns the message's new location (mailbox, uid) when known.
     @discardableResult
     public func move(_ message: MailMessage, to folder: MailFolder, account: MailAccount, password: String, roles: MailboxRoles) async throws -> (mailbox: String, uid: UInt32?)? {
-        guard let dest = roles.serverName(for: folder), dest != message.serverMailbox else { return nil }
+        guard let dest = roles.serverName(for: folder), dest != message.serverMailbox, message.uid != 0 else { return nil }
         return try await session(account, password: password) { client in
             try await client.select(message.serverMailbox)
             // Gmail: taking a message out of All Mail deletes it, so copy (= add the label) instead.
@@ -105,7 +131,8 @@ public struct MailEngine: Sendable {
     public func moveMany(_ messages: [MailMessage], to folder: MailFolder, account: MailAccount, password: String,
                          roles: MailboxRoles) async throws -> [String: (mailbox: String, uid: UInt32?)] {
         guard let dest = roles.serverName(for: folder) else { return [:] }
-        let groups = Dictionary(grouping: messages.filter { $0.serverMailbox != dest }, by: \.serverMailbox)
+        // An email whose server number isn't known yet (0) is left out, so it can't spoil the whole batch.
+        let groups = Dictionary(grouping: messages.filter { $0.serverMailbox != dest && $0.uid != 0 }, by: \.serverMailbox)
         guard !groups.isEmpty else { return [:] }
         return try await session(account, password: password) { client in
             var out: [String: (mailbox: String, uid: UInt32?)] = [:]
@@ -245,7 +272,8 @@ public struct MailEngine: Sendable {
         let outgoing = OutgoingMessage(
             from: EmailAddress(name: account.displayName == account.email ? "" : account.displayName, address: account.email),
             to: AddressParser.parseList(draft.to), cc: AddressParser.parseList(draft.cc),
-            subject: draft.subject, body: draft.body, inReplyTo: draft.inReplyTo, references: draft.references)
+            subject: draft.subject, body: draft.body, inReplyTo: draft.inReplyTo, references: draft.references,
+            html: draft.html)
         let built = MessageComposer.build(outgoing, date: now, messageID: "<draft-\(draft.id.uuidString.lowercased())@mailbox.local>")
         return try await session(account, password: password) { client in
             let newUID = try await client.append(built.data, to: box, flags: ["\\Draft", "\\Seen"])

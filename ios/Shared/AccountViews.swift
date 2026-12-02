@@ -1,6 +1,9 @@
 import AuthenticationServices
 import SwiftUI
 import MailboxCore
+#if os(macOS)
+import CoreImage.CIFilterBuiltins
+#endif
 
 struct OnboardingView: View {
     @State private var showAdd = false
@@ -98,6 +101,14 @@ struct AddAccountView: View {
     }
     private var codeURL: URL? { provider.appPasswordSteps.last.flatMap { provider.url(for: $0, email: email) } }
     private var detected: MailProvider { MailProvider.detect(email: email) }
+    /// Gmail on a Mac: step 2 offers the iPhone first instead of opening the browser.
+    private var macGmail: Bool {
+        #if os(macOS)
+        return provider == .gmail
+        #else
+        return false
+        #endif
+    }
 
     var body: some View {
         NavigationStack {
@@ -113,6 +124,14 @@ struct AddAccountView: View {
                 .padding(.vertical, 28)
                 .frame(maxWidth: 520)
                 .frame(maxWidth: .infinity)
+                .onAppear {
+                    // Opened from "added on your other device": start with that address filled in.
+                    if let p = model.addAccountPrefill {
+                        email = p.email
+                        provider = p.provider
+                        model.addAccountPrefill = nil
+                    }
+                }
                 .animation(.easeOut(duration: 0.22), value: step)
             }
             .background(Palette.chrome)
@@ -212,11 +231,16 @@ struct AddAccountView: View {
                 Text("Get your code").font(.system(size: 15, weight: .semibold)).foregroundStyle(Palette.ink)
             }
             .padding(.top, 18)
+            // Google often asks for a passkey first, which a Mac may not have.
+            Text("If Google asks for a passkey this device can’t use, choose Try another way, or scan the code with your iPhone. You don’t need to create a new passkey.")
+                .font(.system(size: 13)).foregroundStyle(Palette.ink2)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.top, 6)
         }
 
         Button { goToStepTwo() } label: {
             HStack(spacing: 10) {
-                if codeURL != nil {
+                if codeURL != nil && !macGmail {
                     Text("Get code from \(provider.companyName)")
                     Image(systemName: "arrow.up.right").font(.system(size: 14, weight: .bold))
                 } else {
@@ -232,35 +256,47 @@ struct AddAccountView: View {
 
     /// Step 2 — paste the code. The email sits on top with "Change" to go back.
     @ViewBuilder private var stepTwo: some View {
-        Button { step = 1; problem = nil } label: {
-            HStack(spacing: 8) {
-                Image(systemName: "chevron.left").font(.system(size: 12, weight: .bold))
-                Text(email).lineLimit(1).truncationMode(.middle)
-                Text("Change").foregroundStyle(Palette.ink2)
+        // Who you're connecting, with Change to go back.
+        HStack(spacing: 10) {
+            Text(String(provider.companyName.prefix(1)))
+                .font(.system(size: 15, weight: .bold))
+                .foregroundStyle(Palette.ink2)
+                .frame(width: 36, height: 36)
+                .background(Color.white, in: Circle())
+                .overlay(Circle().strokeBorder(Palette.hairline))
+            VStack(alignment: .leading, spacing: 1) {
+                Text("Connecting").font(.system(size: 12.5)).foregroundStyle(Palette.ink2)
+                Text(email).font(.system(size: 15, weight: .semibold)).foregroundStyle(Palette.ink)
+                    .lineLimit(1).truncationMode(.middle)
             }
-            .font(.system(size: 14, weight: .medium))
-            .foregroundStyle(Palette.ink)
-            .padding(.horizontal, 12)
-            .frame(height: 34)
-            .background(Color.white.opacity(0.8), in: Capsule())
-            .overlay(Capsule().strokeBorder(Palette.hairline))
-            .contentShape(Capsule())
+            Spacer(minLength: 8)
+            Button("Change") { step = 1; problem = nil }
+                .font(.system(size: 14, weight: .semibold))
+                .foregroundStyle(Palette.ink2)
+                .buttonStyle(.plain)
+                .frame(minHeight: 44)
+                .accessibilityLabel("Change email, currently \(email)")
         }
-        .buttonStyle(.plain)
-        .accessibilityLabel("Change email, currently \(email)")
 
         Text(provider == .other ? "Sign in" : "Paste your code")
             .font(.system(size: 30, weight: .bold))
             .tracking(-0.7)
             .foregroundStyle(Palette.ink)
-            .padding(.top, 18)
+            .padding(.top, 20)
         Text(provider == .other
              ? "Your password, and your provider’s server names."
-             : "Copy the code on \(provider.companyName)’s page and paste it below.")
+             : provider.appPasswordShape != nil
+               ? "Copy the 16-letter code from \(provider.companyName)’s page. It lets Mailbox read your mail without your password."
+               : "Copy the code on \(provider.companyName)’s page and paste it below.")
             .font(.system(size: 16))
             .foregroundStyle(Palette.ink2)
             .fixedSize(horizontal: false, vertical: true)
             .padding(.top, 6)
+
+        #if os(macOS)
+        // On a Mac, Google often asks for the passkey on your iPhone, so offer the phone first.
+        if provider == .gmail, let codeURL { PhoneQRCard(url: codeURL, company: provider.companyName).padding(.top, 20) }
+        #endif
 
         codeField.padding(.top, 22)
 
@@ -286,41 +322,48 @@ struct AddAccountView: View {
         .opacity(canConnect || working ? 1 : 0.4)
         .padding(.top, 24)
 
-        if provider == .gmail {
-            // Google refuses to make a code in a few cases; say so plainly, one tap from the fix.
-            Button { showHelp = true } label: {
-                HStack(spacing: 12) {
-                    Image(systemName: "exclamationmark.circle").font(.system(size: 19, weight: .semibold))
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("Google said “not available”?").font(.system(size: 15, weight: .semibold))
-                        Text("If it didn’t work, tap here. It’s a quick fix.").font(.system(size: 13))
-                    }
-                    Spacer(minLength: 0)
-                    Image(systemName: "chevron.right").font(.system(size: 13, weight: .bold))
-                }
-                .foregroundStyle(Tone.warn.ink)
-                .padding(.horizontal, 14)
-                .padding(.vertical, 12)
-                .toneBlock(.warn, radius: 10)
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .padding(.top, 20)
+        if provider != .other {
+            Label("Kept only in this device’s Keychain", systemImage: "lock")
+                .font(.system(size: 12.5))
+                .foregroundStyle(Palette.ink2)
+                .frame(maxWidth: .infinity)
+                .padding(.top, 12)
         }
 
-        if let codeURL {
-            HStack(spacing: 18) {
-                Button("Open \(provider.companyName)’s page again") { openURL(codeURL) }
-                if !provider.appPasswordSteps.isEmpty && provider != .gmail {
-                    Button("Need help?") { showHelp = true }
+        // Quiet help rows instead of a warning box.
+        VStack(spacing: 0) {
+            if provider == .gmail {
+                helpRow(icon: "questionmark.circle", title: "Google said “not available”?",
+                        detail: "Turn on 2-Step Verification first. It takes a minute.") { showHelp = true }
+            } else if !provider.appPasswordSteps.isEmpty {
+                helpRow(icon: "questionmark.circle", title: "Need help?", detail: nil) { showHelp = true }
+            }
+            if let codeURL {
+                if provider != .other { Divider().overlay(Palette.hairline) }
+                helpRow(icon: "arrow.up.right.square", title: "Open \(provider.companyName)’s page again", detail: nil) {
+                    openURL(codeURL)
                 }
             }
-            .font(.system(size: 14))
-            .foregroundStyle(Palette.ink2)
-            .buttonStyle(.plain)
-            .frame(maxWidth: .infinity, minHeight: 44)
-            .padding(.top, 6)
         }
+        .overlay(alignment: .top) { Rectangle().fill(Palette.hairline).frame(height: 1) }
+        .padding(.top, 28)
+    }
+
+    private func helpRow(icon: String, title: String, detail: String?, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: 12) {
+                Image(systemName: icon).font(.system(size: 17)).foregroundStyle(Palette.ink2).frame(width: 22)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title).font(.system(size: 15, weight: .semibold)).foregroundStyle(Palette.ink)
+                    if let detail { Text(detail).font(.system(size: 12.5)).foregroundStyle(Palette.ink2) }
+                }
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.right").font(.system(size: 12, weight: .semibold)).foregroundStyle(Palette.ink3)
+            }
+            .frame(minHeight: 52)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
     }
 
     private func signInWithGoogle() async {
@@ -342,7 +385,12 @@ struct AddAccountView: View {
 
     private func goToStepTwo() {
         guard email.contains("@") else { return }
+        #if os(macOS)
+        // Gmail on a Mac: show the phone option first (Google's passkey usually lives there).
+        if let codeURL, provider != .gmail { openURL(codeURL) }
+        #else
         if let codeURL { openURL(codeURL) }
+        #endif
         step = 2
     }
 
@@ -383,14 +431,16 @@ struct AddAccountView: View {
 
     private var codeField: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text(provider == .other ? "Password" : "Paste the code")
+            Text(provider == .other ? "Password" : "Your code")
                 .font(.system(size: 14, weight: .semibold))
                 .foregroundStyle(Palette.ink2)
+            SecureOrPlainCodeField(code: $password,
+                                   monospaced: provider.appPasswordShape != nil,
+                                   placeholder: provider.appPasswordShape != nil ? "xxxx xxxx xxxx xxxx" : "",
+                                   border: borderColor)
             HStack(spacing: 8) {
-                SecureOrPlainCodeField(code: $password,
-                                       monospaced: provider.appPasswordShape != nil,
-                                       placeholder: provider.appPasswordShape != nil ? "xxxx xxxx xxxx xxxx" : "",
-                                       border: borderColor)
+                codeStatus
+                Spacer(minLength: 8)
                 #if os(iOS)
                 // Pasting avoids mistyping look-alike letters (l and i, I and l).
                 PasteButton(payloadType: String.self) { strings in
@@ -409,7 +459,6 @@ struct AddAccountView: View {
                 .fixedSize()
                 #endif
             }
-            codeStatus
 
         }
     }
@@ -710,6 +759,30 @@ struct SettingsView: View {
                                 .foregroundStyle(Palette.trash)
                                 .frame(minWidth: 44, minHeight: 44)
                                 .buttonStyle(.plain)
+                        }
+                    }
+                    // Added on the other device: only the address travels, so each needs its own code here.
+                    ForEach(model.accountsElsewhere) { account in
+                        HStack(spacing: 14) {
+                            Image(systemName: "arrow.triangle.2.circlepath")
+                                .font(.system(size: 15, weight: .semibold)).foregroundStyle(Palette.ink2)
+                                .frame(width: 40, height: 40)
+                                .background(Palette.sunk, in: Circle())
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(account.email).font(.system(.body, weight: .semibold)).foregroundStyle(Palette.ink)
+                                    .lineLimit(1).truncationMode(.middle)
+                                Text("Added on your other device").font(.system(.footnote)).foregroundStyle(Palette.ink2)
+                            }
+                            Spacer()
+                            Button("Not here") { model.dismissElsewhere(account) }
+                                .font(.system(.subheadline)).foregroundStyle(Palette.ink2)
+                                .frame(minHeight: 44).buttonStyle(.plain)
+                            Button("Add") {
+                                model.addAccountPrefill = account
+                                if model.canAddAccount { showAdd = true } else { showPlans = true }
+                            }
+                            .font(.system(.subheadline, weight: .semibold)).foregroundStyle(Palette.blue)
+                            .frame(minWidth: 44, minHeight: 44).buttonStyle(.plain)
                         }
                     }
                     // Free includes one account; another one opens the plans.
@@ -1124,3 +1197,58 @@ enum AppVersion {
         return build.isEmpty || build == "1" ? "Mailbox \(version)" : "Mailbox \(version) · build \(build)"
     }
 }
+
+#if os(macOS)
+/// "Get the code on your iPhone": a QR code that opens Google's code page on the phone, where
+/// Google's passkey check just works. The copied code reaches this Mac through Universal Clipboard.
+struct PhoneQRCard: View {
+    let url: URL
+    let company: String
+    @Environment(\.openURL) private var openURL
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 16) {
+            qr
+                .interpolation(.none)
+                .resizable()
+                .frame(width: 128, height: 128)
+                .padding(10)
+                .background(Color.white, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Palette.hairline))
+                .accessibilityLabel("QR code that opens \(company)’s code page on your iPhone")
+            VStack(alignment: .leading, spacing: 8) {
+                Text("Easiest on your iPhone").font(.system(size: 15, weight: .semibold)).foregroundStyle(Palette.ink)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("1. Point your iPhone’s camera at the code.")
+                    Text("2. Name it Mailbox and tap Create.")
+                    Text("3. Copy the code. It shows up here to paste.")
+                }
+                .font(.system(size: 13))
+                .foregroundStyle(Palette.ink2)
+                .fixedSize(horizontal: false, vertical: true)
+                Button("Or open \(company)’s page on this Mac") { openURL(url) }
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(Palette.ink)
+                    .buttonStyle(.plain)
+                    .padding(.top, 2)
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(14)
+        .background(Color.white.opacity(0.7), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Palette.hairline))
+    }
+
+    private var qr: Image {
+        let filter = CIFilter.qrCodeGenerator()
+        filter.message = Data(url.absoluteString.utf8)
+        filter.correctionLevel = "M"
+        let context = CIContext()
+        guard let output = filter.outputImage?.transformed(by: CGAffineTransform(scaleX: 8, y: 8)),
+              let cg = context.createCGImage(output, from: output.extent) else {
+            return Image(systemName: "qrcode")
+        }
+        return Image(decorative: cg, scale: 1)
+    }
+}
+#endif

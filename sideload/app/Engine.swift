@@ -165,7 +165,8 @@ final class IPADownloader: ObservableObject {
         set { UserDefaults.standard.set(newValue, forKey: "mailboxKey") }
     }
 
-    var hasKey: Bool { !key.isEmpty }
+    /// The iPhone app is free now, so no download key is needed (an old one is still sent, harmlessly).
+    var hasKey: Bool { true }
 
     /// Handles a link from the website. Returns true when it was ours.
     func handle(_ url: URL) -> Bool {
@@ -179,8 +180,7 @@ final class IPADownloader: ObservableObject {
 
     /// Downloads Mailbox.ipa into Sideload's own folder and returns where it is.
     func fetch() async -> URL? {
-        guard hasKey,
-              let url = URL(string: "https://mailbox.omniiii.com/api/ipa?k=\(key.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? "")")
+        guard let url = URL(string: "https://mailbox.omniiii.com/api/ipa")
         else { return nil }
         state = .downloading
         do {

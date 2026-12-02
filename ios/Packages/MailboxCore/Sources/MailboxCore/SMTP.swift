@@ -9,9 +9,15 @@ public struct OutgoingMessage: Sendable, Equatable {
     public var body: String
     public var inReplyTo: String?
     public var references: [String]
+    /// The formatted version (bold, links, lists…). Sent alongside the plain text when set.
+    public var html: String?
+    public var attachments: [OutgoingAttachment]
 
     public init(from: EmailAddress, to: [EmailAddress], cc: [EmailAddress] = [], bcc: [EmailAddress] = [],
-                subject: String, body: String, inReplyTo: String? = nil, references: [String] = []) {
+                subject: String, body: String, inReplyTo: String? = nil, references: [String] = [],
+                html: String? = nil, attachments: [OutgoingAttachment] = []) {
+        self.html = html
+        self.attachments = attachments
         self.from = from
         self.to = to
         self.cc = cc
@@ -23,6 +29,19 @@ public struct OutgoingMessage: Sendable, Equatable {
     }
 
     public var allRecipients: [EmailAddress] { to + cc + bcc }
+}
+
+/// A file sent with an email.
+public struct OutgoingAttachment: Sendable, Equatable {
+    public var filename: String
+    public var mimeType: String
+    public var data: Data
+
+    public init(filename: String, mimeType: String, data: Data) {
+        self.filename = filename
+        self.mimeType = mimeType.isEmpty ? "application/octet-stream" : mimeType
+        self.data = data
+    }
 }
 
 public enum MessageComposer {
@@ -40,11 +59,59 @@ public enum MessageComposer {
         if let reply = m.inReplyTo, !reply.isEmpty { lines.append("In-Reply-To: \(reply)") }
         if !m.references.isEmpty { lines.append("References: \(m.references.joined(separator: " "))") }
         lines.append("MIME-Version: 1.0")
-        lines.append("Content-Type: text/plain; charset=utf-8; format=flowed")
-        lines.append("Content-Transfer-Encoding: quoted-printable")
         lines.append("X-Mailer: Mailbox")
-        let text = lines.joined(separator: "\r\n") + "\r\n\r\n" + TransferEncoding.encodeQuotedPrintable(m.body) + "\r\n"
+        let html = m.html.flatMap { $0.isEmpty ? nil : $0 }
+        if html == nil && m.attachments.isEmpty {
+            lines.append("Content-Type: text/plain; charset=utf-8; format=flowed")
+            lines.append("Content-Transfer-Encoding: quoted-printable")
+            let text = lines.joined(separator: "\r\n") + "\r\n\r\n" + TransferEncoding.encodeQuotedPrintable(m.body) + "\r\n"
+            return (Data(text.utf8), id)
+        }
+        let seed = UUID().uuidString.replacingOccurrences(of: "-", with: "").lowercased()
+        // The words: plain text, plus the formatted version when there is one.
+        var textPart: [String]
+        let plain = ["Content-Type: text/plain; charset=utf-8; format=flowed", "Content-Transfer-Encoding: quoted-printable",
+                     "", TransferEncoding.encodeQuotedPrintable(m.body)]
+        if let html {
+            let alt = "alt-" + seed
+            textPart = ["Content-Type: multipart/alternative; boundary=\"\(alt)\"", "", "--" + alt] + plain
+            textPart += ["--" + alt, "Content-Type: text/html; charset=utf-8", "Content-Transfer-Encoding: quoted-printable",
+                         "", TransferEncoding.encodeQuotedPrintable(html), "--" + alt + "--"]
+        } else {
+            textPart = plain
+        }
+        var body: [String]
+        if m.attachments.isEmpty {
+            body = textPart
+        } else {
+            let mixed = "mix-" + seed
+            body = ["Content-Type: multipart/mixed; boundary=\"\(mixed)\"", "", "--" + mixed] + textPart
+            for a in m.attachments {
+                let name = filenameParameter(a.filename)
+                body += ["--" + mixed,
+                         "Content-Type: \(a.mimeType); \(name.replacingOccurrences(of: "filename", with: "name"))",
+                         "Content-Disposition: attachment; \(name)",
+                         "Content-Transfer-Encoding: base64", "",
+                         a.data.base64EncodedString(options: [.lineLength76Characters, .endLineWithCarriageReturn, .endLineWithLineFeed])]
+            }
+            body.append("--" + mixed + "--")
+        }
+        // The first lines of the body are the top part's own headers.
+        let headerEnd = body.firstIndex(of: "") ?? 0
+        lines += body[..<headerEnd]
+        let rest = body[(headerEnd + 1)...]
+        let text = lines.joined(separator: "\r\n") + "\r\n\r\n" + rest.joined(separator: "\r\n") + "\r\n"
         return (Data(text.utf8), id)
+    }
+
+    /// `filename="report.pdf"`, or the RFC 2231 form for names with accents or other non-ASCII letters.
+    static func filenameParameter(_ raw: String) -> String {
+        let name = raw.replacingOccurrences(of: "\"", with: "'").replacingOccurrences(of: "\r", with: "").replacingOccurrences(of: "\n", with: "")
+        if name.unicodeScalars.allSatisfy({ $0.isASCII && $0.value >= 32 }) { return "filename=\"\(name)\"" }
+        var allowed = CharacterSet.alphanumerics.intersection(CharacterSet(charactersIn: Unicode.Scalar(0)...Unicode.Scalar(127)))
+        allowed.insert(charactersIn: "-._~")
+        let encoded = name.addingPercentEncoding(withAllowedCharacters: allowed) ?? "attachment"
+        return "filename*=utf-8''\(encoded)"
     }
 
     /// "Re: " prefix without stacking.

@@ -23,8 +23,15 @@ export const Route = createFileRoute("/api/mac-update")({
           const text = (await sum.text()).trim().split(/\s+/)[0] ?? "";
           if (/^[0-9a-f]{64}$/i.test(text)) sha256 = text.toLowerCase();
         }
+        // The iPhone app compares this with its own, so it only offers an update when Mailbox changed.
+        let ipa_hash: string | null = null;
+        const ipaSum = rel.assets.some((a) => a.name === "Mailbox-ipa.hash") ? await fetchReleaseFile("Mailbox-ipa.hash") : null;
+        if (ipaSum) {
+          const text = (await ipaSum.text()).trim();
+          if (/^[0-9a-f]{40,64}$/i.test(text)) ipa_hash = text.toLowerCase();
+        }
         const url = new URL("/api/mac-update-file", request.url).toString();
-        return new Response(JSON.stringify({ build, url, sha256 }), {
+        return new Response(JSON.stringify({ build, url, sha256, ipa_hash }), {
           headers: { "content-type": "application/json", "cache-control": "no-store" },
         });
       },

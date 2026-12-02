@@ -35,7 +35,7 @@ struct NoiseView: View {
                         .padding(.top, 10)
                 }
                 HStack(spacing: 10) {
-                    Button { confirmClear = true } label: {
+                    Button { withAnimation(.snappy) { confirmClear = true } } label: {
                         Label("Archive All", systemImage: "archivebox")
                             .font(.system(size: 14, weight: .semibold))
                             .lineLimit(1)
@@ -67,13 +67,42 @@ struct NoiseView: View {
                 .padding(.top, 12)
                 .padding(.bottom, 8)
 
+                // Asks right under Archive All (not at the bottom of the screen), so the answer is a short reach away.
+                if confirmClear {
+                    VStack(alignment: .leading, spacing: 10) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Archive all \(total) emails in Noise?")
+                                .font(.system(size: 15, weight: .semibold)).foregroundStyle(Palette.ink)
+                            Text("They stay in your email account’s archive. Nothing is deleted.")
+                                .font(.system(size: 12.5)).foregroundStyle(Palette.ink2)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                        HStack(spacing: 8) {
+                            Button {
+                                withAnimation(.snappy) { confirmClear = false }
+                                model.clearNoise()
+                            } label: { Text("Archive \(total)") }
+                                .buttonStyle(PillButtonStyle(kind: .primary))
+                            Button { withAnimation(.snappy) { confirmClear = false } } label: { Text("Cancel") }
+                                .buttonStyle(PillButtonStyle(kind: .secondary))
+                        }
+                    }
+                    .padding(12)
+                    .background(Color.white, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Palette.hairlineStrong))
+                    .padding(.horizontal, Metrics.gutter)
+                    .padding(.bottom, 8)
+                    .transition(.opacity.combined(with: .move(edge: .top)))
+                }
+
+                // Centred, like the Inbox tabs.
                 HStack(spacing: 18) {
                     filterTab("All", value: nil)
                     filterTab("Newsletters", value: .newsletter)
                     filterTab("Promotions", value: .promotion)
                     filterTab("Receipts", value: .receipt)
-                    Spacer()
                 }
+                .frame(maxWidth: .infinity)
                 .padding(.horizontal, Metrics.gutter)
                 .overlay(alignment: .bottom) { Rectangle().fill(Palette.hairline).frame(height: 1) }
 
@@ -91,10 +120,22 @@ struct NoiseView: View {
                 if groups.isEmpty {
                     EmptyState(folder: .noise).padding(.top, 40)
                 } else {
+                    // Grouped under the same centred day bands as Inbox and Later, newest first,
+                    // by each sender's latest email.
                     VStack(spacing: 0) {
-                        ForEach(groups) { g in group(g) }
+                        ForEach(Self.byDay(groups), id: \.title) { day in
+                            Text(day.title)
+                                .font(.system(size: 12, weight: .semibold))
+                                .foregroundStyle(day.title == "Today" ? Palette.ink : Palette.ink2)
+                                .frame(maxWidth: .infinity, alignment: .center)
+                                .frame(height: 24)
+                                .background {
+                                    Palette.chrome
+                                        .overlay(alignment: .bottom) { Rectangle().fill(Palette.hairline).frame(height: 1) }
+                                }
+                            ForEach(day.items) { g in group(g) }
+                        }
                     }
-                    .padding(.top, 4)
                 }
             }
             .padding(.bottom, 12)
@@ -103,15 +144,22 @@ struct NoiseView: View {
         .sheet(isPresented: $showSeasons) {
             NavigationStack { SaleSeasonsView() }.environment(model).dismissOnOutsideClick()
         }
-        .refreshable { await model.refresh() }
+        // Pull to refresh lets go straight away: the only loading sign is the small one beside the title.
+            .refreshable { Task { await model.refresh() } }
         .sheet(item: $keepIssues) { g in
             KeepIssuesSheet(address: g.address, name: g.name).dismissOnOutsideClick()
         }
-        .confirmationDialog("Archive everything in Noise?", isPresented: $confirmClear, titleVisibility: .visible) {
-            Button("Archive \(total) emails") { model.clearNoise() }
-        } message: {
-            Text("They stay in your email account’s archive. Nothing is deleted.")
+
+    }
+
+    /// Sender groups split by the day of their latest email, newest day first.
+    static func byDay(_ groups: [MailboxModel.SenderGroup]) -> [(title: String, items: [MailboxModel.SenderGroup])] {
+        var out: [(String, [MailboxModel.SenderGroup])] = []
+        for g in groups.sorted(by: { $0.latest.date > $1.latest.date }) {
+            let t = MailList.bandTitle(g.latest.date)
+            if out.last?.0 == t { out[out.count - 1].1.append(g) } else { out.append((t, [g])) }
         }
+        return out.map { (title: $0.0, items: $0.1) }
     }
 
     private func filterTab(_ title: String, value: MailCategory?) -> some View {
@@ -280,16 +328,17 @@ struct ScreenerStrip: View {
         let people = model.screener
         if !people.isEmpty {
             VStack(alignment: .leading, spacing: 10) {
-                HStack {
-                    Eyebrow(text: people.count == 1 ? "1 new sender" : "\(people.count) new senders", color: Palette.blue)
+                HStack(alignment: .firstTextBaseline) {
+                    Text(people.count == 1 ? "1 new sender" : "\(people.count) new senders")
+                        .font(.system(size: 13, weight: .semibold)).foregroundStyle(Palette.ink)
                     Spacer()
-                    Text("Want to hear from them?").font(.system(.caption, weight: .medium)).foregroundStyle(Palette.ink2)
+                    Text("Where should they go?").font(.system(size: 12.5)).foregroundStyle(Palette.ink2)
                 }
                 ForEach(people.prefix(2)) { m in
                     VStack(alignment: .leading, spacing: 10) {
                         Button { onOpen(m) } label: {
                             HStack(spacing: 10) {
-                                Avatar(address: m.from, size: 34)
+                                Avatar(address: m.from, size: 32)
                                 VStack(alignment: .leading, spacing: 1) {
                                     Text(m.from.displayName).font(.system(.subheadline, weight: .semibold)).foregroundStyle(Palette.ink)
                                     Text(m.subject).font(.system(.caption)).foregroundStyle(Palette.ink2).lineLimit(1)
@@ -299,18 +348,13 @@ struct ScreenerStrip: View {
                             .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
-                        HStack(spacing: 8) {
-                            Button("Yes") { model.setRule(.inbox, for: m.from.address) }
-                                .buttonStyle(SmallActionStyle(kind: .dark))
-                            Button("Noise") { model.setRule(.noise, for: m.from.address) }
-                                .buttonStyle(SmallActionStyle(kind: .light))
-                            Button("Block") { model.setRule(.block, for: m.from.address) }
-                                .buttonStyle(SmallActionStyle(kind: .light))
-                        }
+                        SenderChoice(inbox: { model.setRule(.inbox, for: m.from.address) },
+                                     noise: { model.setRule(.noise, for: m.from.address) },
+                                     block: { model.setRule(.block, for: m.from.address) })
                     }
                     .padding(12)
-                    .background(Palette.raised, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
-                    .overlay(RoundedRectangle(cornerRadius: 7, style: .continuous).strokeBorder(Palette.hairline))
+                    .background(Color.white, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Palette.hairline))
                 }
             }
             .padding(.horizontal, Metrics.gutter)
@@ -401,5 +445,61 @@ struct KeepIssuesSheet: View {
         .onAppear {
             if subject.isEmpty { subject = RuleSuggester.subjectKey(model.subjects(from: address)) }
         }
+    }
+}
+
+
+/// Inbox · Noise · Block for a new sender: three labelled choices in one soft tray, Inbox raised as the usual answer.
+struct SenderChoice: View {
+    var inbox: () -> Void
+    var noise: () -> Void
+    var block: () -> Void
+
+    var body: some View {
+        ChoiceTray(choices: [
+            .init(title: "Inbox", symbol: "tray", action: inbox),
+            .init(title: "Noise", symbol: "line.3.horizontal", action: noise),
+            .init(title: "Block", symbol: "nosign", action: block),
+        ])
+    }
+}
+
+/// A grey tray of choices; the first is the suggested one, raised in white.
+/// Used by the New sender card and the Spam card so they look alike.
+struct ChoiceTray: View {
+    struct Choice {
+        let title: String
+        let symbol: String
+        let action: () -> Void
+    }
+    let choices: [Choice]
+
+    var body: some View {
+        HStack(spacing: 4) {
+            ForEach(Array(choices.enumerated()), id: \.offset) { i, c in
+                choice(c, raised: i == 0)
+            }
+        }
+        .padding(3)
+        .background(Palette.sunk, in: RoundedRectangle(cornerRadius: 11, style: .continuous))
+    }
+
+    private func choice(_ c: Choice, raised: Bool) -> some View {
+        Button(action: c.action) {
+            Label(c.title, systemImage: c.symbol)
+                .labelStyle(.titleAndIcon)
+                .font(.system(size: 13.5, weight: .semibold))
+                .foregroundStyle(raised ? Palette.ink : Color(hex: 0x2A3335))
+                .lineLimit(1)
+                .frame(maxWidth: .infinity, minHeight: 40)
+                .background {
+                    if raised {
+                        RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Color.white)
+                            .shadow(color: Color(hex: 0x111617).opacity(0.12), radius: 1, y: 1)
+                    }
+                }
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(PressableStyle())
     }
 }

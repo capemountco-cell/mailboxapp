@@ -31,6 +31,9 @@ targets:
       properties:
         UIBackgroundModes: [fetch]
         BGTaskSchedulerPermittedIdentifiers: [co.capemount.mailbox.refresh]
+        # A fingerprint of the Mailbox app's own code (set by CI), so the "newer Mailbox" line
+        # only shows when Mailbox itself changed, not when only Sideload did.
+        MailboxSourceHash: $(MAILBOX_SOURCE_HASH)
     settings:
       base:
         PRODUCT_NAME: Mailbox
