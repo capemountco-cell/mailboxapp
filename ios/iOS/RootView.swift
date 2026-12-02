@@ -5,6 +5,8 @@ struct RootView: View {
     @Environment(MailboxModel.self) private var model
     @Environment(\.scenePhase) private var undoScenePhase
     @State private var folder: MailFolder = .inbox
+    /// Where you were before opening a place that isn't in the bottom bar (Spam, Archive…), for the back button.
+    @State private var cameFrom: MailFolder?
     @State private var category: MailCategory?
     @State private var search = ""
     @State private var path: [String] = []
@@ -61,7 +63,7 @@ struct RootView: View {
                         Group {
                             if folder == .noise {
                                 NoiseView(search: search, onOpen: { path.append($0.id) },
-                                          onShowSpam: { withAnimation { folder = .spam } })
+                                          onShowSpam: { withAnimation { cameFrom = .noise; folder = .spam } })
                             } else {
                                 MailList(messages: model.messages(in: folder, category: folder == .inbox ? category : nil, search: search),
                                          folder: folder, selection: .constant(nil), onSnooze: { snoozing = $0 },
@@ -128,7 +130,10 @@ struct RootView: View {
         .sheet(isPresented: $showMore) {
             MoreSheet(current: folder, onPick: { f in
                 showMore = false
-                withAnimation { folder = f }
+                withAnimation {
+                    if tabs.contains(folder) { cameFrom = folder }
+                    folder = f
+                }
             }, onDrafts: {
                 showMore = false
                 Task { try? await Task.sleep(nanoseconds: 400_000_000); showDrafts = true }
@@ -168,6 +173,24 @@ struct RootView: View {
     private var header: some View {
         VStack(alignment: .leading, spacing: 2) {
             HStack {
+                if !tabs.contains(folder) {
+                    // Spam, Archive, Sent or Trash: a clear way back to where you came from.
+                    Button {
+                        withAnimation { folder = cameFrom ?? .inbox; cameFrom = nil }
+                    } label: {
+                        HStack(spacing: 4) {
+                            Image(systemName: "chevron.left").font(.system(size: 14, weight: .bold))
+                            Text((cameFrom ?? .inbox).title).font(.system(size: 15, weight: .semibold)).lineLimit(1)
+                        }
+                        .foregroundStyle(Palette.ink)
+                        .padding(.leading, 8).padding(.trailing, 12)
+                        .frame(height: 40)
+                        .background(Palette.sunk, in: Capsule())
+                        .contentShape(Capsule())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Back to \((cameFrom ?? .inbox).title)")
+                } else {
                 Button { showMore = true } label: {
                     AccountAvatar(account: model.shownAccount ?? model.accounts.first, size: 34, fallbackInitial: accountInitial)
                         .overlay(alignment: .topTrailing) {
@@ -181,6 +204,7 @@ struct RootView: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(model.drafts.isEmpty ? "Folders, plan and settings" : "Folders, plan and settings, \(model.drafts.count) drafts")
+                }
                 Spacer()
                 // BlackBerry-style centred title band: place, then account · how many new.
                 // With more than one account, tap it to switch accounts.

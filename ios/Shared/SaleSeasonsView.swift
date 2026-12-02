@@ -192,30 +192,32 @@ struct RegionPicker: View {
     }
 }
 
-/// The yellow note at the top of Noise while a season is on.
+/// The calm note at the top of Noise while a season is on.
 struct SaleSeasonNote: View {
     let season: SaleSeason
     var onChange: () -> Void
 
     var body: some View {
+        // Calm, like the rest of the app: ink and grey on white, no orange.
         HStack(spacing: 10) {
-            Image(systemName: "calendar").font(.system(size: 16, weight: .semibold))
+            Image(systemName: "calendar").font(.system(size: 15, weight: .medium)).foregroundStyle(Palette.ink2)
             VStack(alignment: .leading, spacing: 1) {
-                Text(season.title).font(.system(size: 14, weight: .semibold))
+                Text(season.title).font(.system(size: 14, weight: .semibold)).foregroundStyle(Palette.ink)
                 Text(SaleSeasonsSetting.toLater ? "Sale emails wait in Later until \(endDay) is over."
                                                 : "Sale emails come here until \(endDay).")
-                    .font(.system(size: 12.5))
+                    .font(.system(size: 12.5)).foregroundStyle(Palette.ink2)
             }
             Spacer(minLength: 8)
             Button("Change", action: onChange)
                 .font(.system(size: 13.5, weight: .semibold))
+                .foregroundStyle(Palette.ink2)
                 .buttonStyle(.plain)
                 .frame(minHeight: 44)
         }
-        .foregroundStyle(Tone.warn.ink)
         .padding(.horizontal, 12)
-        .padding(.vertical, 6)
-        .toneBlock(.warn)
+        .padding(.vertical, 4)
+        .background(Color.white, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(Palette.hairline))
     }
 
     private var endDay: String {

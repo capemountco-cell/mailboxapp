@@ -35,7 +35,7 @@ struct NoiseView: View {
                         .padding(.top, 10)
                 }
                 HStack(spacing: 10) {
-                    Button { confirmClear = true } label: {
+                    Button { withAnimation(.snappy) { confirmClear = true } } label: {
                         Label("Archive All", systemImage: "archivebox")
                             .font(.system(size: 14, weight: .semibold))
                             .lineLimit(1)
@@ -66,6 +66,34 @@ struct NoiseView: View {
                 .padding(.horizontal, Metrics.gutter)
                 .padding(.top, 12)
                 .padding(.bottom, 8)
+
+                // Asks right under Archive All (not at the bottom of the screen), so the answer is a short reach away.
+                if confirmClear {
+                    VStack(alignment: .leading, spacing: 10) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Archive all \(total) emails in Noise?")
+                                .font(.system(size: 15, weight: .semibold)).foregroundStyle(Palette.ink)
+                            Text("They stay in your email account’s archive. Nothing is deleted.")
+                                .font(.system(size: 12.5)).foregroundStyle(Palette.ink2)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                        HStack(spacing: 8) {
+                            Button {
+                                withAnimation(.snappy) { confirmClear = false }
+                                model.clearNoise()
+                            } label: { Text("Archive \(total)") }
+                                .buttonStyle(PillButtonStyle(kind: .primary))
+                            Button { withAnimation(.snappy) { confirmClear = false } } label: { Text("Cancel") }
+                                .buttonStyle(PillButtonStyle(kind: .secondary))
+                        }
+                    }
+                    .padding(12)
+                    .background(Color.white, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Palette.hairlineStrong))
+                    .padding(.horizontal, Metrics.gutter)
+                    .padding(.bottom, 8)
+                    .transition(.opacity.combined(with: .move(edge: .top)))
+                }
 
                 HStack(spacing: 18) {
                     filterTab("All", value: nil)
@@ -107,11 +135,7 @@ struct NoiseView: View {
         .sheet(item: $keepIssues) { g in
             KeepIssuesSheet(address: g.address, name: g.name).dismissOnOutsideClick()
         }
-        .confirmationDialog("Archive everything in Noise?", isPresented: $confirmClear, titleVisibility: .visible) {
-            Button("Archive \(total) emails") { model.clearNoise() }
-        } message: {
-            Text("They stay in your email account’s archive. Nothing is deleted.")
-        }
+
     }
 
     private func filterTab(_ title: String, value: MailCategory?) -> some View {
