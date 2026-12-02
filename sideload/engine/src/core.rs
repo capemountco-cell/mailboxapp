@@ -114,6 +114,10 @@ pub async fn install(
                         plain(&e)
                     )
                 })?;
+                // Still paired with the Mac too? (An older Sideload could replace the Mac's pairing.)
+                if provider.get_pairing_file().await.is_err() {
+                    return Err("This Mac is no longer paired with your iPhone. Unplug the iPhone, plug it back in, unlock it and tap Trust, then click Put Sideload on iPhone again.".into());
+                }
                 status("Paired. Preparing Sideload for iPhone…");
                 with_pairing_file(&ipa, &pairing, mailbox_key.as_deref()).map_err(|e| format!("Couldn't prepare Sideload for iPhone: {e}"))?
             } else {
@@ -247,7 +251,9 @@ pub fn plain(e: &impl std::fmt::Display) -> String {
 /// What an install failure means, in words a person can act on.
 fn install_error(detail: &str) -> String {
     let d = detail.to_lowercase();
-    if d.contains("lockdown session") || d.contains("socket") {
+    if d.contains("does not have pairing file") {
+        format!("This Mac is no longer paired with your iPhone. Unplug the iPhone, plug it back in, unlock it and tap Trust (Finder may ask too), then try again. ({detail})")
+    } else if d.contains("lockdown session") || d.contains("socket") {
         format!("The iPhone stopped the connection. On your Mac, open Sideload, connect this iPhone with a cable and click Put Sideload on iPhone again, then try once more. ({detail})")
     } else if d.contains("app id") {
         format!("Apple's limit on apps for this Apple ID was reached. With a free Apple ID you can have 3 apps and register 10 a week. Remove an app you installed this way, or wait a few days. ({detail})")
@@ -353,7 +359,10 @@ async fn new_pairing(
     usbmuxd: &mut UsbmuxdConnection,
     udid: &str,
 ) -> Result<Vec<u8>, String> {
-    let buid = usbmuxd.get_buid().await.map_err(|e| e.to_string())?;
+    // Its own identity, not the Mac's: the iPhone keeps one pairing per computer identity, so
+    // reusing the Mac's (from usbmuxd) replaced the Mac's own pairing and cut the Mac off.
+    let _ = usbmuxd;
+    let buid = uuid::Uuid::new_v4().to_string().to_uppercase();
     let host_id = uuid::Uuid::new_v4().to_string().to_uppercase();
     let mut lockdown = LockdownClient::connect(provider).await.map_err(|e| e.to_string())?;
     let mut pairing = tokio::time::timeout(
