@@ -109,6 +109,8 @@ public struct Draft: Codable, Sendable, Equatable, Identifiable {
 ///   the marker is still there on the next launch and the draft reopens automatically.
 /// - Up to 20 earlier versions are kept per draft, one per pause in writing.
 public final class DraftStore: @unchecked Sendable {
+    /// True when the last save couldn't be written (for example, the device is full).
+    public private(set) var lastSaveFailed = false
     public let directory: URL
     public static let maxVersions = 20
     /// A new version is kept when you pause this long, or when the text changes a lot.
@@ -162,8 +164,11 @@ public final class DraftStore: @unchecked Sendable {
             }
             if d.versions.count > Self.maxVersions { d.versions.removeFirst(d.versions.count - Self.maxVersions) }
         }
-        if let data = try? Self.encoder.encode(d) {
-            try? data.write(to: url(for: d.id), options: [.atomic])
+        do {
+            try Self.encoder.encode(d).write(to: url(for: d.id), options: [.atomic])
+            lastSaveFailed = false
+        } catch {
+            lastSaveFailed = true
         }
         return d
     }

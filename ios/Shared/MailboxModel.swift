@@ -1177,7 +1177,8 @@ final class MailboxModel {
         d.attachments = c.attachments.isEmpty ? nil : c.attachments
         let saved = draftStore.save(d)
         syncDraftSoon(c.id)
-        return saved
+        // Never claim "Saved" for a draft that didn't reach the device's storage.
+        return draftStore.lastSaveFailed ? nil : saved
     }
 
     func openedDraft(_ id: UUID) { draftStore.markOpen(id) }
@@ -1315,6 +1316,15 @@ final class MailboxModel {
             do {
                 try await send(outgoing, from: account)
                 sentDraft(d.id)
+            } catch MailError.maybeSent {
+                // It may have gone out: don't send it again by itself. It waits in Drafts, unscheduled.
+                var kept = d
+                kept.sendAt = nil
+                _ = draftStore.save(kept)
+                loadDrafts()
+                syncProblem = SyncProblem(title: "A scheduled email may have been sent",
+                                          detail: "Your connection dropped as it went. It’s in Drafts; check Sent before sending it again.",
+                                          fixInSettings: false)
             } catch {
                 // Stays scheduled; tried again on the next check.
             }
@@ -1390,7 +1400,10 @@ final class MailboxModel {
             try await send(q.outgoing, from: q.account)
             if q.saved { sentDraft(q.draft.id) }
         } catch {
-            reopenedDraft = ReopenedDraft(draft: q.draft, note: "Couldn’t send. Check your connection and try again.")
+            let note = (error as? MailError) == .maybeSent
+                ? "Your connection dropped as it went, so it may have been sent. Check Sent before sending again."
+                : "Couldn’t send. Check your connection and try again."
+            reopenedDraft = ReopenedDraft(draft: q.draft, note: note)
         }
     }
 
@@ -1542,7 +1555,11 @@ final class MailboxModel {
             throw MailError.authenticationFailed("missing password")
         }
         let roles = snapshot.roles[account.id] ?? MailboxRoles()
-        try await engine.send(outgoing, account: account, password: password, roles: roles)
+        let filed = try await engine.send(outgoing, account: account, password: password, roles: roles)
+        if !filed {
+            syncProblem = SyncProblem(title: "Sent, but no copy in your Sent folder",
+                                      detail: "The email went out. Your mail server didn’t take the copy for Sent.", fixInSettings: false)
+        }
         for r in outgoing.allRecipients { snapshot.senderLists.contacts.insert(r.address.lowercased()) }
         persist()
     }

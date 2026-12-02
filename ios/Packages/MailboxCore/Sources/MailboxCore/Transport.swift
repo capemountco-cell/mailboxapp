@@ -8,12 +8,15 @@ public enum MailError: Error, LocalizedError, Equatable, Sendable {
     case commandFailed(String)
     case protocolError(String)
     case tlsUnavailable
+    /// The connection dropped after the whole email was handed over: it may have gone out.
+    case maybeSent
 
     public var errorDescription: String? {
         switch self {
         case .connectionFailed: return "Couldn’t reach the mail server. Check your connection and try again."
         case .connectionClosed: return "The mail server closed the connection."
         case .timeout: return "The mail server took too long to answer."
+        case .maybeSent: return "Your connection dropped just as the email was handed over, so it may have been sent. Check Sent before sending it again."
         case .authenticationFailed:
             return "That app password wasn’t accepted. Codes are easy to mistype (l and i look alike) — copy it on the provider’s page and paste it here, or make a new one."
         case .commandFailed(let why): return "The mail server said no: \(why)"
