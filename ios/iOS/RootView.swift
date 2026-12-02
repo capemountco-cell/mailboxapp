@@ -76,11 +76,20 @@ struct RootView: View {
                         }
                         .id(folder)
                         .transition(reduceMotion ? .opacity : .push(from: slideDir > 0 ? .trailing : .leading))
-                        // While search is open and empty, the list softens into the background (like a menu over a page).
-                        .blur(radius: searching && search.isEmpty && !reduceMotion ? 6 : 0)
-                        .opacity(searching && search.isEmpty ? 0.45 : 1)
-                        .allowsHitTesting(!(searching && search.isEmpty))
-                        .animation(.easeOut(duration: 0.25), value: searching)
+                        // While search is open and empty, the list dims like behind any sheet in the app,
+                        // and a tap anywhere on it closes search.
+                        .overlay {
+                            if searching && search.isEmpty {
+                                Color.black.opacity(0.22)
+                                    .ignoresSafeArea()
+                                    .contentShape(Rectangle())
+                                    .onTapGesture { endSearch() }
+                                    .accessibilityLabel("Close search")
+                                    .accessibilityAddTraits(.isButton)
+                                    .transition(.opacity)
+                            }
+                        }
+                        .animation(.easeOut(duration: 0.2), value: searching)
                     }
                 }
             }
@@ -315,12 +324,11 @@ struct RootView: View {
                         .submitLabel(.search)
                         .autocorrectionDisabled()
                     if !search.isEmpty {
+                        // A small grey clear button, like iOS search fields.
                         Button { search = "" } label: {
-                            Image(systemName: "xmark")
-                                .font(.system(size: 11, weight: .bold))
-                                .foregroundStyle(Palette.cream)
-                                .frame(width: 26, height: 26)
-                                .background(AccentCircle())
+                            Image(systemName: "xmark.circle.fill")
+                                .font(.system(size: 18))
+                                .foregroundStyle(Palette.ink3)
                                 .frame(width: 40, height: 44)
                                 .contentShape(Rectangle())
                         }
@@ -331,18 +339,25 @@ struct RootView: View {
                 .padding(.leading, 16)
                 .padding(.trailing, search.isEmpty ? 16 : 4)
                 .frame(height: 48)
-                .background(searching ? Color.white : Palette.ink.opacity(0.05), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-                .focusOutline(searching, rest: .clear)
-                if searching {
-                    Button { endSearch() } label: {
-                        Image(systemName: "xmark")
-                            .font(.system(size: 16, weight: .semibold))
-                            .foregroundStyle(Palette.ink)
-                            .frame(width: 48, height: 48)
-                            .background(Palette.ink.opacity(0.06), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                .background(searching ? Color.white : Palette.ink.opacity(0.05), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                // Focused: a teal ring with a soft glow, the app's one colour for "this is active".
+                .overlay {
+                    if searching {
+                        RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Palette.blue, lineWidth: 1.5)
                     }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("Close search")
+                }
+                .background {
+                    if searching {
+                        RoundedRectangle(cornerRadius: 15, style: .continuous).fill(Palette.blue.opacity(0.12)).padding(-3)
+                    }
+                }
+                if searching {
+                    Button("Cancel") { endSearch() }
+                        .font(.system(size: 16, weight: .semibold))
+                        .foregroundStyle(Palette.ink)
+                        .buttonStyle(.plain)
+                        .frame(minHeight: 48)
+                        .accessibilityLabel("Close search")
                     .transition(.move(edge: .trailing).combined(with: .opacity))
                 }
             }
