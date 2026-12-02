@@ -95,13 +95,14 @@ struct NoiseView: View {
                     .transition(.opacity.combined(with: .move(edge: .top)))
                 }
 
+                // Centred, like the Inbox tabs.
                 HStack(spacing: 18) {
                     filterTab("All", value: nil)
                     filterTab("Newsletters", value: .newsletter)
                     filterTab("Promotions", value: .promotion)
                     filterTab("Receipts", value: .receipt)
-                    Spacer()
                 }
+                .frame(maxWidth: .infinity)
                 .padding(.horizontal, Metrics.gutter)
                 .overlay(alignment: .bottom) { Rectangle().fill(Palette.hairline).frame(height: 1) }
 
@@ -119,10 +120,22 @@ struct NoiseView: View {
                 if groups.isEmpty {
                     EmptyState(folder: .noise).padding(.top, 40)
                 } else {
+                    // Grouped under the same centred day bands as Inbox and Later, newest first,
+                    // by each sender's latest email.
                     VStack(spacing: 0) {
-                        ForEach(groups) { g in group(g) }
+                        ForEach(Self.byDay(groups), id: \.title) { day in
+                            Text(day.title)
+                                .font(.system(size: 12, weight: .semibold))
+                                .foregroundStyle(day.title == "Today" ? Palette.ink : Palette.ink2)
+                                .frame(maxWidth: .infinity, alignment: .center)
+                                .frame(height: 24)
+                                .background {
+                                    Palette.chrome
+                                        .overlay(alignment: .bottom) { Rectangle().fill(Palette.hairline).frame(height: 1) }
+                                }
+                            ForEach(day.items) { g in group(g) }
+                        }
                     }
-                    .padding(.top, 4)
                 }
             }
             .padding(.bottom, 12)
@@ -136,6 +149,16 @@ struct NoiseView: View {
             KeepIssuesSheet(address: g.address, name: g.name).dismissOnOutsideClick()
         }
 
+    }
+
+    /// Sender groups split by the day of their latest email, newest day first.
+    static func byDay(_ groups: [MailboxModel.SenderGroup]) -> [(title: String, items: [MailboxModel.SenderGroup])] {
+        var out: [(String, [MailboxModel.SenderGroup])] = []
+        for g in groups.sorted(by: { $0.latest.date > $1.latest.date }) {
+            let t = MailList.bandTitle(g.latest.date)
+            if out.last?.0 == t { out[out.count - 1].1.append(g) } else { out.append((t, [g])) }
+        }
+        return out.map { (title: $0.0, items: $0.1) }
     }
 
     private func filterTab(_ title: String, value: MailCategory?) -> some View {
