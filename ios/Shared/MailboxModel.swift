@@ -62,6 +62,8 @@ final class MailboxModel {
     private var pendingRevert: (() -> Void)?
     /// Other emails from the same sender moved along with a "spam" action, still waiting to be sent to the server.
     private var pendingSiblings: [MailMessage] = []
+    /// The email as it was before the waiting action, so a failure can really put it back.
+    private var pendingOriginal: MailMessage?
     private var autoRefresh: Task<Void, Never>?
 
     init(store: SnapshotStore = SnapshotStore(url: SnapshotStore.defaultURL()),
@@ -588,8 +590,11 @@ final class MailboxModel {
         }
         // Keep the cache a sensible size.
         if snapshot.messages.count > 2000 {
+            // Emails waiting in Later are always kept, however old, so they come back when due.
             snapshot.messages.sort { $0.date > $1.date }
-            snapshot.messages = Array(snapshot.messages.prefix(2000))
+            let later = snapshot.messages.filter { $0.folder == .later }
+            let rest = snapshot.messages.filter { $0.folder != .later }
+            snapshot.messages = Array(rest.prefix(max(0, 2000 - later.count))) + later
         }
     }
 
@@ -729,6 +734,7 @@ final class MailboxModel {
         let action = PendingAction(kind: kind, messageID: message.id, label: label)
         toast = action
         pendingSiblings = siblings
+        pendingOriginal = before
         pendingRevert = { [weak self] in
             withAnimation {
                 self?.update(before.id) { $0 = before }
@@ -777,8 +783,9 @@ final class MailboxModel {
         toast = nil
         let siblings = pendingSiblings
         pendingSiblings = []
-        if let m = message(id: t.messageID) {
-            let original = m
+        let before = pendingOriginal
+        pendingOriginal = nil
+        if let original = before ?? message(id: t.messageID) {
             Task { await self.finish(t, original: original, siblings: siblings) }
         }
     }
@@ -1291,10 +1298,15 @@ final class MailboxModel {
 
     /// Sends any scheduled emails whose time has come. Runs on every check for mail.
     func sendDueScheduled() async {
-        for d in draftStore.dueToSend() {
-            guard let account = snapshot.accounts.first(where: { $0.id == d.accountID }) ?? snapshot.accounts.first else { continue }
+        for d in draftStore.dueToSend() where !scheduledInFlight.contains(d.id) {
+            // Only ever from the account it was written in; never quietly from a different one.
+            guard let account = snapshot.accounts.first(where: { $0.id == d.accountID })
+                    ?? (d.accountID == nil ? snapshot.accounts.first : nil) else { continue }
             let to = AddressParser.parseList(d.to)
-            guard !to.isEmpty else { continue }
+            guard !to.isEmpty || !AddressParser.parseList(d.cc).isEmpty || !AddressParser.parseList(d.bcc ?? "").isEmpty else { continue }
+            // Two checks can overlap: claim it so it's sent once.
+            scheduledInFlight.insert(d.id)
+            defer { scheduledInFlight.remove(d.id) }
             let outgoing = OutgoingMessage(
                 from: EmailAddress(name: account.displayName == account.email ? "" : account.displayName, address: account.email),
                 to: to, cc: AddressParser.parseList(d.cc), bcc: AddressParser.parseList(d.bcc ?? ""), subject: d.subject, body: d.body,
@@ -1308,6 +1320,9 @@ final class MailboxModel {
             }
         }
     }
+
+    /// Scheduled emails being sent right now, so overlapping checks never send one twice.
+    private var scheduledInFlight: Set<UUID> = []
 
     // MARK: Undo send
 
@@ -1350,15 +1365,27 @@ final class MailboxModel {
 
     /// Sends a waiting email straight away (another send, or the app going to the background).
     func sendQueuedNow() {
-        guard queued != nil else { return }
+        guard let q = queued else { return }
         queuedTimer?.cancel()
-        Task { await deliverQueued() }
+        // Take it now: a new email may be queued before this task runs, and must not replace it.
+        queued = nil
+        withAnimation(.spring(response: 0.35, dampingFraction: 0.85)) { queuedSend = nil }
+        Task { await deliver(q) }
     }
 
     private func deliverQueued() async {
         guard let q = queued else { return }
         queued = nil
         withAnimation(.spring(response: 0.35, dampingFraction: 0.85)) { queuedSend = nil }
+        await deliver(q)
+    }
+
+    private func deliver(_ q: (outgoing: OutgoingMessage, account: MailAccount, draft: ComposeDraft, saved: Bool)) async {
+        #if os(iOS)
+        // Leaving the app mid-send: ask iOS for time to finish, so the email isn't cut off halfway.
+        let bg = UIApplication.shared.beginBackgroundTask(withName: "Sending email")
+        defer { if bg != .invalid { UIApplication.shared.endBackgroundTask(bg) } }
+        #endif
         do {
             try await send(q.outgoing, from: q.account)
             if q.saved { sentDraft(q.draft.id) }
@@ -1408,7 +1435,16 @@ final class MailboxModel {
         let started = Date()
         guard let result = try? await engine.saveDraftToServer(d, account: account, password: password, roles: roles) else { return false }
         // Re-read: the person may have kept typing while we uploaded.
-        d = draftStore.load(id) ?? d
+        guard let latest = draftStore.load(id) else {
+            // Sent or deleted while uploading: remove the copy we just made, and don't bring the draft back.
+            var gone = d
+            gone.serverMailbox = result.mailbox
+            gone.serverUID = result.uid
+            let engine = self.engine
+            Task.detached { try? await engine.deleteDraftFromServer(gone, account: account, password: password) }
+            return false
+        }
+        d = latest
         d.serverMailbox = result.mailbox
         d.serverUID = result.uid
         d.serverSyncedAt = started

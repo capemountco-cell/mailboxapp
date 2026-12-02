@@ -58,3 +58,32 @@ final class BusyInboxTests: XCTestCase {
         XCTAssertTrue(second.removedIDs.isEmpty, "older emails still on the server must stay in the app")
     }
 }
+
+final class DraftKeepTests: XCTestCase {
+    func testDraftWithOnlyCcOrAttachmentIsKept() {
+        XCTAssertTrue(Draft().isBlank)
+        XCTAssertFalse(Draft(cc: "sam@x.com").isBlank)
+        var d = Draft()
+        d.attachments = [DraftAttachment(filename: "a.pdf", mimeType: "application/pdf", size: 10)]
+        XCTAssertFalse(d.isBlank)
+    }
+}
+
+final class BatchMoveTests: XCTestCase {
+    func testUnknownNumberDoesNotSpoilABatchMove() async throws {
+        let server = FakeIMAPServer()
+        server.boxes["INBOX"] = [.init(uid: 4, raw: Samples.message(from: "A <a@a.com>", subject: "Keep", body: "x"), flags: [])]
+        let engine = MailEngine { _ in server.transport() }
+        let account = MailAccount(provider: .gmail, email: "me@gmail.com", displayName: "Me")
+        var roles = MailboxRoles(); roles.spam = "[Gmail]/Spam"
+        let first = try await engine.sync(account, password: "app-pass", roles: roles, folder: .inbox,
+                                          known: [:], filter: SpamFilter(), days: 100_000)
+        var good = try XCTUnwrap(first.messages.first)
+        var stale = good; stale.uid = 0; stale.id = "stale"
+        good.folder = .spam
+        let moved = try await engine.moveMany([good, stale], to: .spam, account: account, password: "app-pass", roles: roles)
+        XCTAssertNotNil(moved[good.id])
+        XCTAssertNil(moved["stale"])
+        XCTAssertFalse(server.commands.contains { $0.contains("UID MOVE 0") || $0.contains(",0 ") })
+    }
+}

@@ -112,7 +112,7 @@ public struct MailEngine: Sendable {
     /// Returns the message's new location (mailbox, uid) when known.
     @discardableResult
     public func move(_ message: MailMessage, to folder: MailFolder, account: MailAccount, password: String, roles: MailboxRoles) async throws -> (mailbox: String, uid: UInt32?)? {
-        guard let dest = roles.serverName(for: folder), dest != message.serverMailbox else { return nil }
+        guard let dest = roles.serverName(for: folder), dest != message.serverMailbox, message.uid != 0 else { return nil }
         return try await session(account, password: password) { client in
             try await client.select(message.serverMailbox)
             // Gmail: taking a message out of All Mail deletes it, so copy (= add the label) instead.
@@ -131,7 +131,8 @@ public struct MailEngine: Sendable {
     public func moveMany(_ messages: [MailMessage], to folder: MailFolder, account: MailAccount, password: String,
                          roles: MailboxRoles) async throws -> [String: (mailbox: String, uid: UInt32?)] {
         guard let dest = roles.serverName(for: folder) else { return [:] }
-        let groups = Dictionary(grouping: messages.filter { $0.serverMailbox != dest }, by: \.serverMailbox)
+        // An email whose server number isn't known yet (0) is left out, so it can't spoil the whole batch.
+        let groups = Dictionary(grouping: messages.filter { $0.serverMailbox != dest && $0.uid != 0 }, by: \.serverMailbox)
         guard !groups.isEmpty else { return [:] }
         return try await session(account, password: password) { client in
             var out: [String: (mailbox: String, uid: UInt32?)] = [:]

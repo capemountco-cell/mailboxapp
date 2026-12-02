@@ -75,9 +75,12 @@ public struct Draft: Codable, Sendable, Equatable, Identifiable {
         self.cursor = nil
     }
 
-    /// Nothing worth keeping yet (no recipient, subject or text).
+    /// Nothing worth keeping yet (no recipient, subject, text or attachment).
     public var isBlank: Bool {
         to.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            && cc.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            && (bcc ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            && (attachments ?? []).isEmpty
             && subject.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
             && body.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
