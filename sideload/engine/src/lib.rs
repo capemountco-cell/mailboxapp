@@ -83,7 +83,9 @@ pub extern "C" fn sideload_start(request: *const c_char, callback: EventCallback
             Err(e) => return fail(format!("Couldn't start: {e}")),
         };
         let _ = rustls::crypto::ring::default_provider().install_default();
-        if let Err(e) = isideload::init() {
+        // Once per launch: a second install in the same session must not set it up again.
+        static INIT: std::sync::OnceLock<Result<(), String>> = std::sync::OnceLock::new();
+        if let Err(e) = INIT.get_or_init(|| isideload::init().map_err(|e| core::plain(&e))) {
             return fail(format!("Couldn't start: {e}"));
         }
         let result = runtime.block_on(core::install(

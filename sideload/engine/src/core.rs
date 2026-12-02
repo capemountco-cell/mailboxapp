@@ -42,7 +42,9 @@ pub enum Target {
     /// The Mac version: the iPhone connected by cable (or found over Wi-Fi) through usbmuxd.
     /// With `pairing_into_app`, the iPhone's pairing file is placed inside the app being
     /// installed, so the iPhone version of Sideload can reach its own phone afterwards.
-    Usbmuxd { pairing_into_app: bool },
+    /// `mailbox_key` (the buyer's Mailbox download key) is placed beside it, so the iPhone
+    /// version can fetch Mailbox without asking for the purchase link again.
+    Usbmuxd { pairing_into_app: bool, mailbox_key: Option<String> },
     /// The iPhone version: its own phone, through LocalDevVPN, with the given pairing file.
     Network { ip: IpAddr, pairing: Vec<u8> },
 }
@@ -78,7 +80,7 @@ pub async fn install(
     // Find the iPhone first, so nobody signs in only to learn it can't be reached.
     status("Looking for your iPhone…");
     match target {
-        Target::Usbmuxd { pairing_into_app } => {
+        Target::Usbmuxd { pairing_into_app, mailbox_key } => {
             let mut usbmuxd = UsbmuxdConnection::default()
                 .await
                 .map_err(|_| "Couldn't talk to your iPhone. Connect it with a cable and unlock it.".to_string())?;
@@ -100,13 +102,20 @@ pub async fn install(
                     tracing::warn!("Couldn't turn on Wi-Fi connections: {e}");
                     status("Couldn't change a setting on your iPhone. Keep it unlocked and try again if Sideload on the iPhone can't connect.");
                 }
-                let pairing = provider
-                    .get_pairing_file()
-                    .await
-                    .map_err(|e| format!("Couldn't read this iPhone's pairing: {e}"))?
-                    .serialize()
-                    .map_err(|e| format!("Couldn't read this iPhone's pairing: {e}"))?;
-                with_pairing_file(&ipa, &pairing).map_err(|e| format!("Couldn't prepare Sideload for iPhone: {e}"))?
+                // A pairing of its own, made now over the cable (the way pairing tools for
+                // LocalDevVPN make theirs): the Mac's own pairing isn't accepted over the network.
+                if !over_usb {
+                    return Err("Connect your iPhone to this Mac with a cable for this step.".into());
+                }
+                status("On your iPhone: tap Trust, then enter your passcode.");
+                let pairing = new_pairing(&provider, &mut usbmuxd, &device.udid).await.map_err(|e| {
+                    format!(
+                        "Couldn't pair with your iPhone. Keep it unlocked, tap Trust when it asks, and try again. ({})",
+                        plain(&e)
+                    )
+                })?;
+                status("Paired. Preparing Sideload for iPhone…");
+                with_pairing_file(&ipa, &pairing, mailbox_key.as_deref()).map_err(|e| format!("Couldn't prepare Sideload for iPhone: {e}"))?
             } else {
                 ipa
             };
@@ -128,8 +137,10 @@ pub async fn install(
                 "Couldn't reach this iPhone. Turn on the connection (LocalDevVPN: open it and tap Connect), then try again.".to_string()
             })?;
             lockdown.start_session(&provider.pairing_file).await.map_err(|e| {
-                tracing::warn!("Lockdown session refused: {e}");
-                "This iPhone didn't accept Sideload's pairing. On your Mac, open Sideload, connect this iPhone with a cable, unlock it, and click Put Sideload on iPhone again. Then try here once more.".to_string()
+                format!(
+                    "This iPhone didn't accept Sideload's pairing. On your Mac, open the newest Sideload, connect this iPhone with a cable, unlock it, and click Put Sideload on iPhone again (tap Trust on the iPhone when it asks). Then try here once more. ({})",
+                    plain(&e)
+                )
             })?;
             drop(lockdown);
             sign_and_install(&provider, ipa, apple_id, password, emit.clone(), replies).await?;
@@ -335,6 +346,37 @@ fn without_connection(ipa: &Path) -> Result<PathBuf, String> {
     Ok(out_path)
 }
 
+/// Makes a new pairing with the iPhone (it asks "Trust This Computer?"), checks it works, turns
+/// on Wi-Fi connections with it, and returns it as a pairing file.
+async fn new_pairing(
+    provider: &impl IdeviceProvider,
+    usbmuxd: &mut UsbmuxdConnection,
+    udid: &str,
+) -> Result<Vec<u8>, String> {
+    let buid = usbmuxd.get_buid().await.map_err(|e| e.to_string())?;
+    let host_id = uuid::Uuid::new_v4().to_string().to_uppercase();
+    let mut lockdown = LockdownClient::connect(provider).await.map_err(|e| e.to_string())?;
+    let mut pairing = tokio::time::timeout(
+        std::time::Duration::from_secs(120),
+        lockdown.pair(host_id, buid, Some("Sideload")),
+    )
+    .await
+    .map_err(|_| "No answer from the iPhone. Did it ask to Trust this computer?".to_string())?
+    .map_err(|e| e.to_string())?;
+    pairing.udid = Some(udid.to_string());
+
+    // Check it before using it, and turn on Wi-Fi connections with it.
+    let mut lockdown = LockdownClient::connect(provider).await.map_err(|e| e.to_string())?;
+    lockdown.start_session(&pairing).await.map_err(|e| e.to_string())?;
+    if let Err(e) = lockdown
+        .set_value("EnableWifiConnections", true.into(), Some("com.apple.mobile.wireless_lockdown"))
+        .await
+    {
+        tracing::warn!("Couldn't turn on Wi-Fi connections: {e}");
+    }
+    pairing.serialize().map_err(|e| e.to_string())
+}
+
 /// Turns on the iPhone's Wi-Fi connections. Best effort: a failure here never affects the install.
 async fn enable_wifi(provider: &impl IdeviceProvider) -> Result<(), idevice::IdeviceError> {
     let mut lockdown = LockdownClient::connect(provider).await?;
@@ -345,9 +387,10 @@ async fn enable_wifi(provider: &impl IdeviceProvider) -> Result<(), idevice::Ide
         .await
 }
 
-/// A copy of the .ipa with `pairing.plist` added inside the app, which the iPhone version of
-/// Sideload reads on first launch. Signing happens afterwards, so the file is covered by it.
-pub fn with_pairing_file(ipa: &Path, pairing: &[u8]) -> Result<PathBuf, String> {
+/// A copy of the .ipa with `pairing.plist` (and `mailbox.key`, when given) added inside the
+/// app, which the iPhone version of Sideload reads on first launch. Signing happens
+/// afterwards, so the files are covered by it.
+pub fn with_pairing_file(ipa: &Path, pairing: &[u8], mailbox_key: Option<&str>) -> Result<PathBuf, String> {
     let file = std::fs::File::open(ipa).map_err(|e| e.to_string())?;
     let mut archive = zip::ZipArchive::new(file).map_err(|e| e.to_string())?;
     // The app folder: the first "Payload/<name>.app/" entry.
@@ -364,9 +407,10 @@ pub fn with_pairing_file(ipa: &Path, pairing: &[u8]) -> Result<PathBuf, String> 
     let out = std::fs::File::create(&out_path).map_err(|e| e.to_string())?;
     let mut writer = zip::ZipWriter::new(out);
     let pairing_name = format!("{app_dir}pairing.plist");
+    let key_name = format!("{app_dir}mailbox.key");
     for i in 0..archive.len() {
         let entry = archive.by_index_raw(i).map_err(|e| e.to_string())?;
-        if entry.name() == pairing_name {
+        if entry.name() == pairing_name || entry.name() == key_name {
             continue;
         }
         writer.raw_copy_file(entry).map_err(|e| e.to_string())?;
@@ -375,6 +419,12 @@ pub fn with_pairing_file(ipa: &Path, pairing: &[u8]) -> Result<PathBuf, String> 
         .start_file(pairing_name, zip::write::SimpleFileOptions::default())
         .map_err(|e| e.to_string())?;
     writer.write_all(pairing).map_err(|e| e.to_string())?;
+    if let Some(key) = mailbox_key.map(str::trim).filter(|k| !k.is_empty()) {
+        writer
+            .start_file(key_name, zip::write::SimpleFileOptions::default())
+            .map_err(|e| e.to_string())?;
+        writer.write_all(key.as_bytes()).map_err(|e| e.to_string())?;
+    }
     writer.finish().map_err(|e| e.to_string())?;
     Ok(out_path)
 }
@@ -471,7 +521,7 @@ mod tests {
 
         let ipa = dir.join("Sideload.ipa");
         pack_app(&app, &ipa).unwrap();
-        let with = with_pairing_file(&ipa, b"pairing").unwrap();
+        let with = with_pairing_file(&ipa, b"pairing", Some("abc123")).unwrap();
 
         let mut zip = zip::ZipArchive::new(std::fs::File::open(with).unwrap()).unwrap();
         let mut names: Vec<String> = zip.file_names().map(str::to_string).collect();
@@ -481,6 +531,9 @@ mod tests {
         let mut pairing = String::new();
         zip.by_name("Payload/Sideload.app/pairing.plist").unwrap().read_to_string(&mut pairing).unwrap();
         assert_eq!(pairing, "pairing");
+        let mut key = String::new();
+        zip.by_name("Payload/Sideload.app/mailbox.key").unwrap().read_to_string(&mut key).unwrap();
+        assert_eq!(key, "abc123");
     }
 
     #[test]
