@@ -305,16 +305,21 @@ struct ComposeView: View {
     var body: some View {
         Group {
                 VStack(alignment: .leading, spacing: 0) {
-                    // Header: title, saved state and close.
-                    HStack(spacing: 10) {
-                        Text(draft.inReplyTo == nil ? (draft.quoted.isEmpty ? "New email" : "Forward") : "Reply")
-                            .font(.system(size: 16, weight: .semibold))
-                            .foregroundStyle(Palette.ink)
-                        Spacer()
-                        SaveStatus(savedAt: savedAt, blank: draft.to.isEmpty && draft.subject.isEmpty && draft.body.isEmpty)
+                    // Header: the title on the left, a round close button in the middle, the saved state on the right.
+                    ZStack {
+                        HStack {
+                            Text(draft.inReplyTo == nil ? (draft.quoted.isEmpty ? "New email" : "Forward") : "Reply")
+                                .font(.system(size: 16, weight: .semibold))
+                                .foregroundStyle(Palette.ink)
+                            Spacer()
+                            SaveStatus(savedAt: savedAt, blank: draft.to.isEmpty && draft.subject.isEmpty && draft.body.isEmpty)
+                        }
                         Button { saveNow(); dismiss() } label: {
-                            Image(systemName: "xmark").font(.system(size: 13, weight: .semibold)).foregroundStyle(Palette.ink2)
-                                .frame(width: 32, height: 32).contentShape(Rectangle())
+                            Image(systemName: "xmark").font(.system(size: 13, weight: .bold)).foregroundStyle(Palette.ink)
+                                .frame(width: 36, height: 36)
+                                .background(Palette.sunk, in: Circle())
+                                .frame(width: 44, height: 44)
+                                .contentShape(Circle())
                         }
                         .buttonStyle(.plain)
                         .help("Close (your draft is kept)")
