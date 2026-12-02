@@ -6,11 +6,21 @@ license = "MIT"
 description = "The engine behind Sideload: signs Mailbox with the user's Apple ID and installs it on their iPhone."
 publish = false
 
+[lib]
+name = "sideload_engine"
+# rlib for the Mac program, staticlib for the iPhone app.
+crate-type = ["rlib", "staticlib"]
+
+[[bin]]
+name = "sideload-engine"
+path = "src/main.rs"
+
 [dependencies]
 isideload = "0.5.2"
-idevice = { version = "0.1.61", default-features = false, features = ["usbmuxd", "ring"] }
+idevice = { version = "0.1.61", default-features = false, features = ["usbmuxd", "ring", "tcp"] }
 rustls = { version = "0.23", default-features = false, features = ["ring"] }
-tokio = { version = "1.40.0", features = ["rt-multi-thread", "macros"] }
+tokio = { version = "1.40.0", features = ["rt-multi-thread", "macros", "sync"] }
+zip = { version = "8.6", default-features = false, features = ["deflate"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 tracing = "0.1"
