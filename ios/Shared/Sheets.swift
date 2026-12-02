@@ -307,30 +307,49 @@ struct ComposeView: View {
     }
 
     @ViewBuilder private var composeHeader: some View {
-                    // Header: the title on the left, a round close button in the middle, the saved state on the right.
-                    ZStack {
-                        HStack {
-                            Text(draft.inReplyTo == nil ? (draft.quoted.isEmpty ? "New email" : "Forward") : "Reply")
-                                .font(.system(size: 16, weight: .semibold))
-                                .foregroundStyle(Palette.ink)
-                            Spacer()
-                            SaveStatus(savedAt: savedAt, blank: draft.to.isEmpty && draft.subject.isEmpty && draft.body.isEmpty, failed: saveFailed)
-                        }
-                        Button { saveNow(); dismiss() } label: {
-                            Image(systemName: "xmark").font(.system(size: 13, weight: .bold)).foregroundStyle(Palette.ink)
-                                .frame(width: 36, height: 36)
-                                .background(Palette.sunk, in: Circle())
-                                .frame(width: 44, height: 44)
-                                .contentShape(Circle())
-                        }
-                        .buttonStyle(.plain)
-                        .help("Close (your draft is kept)")
-                        .accessibilityLabel("Close, keeping the draft")
-                        .keyboardShortcut(.cancelAction)
-                    }
-                    .padding(.top, 16)
-                    .padding(.bottom, 12)
+        let title = draft.inReplyTo == nil ? (draft.quoted.isEmpty ? "New email" : "Forward") : "Reply"
+        let blank = draft.to.isEmpty && draft.subject.isEmpty && draft.body.isEmpty
+        #if os(macOS)
+        // Mac: the title on the left; the saved state and the close button together on the right.
+        HStack(spacing: 10) {
+            Text(title)
+                .font(.system(size: 16, weight: .semibold))
+                .foregroundStyle(Palette.ink)
+            Spacer()
+            SaveStatus(savedAt: savedAt, blank: blank, failed: saveFailed)
+            closeButton(size: 28)
+        }
+        .padding(.top, 16)
+        .padding(.bottom, 12)
+        #else
+        // iPhone: the title on the left, a round close button in the middle, the saved state on the right.
+        ZStack {
+            HStack {
+                Text(title)
+                    .font(.system(size: 16, weight: .semibold))
+                    .foregroundStyle(Palette.ink)
+                Spacer()
+                SaveStatus(savedAt: savedAt, blank: blank, failed: saveFailed)
+            }
+            closeButton(size: 36)
+        }
+        .padding(.top, 16)
+        .padding(.bottom, 12)
+        #endif
+    }
 
+    private func closeButton(size: CGFloat) -> some View {
+        Button { saveNow(); dismiss() } label: {
+            Image(systemName: "xmark").font(.system(size: size > 30 ? 13 : 11, weight: .bold)).foregroundStyle(Palette.ink)
+                .frame(width: size, height: size)
+                .background(Palette.sunk, in: Circle())
+                .frame(width: size > 30 ? 44 : size + 4, height: size > 30 ? 44 : size + 4)
+                .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .help("Close (your draft is kept)")
+        .accessibilityLabel("Close, keeping the draft")
+        .keyboardShortcut(.cancelAction)
     }
 
     @ViewBuilder private var recipientFields: some View {
