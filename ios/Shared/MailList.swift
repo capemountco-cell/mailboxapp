@@ -61,7 +61,8 @@ struct MailList: View {
             .listStyle(.plain)
             .scrollContentBackground(.hidden)
             .background(Color.clear)
-            .refreshable { await model.refresh() }
+            // Pull to refresh lets go straight away: the only loading sign is the small one beside the title.
+            .refreshable { Task { await model.refresh() } }
             .overlay {
                 if messages.isEmpty { EmptyState(folder: folder, category: category).allowsHitTesting(false) }
             }

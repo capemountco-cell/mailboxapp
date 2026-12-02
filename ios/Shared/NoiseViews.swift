@@ -144,7 +144,8 @@ struct NoiseView: View {
         .sheet(isPresented: $showSeasons) {
             NavigationStack { SaleSeasonsView() }.environment(model).dismissOnOutsideClick()
         }
-        .refreshable { await model.refresh() }
+        // Pull to refresh lets go straight away: the only loading sign is the small one beside the title.
+            .refreshable { Task { await model.refresh() } }
         .sheet(item: $keepIssues) { g in
             KeepIssuesSheet(address: g.address, name: g.name).dismissOnOutsideClick()
         }
