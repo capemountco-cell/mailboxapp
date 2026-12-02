@@ -456,18 +456,37 @@ struct SenderChoice: View {
     var block: () -> Void
 
     var body: some View {
+        ChoiceTray(choices: [
+            .init(title: "Inbox", symbol: "tray", action: inbox),
+            .init(title: "Noise", symbol: "line.3.horizontal", action: noise),
+            .init(title: "Block", symbol: "nosign", action: block),
+        ])
+    }
+}
+
+/// A grey tray of choices; the first is the suggested one, raised in white.
+/// Used by the New sender card and the Spam card so they look alike.
+struct ChoiceTray: View {
+    struct Choice {
+        let title: String
+        let symbol: String
+        let action: () -> Void
+    }
+    let choices: [Choice]
+
+    var body: some View {
         HStack(spacing: 4) {
-            choice("Inbox", symbol: "tray", raised: true, action: inbox)
-            choice("Noise", symbol: "line.3.horizontal", raised: false, action: noise)
-            choice("Block", symbol: "nosign", raised: false, action: block)
+            ForEach(Array(choices.enumerated()), id: \.offset) { i, c in
+                choice(c, raised: i == 0)
+            }
         }
         .padding(3)
         .background(Palette.sunk, in: RoundedRectangle(cornerRadius: 11, style: .continuous))
     }
 
-    private func choice(_ title: String, symbol: String, raised: Bool, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Label(title, systemImage: symbol)
+    private func choice(_ c: Choice, raised: Bool) -> some View {
+        Button(action: c.action) {
+            Label(c.title, systemImage: c.symbol)
                 .labelStyle(.titleAndIcon)
                 .font(.system(size: 13.5, weight: .semibold))
                 .foregroundStyle(raised ? Palette.ink : Color(hex: 0x2A3335))

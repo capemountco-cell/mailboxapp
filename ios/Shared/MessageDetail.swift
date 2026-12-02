@@ -595,27 +595,35 @@ struct MessageDetail: View {
         .overlay(RoundedRectangle(cornerRadius: Metrics.radius, style: .continuous).strokeBorder(Palette.hairline))
     }
 
+    /// Same shape as the New sender card: an icon, a title with a grey line, then a tray of choices.
     private func spamCard(_ m: MailMessage) -> some View {
         Card {
             VStack(alignment: .leading, spacing: 12) {
-                Eyebrow(text: "Why this is in Spam", color: Palette.list)
-                if m.spamReasons.isEmpty {
-                    Text("It looked like unsolicited or deceptive mail.").foregroundStyle(Palette.ink)
-                } else {
-                    ForEach(m.spamReasons, id: \.self) { reason in
-                        HStack(alignment: .top, spacing: 10) {
-                            Image(systemName: "exclamationmark.shield.fill").foregroundStyle(Palette.list)
-                            Text(reason).foregroundStyle(Palette.ink).fixedSize(horizontal: false, vertical: true)
+                HStack(alignment: .top, spacing: 10) {
+                    Image(systemName: "exclamationmark.shield")
+                        .font(.system(size: 14, weight: .semibold))
+                        .foregroundStyle(Palette.ink)
+                        .frame(width: 32, height: 32)
+                        .background(Palette.sunk, in: Circle())
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Why this is in Spam").font(.system(size: 14.5, weight: .semibold)).foregroundStyle(Palette.ink)
+                        if m.spamReasons.isEmpty {
+                            Text("It looked like unsolicited or deceptive mail.")
+                                .font(.system(size: 12.5)).foregroundStyle(Palette.ink2)
+                        } else {
+                            ForEach(m.spamReasons, id: \.self) { reason in
+                                Text(reason).font(.system(size: 12.5)).foregroundStyle(Palette.ink2)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
                         }
-                        .font(.system(.subheadline))
                     }
                 }
-                Text("Links and images are hidden in Spam to keep you safe.")
-                    .font(.system(.footnote)).foregroundStyle(Palette.ink2)
-                Button { model.perform(.notSpam, on: m); dismiss() } label: {
-                    Label("Not spam — trust this sender", systemImage: "checkmark.shield.fill")
-                }
-                .buttonStyle(PillButtonStyle(kind: .secondary))
+                Text("Links and images are hidden here to keep you safe.")
+                    .font(.system(size: 12.5)).foregroundStyle(Palette.ink2)
+                ChoiceTray(choices: [
+                    .init(title: "Not spam", symbol: "tray") { model.perform(.notSpam, on: m); dismiss() },
+                    .init(title: "Delete", symbol: "trash") { model.perform(.trash, on: m); dismiss() },
+                ])
             }
         }
     }
