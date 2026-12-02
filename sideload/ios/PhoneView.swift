@@ -48,7 +48,8 @@ struct PhoneView: View {
         }
         .onChange(of: scenePhase) { _, phase in if phase == .active { refreshChecks() } }
         .onOpenURL { url in
-            if downloader.handle(url) {
+            if downloader.handle(url) || (url.scheme == "sideload" && url.host == "update") {
+                // From the Mailbox page, or Mailbox's "A newer Mailbox is ready" line.
                 Task { await installMailbox() }
             } else if url.pathExtension.lowercased() == "ipa" {
                 install(url, what: url.deletingPathExtension().lastPathComponent)

@@ -38,6 +38,9 @@ struct RootView: View {
                     if model.isOffline && showOffline {
                         OfflineLine().padding(.top, 8)
                     }
+                    if let build = PhoneUpdate.shared.newerBuild, !searching {
+                        PhoneUpdateLine(build: build).padding(.top, 6)
+                    }
                     if let problem = model.syncProblem {
                         ProblemBanner(problem: problem, fix: { model.syncProblem = nil; showSettings = true },
                                       dismiss: { withAnimation(.snappy) { model.syncProblem = nil } })
@@ -102,7 +105,10 @@ struct RootView: View {
         .onChange(of: undoScenePhase) { _, phase in
             // Leaving the app: an email waiting out its undo seconds goes now, so it's never stuck.
             if phase == .background { model.sendQueuedNow() }
+            // Back in the app: see whether a newer Mailbox is out.
+            if phase == .active { Task { await PhoneUpdate.shared.check() } }
         }
+        .task { await PhoneUpdate.shared.check() }
         .sheet(isPresented: $showSettings) { NavigationStack { SettingsView().toolbar { doneButton } }.dismissOnOutsideClick() }
         .onReceive(NotificationCenter.default.publisher(for: .mailboxOpenMessage)) { note in
             // A tapped notification opens that email.

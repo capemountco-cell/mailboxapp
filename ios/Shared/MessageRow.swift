@@ -480,7 +480,7 @@ struct EmptyState: View {
         case .inbox: return "Only people and money-or-security alerts make it here. Everything else waits in Noise."
         case .later: return "Swipe left on any email to bring it back when you’re ready."
         case .newsletters: return "Newsletters you subscribe to get their own place, apart from promotions. They never notify you."
-        case .noise: return "Promotions and automated mail land here, never in your Inbox. Newsletters have their own place."
+        case .noise: return "Newsletters, promotions and automated mail land here, never in your Inbox."
         case .archive: return "Swipe right on an email to archive it from your inbox."
         case .spam: return "Junk we catch lands here, with a plain-English reason why."
         default: return ""
