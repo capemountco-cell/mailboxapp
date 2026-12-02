@@ -37,3 +37,24 @@ final class MissingMailTests: XCTestCase {
         XCTAssertEqual(got.map(\.uid), [5])
     }
 }
+
+final class BusyInboxTests: XCTestCase {
+    func testEmailsPastTheDownloadLimitAreNotRemoved() async throws {
+        let server = FakeIMAPServer()
+        server.boxes["INBOX"] = (1...5).map {
+            .init(uid: UInt32($0), raw: Samples.message(from: "A <a@a.com>", subject: "Mail \($0)", body: "x"), flags: [])
+        }
+        let engine = MailEngine { _ in server.transport() }
+        let account = MailAccount(provider: .gmail, email: "me@gmail.com", displayName: "Me")
+        let first = try await engine.sync(account, password: "app-pass", roles: MailboxRoles(), folder: .inbox,
+                                          known: [:], filter: SpamFilter(), days: 100_000, limit: 5)
+        var known: [UInt32: MailMessage] = [:]
+        for m in first.messages { known[m.uid] = m }
+        server.boxes["INBOX"]! += [6, 7].map {
+            .init(uid: UInt32($0), raw: Samples.message(from: "A <a@a.com>", subject: "Mail \($0)", body: "x"), flags: [])
+        }
+        let second = try await engine.sync(account, password: "app-pass", roles: MailboxRoles(), folder: .inbox,
+                                           known: known, filter: SpamFilter(), days: 100_000, limit: 5)
+        XCTAssertTrue(second.removedIDs.isEmpty, "older emails still on the server must stay in the app")
+    }
+}

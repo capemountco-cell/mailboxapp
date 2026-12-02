@@ -58,8 +58,10 @@ public struct MailEngine: Sendable {
             let since = Calendar.current.date(byAdding: .day, value: -days, to: now) ?? now
             var uids = try await client.uidSearch("SINCE \(IMAPParse.searchDate(since))")
             uids.sort()
-            if uids.count > limit { uids = Array(uids.suffix(limit)) }
+            // Everything still on the server counts as present, even past the download limit:
+            // otherwise older emails in a busy inbox would vanish from the app on every check.
             let present = Set(uids)
+            if uids.count > limit { uids = Array(uids.suffix(limit)) }
             let newUIDs = uids.filter { known[$0] == nil }
             var out: [MailMessage] = []
             // Fetch in chunks to keep responses small.
