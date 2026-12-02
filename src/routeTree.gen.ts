@@ -22,8 +22,6 @@ import { Route as ApiBillingRouteImport } from './routes/api/billing'
 import { Route as ApiCheckoutRouteImport } from './routes/api/checkout'
 import { Route as ApiDealRouteImport } from './routes/api/deal'
 import { Route as ApiIpaRouteImport } from './routes/api/ipa'
-import { Route as ApiMacUpdateRouteImport } from './routes/api/mac-update'
-import { Route as ApiMacUpdateFileRouteImport } from './routes/api/mac-update-file'
 import { Route as ApiReleaseStatusRouteImport } from './routes/api/release-status'
 import { Route as CheckoutCancelRouteImport } from './routes/checkout/cancel'
 import { Route as CheckoutDoneRouteImport } from './routes/checkout/done'
@@ -93,16 +91,6 @@ const ApiIpaRoute = ApiIpaRouteImport.update({
   path: '/api/ipa',
   getParentRoute: () => rootRouteImport,
 } as any)
-const ApiMacUpdateRoute = ApiMacUpdateRouteImport.update({
-  id: '/api/mac-update',
-  path: '/api/mac-update',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ApiMacUpdateFileRoute = ApiMacUpdateFileRouteImport.update({
-  id: '/api/mac-update-file',
-  path: '/api/mac-update-file',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const ApiReleaseStatusRoute = ApiReleaseStatusRouteImport.update({
   id: '/api/release-status',
   path: '/api/release-status',
@@ -133,8 +121,6 @@ export interface FileRoutesByFullPath {
   '/api/checkout': typeof ApiCheckoutRoute
   '/api/deal': typeof ApiDealRoute
   '/api/ipa': typeof ApiIpaRoute
-  '/api/mac-update': typeof ApiMacUpdateRoute
-  '/api/mac-update-file': typeof ApiMacUpdateFileRoute
   '/api/release-status': typeof ApiReleaseStatusRoute
   '/checkout/cancel': typeof CheckoutCancelRoute
   '/checkout/done': typeof CheckoutDoneRoute
@@ -153,8 +139,6 @@ export interface FileRoutesByTo {
   '/api/checkout': typeof ApiCheckoutRoute
   '/api/deal': typeof ApiDealRoute
   '/api/ipa': typeof ApiIpaRoute
-  '/api/mac-update': typeof ApiMacUpdateRoute
-  '/api/mac-update-file': typeof ApiMacUpdateFileRoute
   '/api/release-status': typeof ApiReleaseStatusRoute
   '/checkout/cancel': typeof CheckoutCancelRoute
   '/checkout/done': typeof CheckoutDoneRoute
@@ -174,8 +158,6 @@ export interface FileRoutesById {
   '/api/checkout': typeof ApiCheckoutRoute
   '/api/deal': typeof ApiDealRoute
   '/api/ipa': typeof ApiIpaRoute
-  '/api/mac-update': typeof ApiMacUpdateRoute
-  '/api/mac-update-file': typeof ApiMacUpdateFileRoute
   '/api/release-status': typeof ApiReleaseStatusRoute
   '/checkout/cancel': typeof CheckoutCancelRoute
   '/checkout/done': typeof CheckoutDoneRoute
@@ -196,8 +178,6 @@ export interface FileRouteTypes {
     | '/api/checkout'
     | '/api/deal'
     | '/api/ipa'
-    | '/api/mac-update'
-    | '/api/mac-update-file'
     | '/api/release-status'
     | '/checkout/cancel'
     | '/checkout/done'
@@ -216,8 +196,6 @@ export interface FileRouteTypes {
     | '/api/checkout'
     | '/api/deal'
     | '/api/ipa'
-    | '/api/mac-update'
-    | '/api/mac-update-file'
     | '/api/release-status'
     | '/checkout/cancel'
     | '/checkout/done'
@@ -236,8 +214,6 @@ export interface FileRouteTypes {
     | '/api/checkout'
     | '/api/deal'
     | '/api/ipa'
-    | '/api/mac-update'
-    | '/api/mac-update-file'
     | '/api/release-status'
     | '/checkout/cancel'
     | '/checkout/done'
@@ -257,8 +233,6 @@ export interface RootRouteChildren {
   ApiCheckoutRoute: typeof ApiCheckoutRoute
   ApiDealRoute: typeof ApiDealRoute
   ApiIpaRoute: typeof ApiIpaRoute
-  ApiMacUpdateRoute: typeof ApiMacUpdateRoute
-  ApiMacUpdateFileRoute: typeof ApiMacUpdateFileRoute
   ApiReleaseStatusRoute: typeof ApiReleaseStatusRoute
   CheckoutCancelRoute: typeof CheckoutCancelRoute
   CheckoutDoneRoute: typeof CheckoutDoneRoute
@@ -357,20 +331,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiIpaRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/api/mac-update': {
-      id: '/api/mac-update'
-      path: '/api/mac-update'
-      fullPath: '/api/mac-update'
-      preLoaderRoute: typeof ApiMacUpdateRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/mac-update-file': {
-      id: '/api/mac-update-file'
-      path: '/api/mac-update-file'
-      fullPath: '/api/mac-update-file'
-      preLoaderRoute: typeof ApiMacUpdateFileRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/api/release-status': {
       id: '/api/release-status'
       path: '/api/release-status'
@@ -409,8 +369,6 @@ const rootRouteChildren: RootRouteChildren = {
   ApiCheckoutRoute: ApiCheckoutRoute,
   ApiDealRoute: ApiDealRoute,
   ApiIpaRoute: ApiIpaRoute,
-  ApiMacUpdateRoute: ApiMacUpdateRoute,
-  ApiMacUpdateFileRoute: ApiMacUpdateFileRoute,
   ApiReleaseStatusRoute: ApiReleaseStatusRoute,
   CheckoutCancelRoute: CheckoutCancelRoute,
   CheckoutDoneRoute: CheckoutDoneRoute,
