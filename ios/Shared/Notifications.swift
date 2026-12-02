@@ -16,7 +16,25 @@ extension Notification.Name {
 final class NotificationRouter: NSObject, UNUserNotificationCenterDelegate {
     static let shared = NotificationRouter()
 
-    func install() { UNUserNotificationCenter.current().delegate = self }
+    static let mailCategory = "mail"
+
+    func install() {
+        let center = UNUserNotificationCenter.current()
+        center.delegate = self
+        // Buttons under a new-mail notification (press and hold it): one tap, no need to open Mailbox.
+        let mail = UNNotificationCategory(
+            identifier: Self.mailCategory,
+            actions: [
+                UNNotificationAction(identifier: "archive", title: "Archive", options: [],
+                                     icon: UNNotificationActionIcon(systemImageName: "archivebox")),
+                UNNotificationAction(identifier: "noise", title: "Send sender to Noise", options: [],
+                                     icon: UNNotificationActionIcon(systemImageName: "tray.2")),
+                UNNotificationAction(identifier: "block", title: "Block sender", options: [.destructive],
+                                     icon: UNNotificationActionIcon(systemImageName: "hand.raised")),
+            ],
+            intentIdentifiers: [])
+        center.setNotificationCategories([mail])
+    }
 
     // Show the banner and play the sound even when Mailbox is the app in front.
     func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification,
@@ -30,6 +48,18 @@ final class NotificationRouter: NSObject, UNUserNotificationCenterDelegate {
     func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse,
                                 withCompletionHandler completionHandler: @escaping () -> Void) {
         let id = response.notification.request.identifier
+        let action = response.actionIdentifier
+        if id.hasPrefix("mail-"), ["archive", "noise", "block"].contains(action) {
+            // A button under the notification: do it without opening the email.
+            let messageID = String(id.dropFirst("mail-".count))
+            Task { @MainActor in
+                MailboxModel.current?.performFromNotification(action, messageID: messageID)
+                // Give the change a moment to reach the email server before the app sleeps again.
+                try? await Task.sleep(nanoseconds: 3_000_000_000)
+                completionHandler()
+            }
+            return
+        }
         for prefix in ["mail-", "snooze-", "package-"] where id.hasPrefix(prefix) && !id.hasPrefix("mail-more-") {
             let messageID = String(id.dropFirst(prefix.count))
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {

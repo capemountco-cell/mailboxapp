@@ -39,6 +39,8 @@ struct PendingAction: Identifiable, Equatable {
 @MainActor
 @Observable
 final class MailboxModel {
+    /// The running model, for actions taken straight from a notification.
+    static weak var current: MailboxModel?
     // Stored state
     private(set) var snapshot: MailboxSnapshot
     private let store: SnapshotStore
@@ -91,6 +93,7 @@ final class MailboxModel {
             try? store.save(snapshot)
         }
         refreshShipments()
+        MailboxModel.current = self
     }
 
     // MARK: Derived
@@ -746,6 +749,20 @@ final class MailboxModel {
     }
 
     /// Runs the waiting action right away (e.g. when a new action starts).
+    /// One-tap actions from a notification: done at once, with no undo wait.
+    func performFromNotification(_ action: String, messageID: String) {
+        guard let m = message(id: messageID) else { return }
+        switch action {
+        case "block": setRule(.block, for: m.from.address)
+        case "noise":
+            setRule(.noise, for: m.from.address)
+        case "archive":
+            perform(.archive, on: m)
+            commitPending()
+        default: break
+        }
+    }
+
     private func commitPending() {
         guard let t = toast, let task = pendingTask else { return }
         task.cancel()
@@ -1487,8 +1504,10 @@ final class MailboxModel {
             let content = UNMutableNotificationContent()
             content.title = m.from.displayName
             content.subtitle = m.category == .alert ? "Account & money · \(m.subject)" : m.subject
-            content.body = m.gist ?? m.snippet
+            content.body = Self.cleanPreview(m.gist ?? m.snippet)
             content.sound = .default
+            // Press and hold for Archive, Send to Noise and Block sender.
+            content.categoryIdentifier = NotificationRouter.mailCategory
             content.threadIdentifier = m.category.rawValue
             center.add(UNNotificationRequest(identifier: "mail-\(m.id)", content: content, trigger: nil))
         }
@@ -1503,6 +1522,12 @@ final class MailboxModel {
         let recent = Set(snapshot.messages.map(\.id))
         UserDefaults.standard.set(Array(notified.intersection(recent)), forKey: Self.notifiedKey)
         center.setBadgeCount(NotificationPlanner.badge(for: snapshot.messages)) { _ in }
+    }
+
+    /// Drops "[image: Google]" and similar picture labels from a notification's text.
+    static func cleanPreview(_ text: String) -> String {
+        text.replacingOccurrences(of: #"\[(image|img)[^\]]*\]\s*"#, with: "", options: [.regularExpression, .caseInsensitive])
+            .trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
     /// Called by the system in the background (iPhone) — sync, wake snoozed mail, notify.
