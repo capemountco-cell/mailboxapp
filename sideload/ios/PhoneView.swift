@@ -811,11 +811,10 @@ struct PhoneView: View {
 
     private func installMailbox() async {
         guard downloader.hasKey else {
-            if setupDone {
-                hint = "Sideload needs your Mailbox link once. Tap your Apple ID at the top, then Show setup steps again, and follow the Link your Mailbox purchase step."
-            } else {
-                go(.mailbox)
-            }
+            // Straight to the step that links it, rather than a message about where to find it.
+            hint = nil
+            step = .mailbox
+            setupDone = false
             return
         }
         run {

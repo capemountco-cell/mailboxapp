@@ -234,8 +234,15 @@ final class IPADownloader: ObservableObject {
     enum State: Equatable { case idle, downloading, ready, failed(String) }
 
     @Published var state: State = .idle
+    /// The download key: from the Mailbox page (sideload://open), else the one the Mac placed
+    /// inside this app when it put Sideload on the iPhone.
     private var key: String {
-        get { UserDefaults.standard.string(forKey: "mailboxKey") ?? "" }
+        get {
+            if let saved = UserDefaults.standard.string(forKey: "mailboxKey"), !saved.isEmpty { return saved }
+            guard let url = Bundle.main.url(forResource: "mailbox", withExtension: "key"),
+                  let text = try? String(contentsOf: url, encoding: .utf8) else { return "" }
+            return text.trimmingCharacters(in: .whitespacesAndNewlines)
+        }
         set { UserDefaults.standard.set(newValue, forKey: "mailboxKey") }
     }
 

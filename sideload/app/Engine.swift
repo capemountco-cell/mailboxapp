@@ -59,7 +59,13 @@ final class Installer: ObservableObject {
         }
         do {
             try p.run()
-            send(["apple_id": appleID, "password": password])
+            var login: [String: Any] = ["apple_id": appleID, "password": password]
+            // Sideload for iPhone gets the Mailbox download key too, so it can fetch Mailbox
+            // without asking for the purchase link again.
+            if phoneApp, let key = UserDefaults.standard.string(forKey: "mailboxKey"), !key.isEmpty {
+                login["mailbox_key"] = key
+            }
+            send(login)
         } catch {
             phase = .failed("Couldn't start the installer: \(error.localizedDescription)")
         }
