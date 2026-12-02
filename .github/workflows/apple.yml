@@ -74,8 +74,9 @@ jobs:
           cp target/aarch64-apple-ios/release/libsideload_engine.a dist/ios/
           ls -lh dist/ios/libsideload_engine.a
           # The four functions the iPhone app calls must be in the library.
+          nm -gU dist/ios/libsideload_engine.a 2>/dev/null > symbols.txt || true
           for f in sideload_start sideload_reply sideload_pack_app sideload_free; do
-            nm -gU dist/ios/libsideload_engine.a 2>/dev/null | grep -q "_$f$" || { echo "::error::$f missing"; exit 1; }
+            grep -q " _$f$" symbols.txt || { echo "::error::$f missing"; exit 1; }
           done
 
       - name: Install XcodeGen
