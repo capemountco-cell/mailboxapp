@@ -686,62 +686,121 @@ struct DraftVersionsView: View {
     }
 }
 
-/// Every saved draft, newest first.
+/// Every saved draft, set like the inbox: centred day bands and one line per draft.
+/// Drafts waiting to send later come first, under their own band.
 struct DraftsListView: View {
     @Environment(MailboxModel.self) private var model
     var onOpen: (ComposeDraft) -> Void
 
+    private var groups: [(title: String, items: [Draft])] {
+        let later = model.drafts.filter { $0.sendAt != nil }.sorted { ($0.sendAt ?? .distantFuture) < ($1.sendAt ?? .distantFuture) }
+        var out: [(String, [Draft])] = later.isEmpty ? [] : [("Sending later", later)]
+        for d in model.drafts where d.sendAt == nil {
+            let t = MailList.bandTitle(d.updatedAt)
+            if out.last?.0 == t { out[out.count - 1].1.append(d) } else { out.append((t, [d])) }
+        }
+        return out.map { (title: $0.0, items: $0.1) }
+    }
+
     var body: some View {
         List {
-            if model.drafts.isEmpty {
-                Text("No drafts. Anything you start writing is saved here automatically.")
-                    .font(.system(size: 15)).foregroundStyle(Palette.ink2)
-                    .listRowBackground(Palette.paper)
-            }
-            ForEach(model.drafts) { d in
-                Button { onOpen(ComposeDraft(d)) } label: {
-                    VStack(alignment: .leading, spacing: 3) {
-                        HStack {
-                            Text(d.subject.isEmpty ? "(No subject)" : d.subject)
-                                .font(.system(size: 16, weight: .bold)).foregroundStyle(Palette.ink).lineLimit(1)
-                            Spacer()
-                            if let at = d.sendAt {
-                                Label("Sends " + at.formatted(.dateTime.weekday(.abbreviated).hour().minute()), systemImage: "clock.fill")
-                                    .font(.system(size: 12.5, weight: .semibold)).foregroundStyle(Palette.blue)
-                                    .padding(.horizontal, 9).frame(height: 24)
-                                    .overlay(Capsule().strokeBorder(Palette.blue.opacity(0.55), style: StrokeStyle(lineWidth: 1.2, dash: [4, 3])))
-                            } else {
-                                Text(Formatters.shortDate(d.updatedAt)).font(.system(size: 13)).foregroundStyle(Palette.ink2)
-                            }
+            ForEach(groups, id: \.title) { group in
+                Section {
+                    ForEach(group.items) { d in row(d) }
+                } header: {
+                    Text(group.title)
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(group.title == "Today" || group.title == "Sending later" ? Palette.ink : Palette.ink2)
+                        .frame(maxWidth: .infinity, alignment: .center)
+                        .frame(height: 24)
+                        .background {
+                            Palette.chrome
+                                .overlay(alignment: .bottom) { Rectangle().fill(Palette.hairline).frame(height: 1) }
+                                #if os(macOS)
+                                .padding(.horizontal, -24)
+                                #endif
                         }
-                        if !d.to.isEmpty { Text("To \(d.to)").font(.system(size: 14)).foregroundStyle(Palette.ink2).lineLimit(1) }
-                        Text(d.body.split(whereSeparator: { $0.isNewline }).joined(separator: " "))
-                            .font(.system(size: 14)).foregroundStyle(Palette.ink2).lineLimit(1)
-                    }
-                    .frame(minHeight: 64, alignment: .leading)
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .listRowBackground(Palette.paper)
-                .swipeActions {
-                    Button(role: .destructive) { model.discardDraft(d.id) } label: { Label("Delete", systemImage: "trash") }
-                    if d.sendAt != nil {
-                        Button { model.cancelScheduledSend(d.id) } label: { Label("Don’t send", systemImage: "clock.badge.xmark") }
-                            .tint(Palette.snoozeInk)
-                    }
-                }
-                .contextMenu {
-                    if d.sendAt != nil {
-                        Button { model.cancelScheduledSend(d.id) } label: { Label("Cancel Send later", systemImage: "clock.badge.xmark") }
-                    }
-                    Button(role: .destructive) { model.discardDraft(d.id) } label: { Label("Delete draft", systemImage: "trash") }
+                        .listRowInsets(EdgeInsets())
+                        .textCase(nil)
                 }
             }
         }
         .listStyle(.plain)
         .scrollContentBackground(.hidden)
+        #if os(iOS)
+        .listSectionSpacing(0)
+        .contentMargins(.top, 0, for: .scrollContent)
+        #endif
+        .environment(\.defaultMinListRowHeight, 40)
+        .environment(\.defaultMinListHeaderHeight, 24)
+        .overlay(alignment: .top) { Rectangle().fill(Palette.hairline).frame(height: 1) }
+        .overlay {
+            if model.drafts.isEmpty {
+                Text("No drafts. Anything you start writing is saved here.")
+                    .font(.system(size: 15)).foregroundStyle(Palette.ink2)
+                    .multilineTextAlignment(.center)
+                    .padding(40)
+            }
+        }
+        .safeAreaInset(edge: .bottom) {
+            if !model.drafts.isEmpty {
+                Text("Anything you start writing is saved here. Swipe left to delete.")
+                    .font(.system(size: 12.5)).foregroundStyle(Palette.ink2)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 12)
+            }
+        }
         .background(Palette.paper)
         .onAppear { model.loadDrafts() }
+    }
+
+    /// Mark · time · to · subject and the start of the text, like an inbox row.
+    private func row(_ d: Draft) -> some View {
+        let preview = d.body.split(whereSeparator: { $0.isNewline }).joined(separator: " ")
+        let subject = d.subject.isEmpty ? "(No subject)" : d.subject
+        return Button { onOpen(ComposeDraft(d)) } label: {
+            HStack(spacing: 8) {
+                Image(systemName: d.sendAt != nil ? "clock" : "pencil")
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(d.sendAt != nil ? Palette.blue : Palette.ink3)
+                    .frame(width: 16)
+                Text(d.sendAt.map { $0.formatted(.dateTime.weekday(.abbreviated).hour()) }
+                     ?? d.updatedAt.formatted(date: .omitted, time: .shortened))
+                    .font(.system(size: 11.5, weight: d.sendAt != nil ? .semibold : .regular).monospacedDigit())
+                    .foregroundStyle(d.sendAt != nil ? Palette.blue : Palette.ink2)
+                    .frame(width: 62, alignment: .leading)
+                    .lineLimit(1)
+                Text(d.to.isEmpty ? "No one yet" : d.to)
+                    .font(.system(size: 13.5))
+                    .foregroundStyle(d.to.isEmpty ? Palette.ink3 : Color(hex: 0x2A3335))
+                    .frame(width: CompactRow.senderWidth, alignment: .leading)
+                    .lineLimit(1)
+                Text(preview.isEmpty ? subject : subject + " · " + preview)
+                    .font(.system(size: 13.5))
+                    .foregroundStyle(Color(hex: 0x2A3335))
+                    .lineLimit(1)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .frame(minHeight: 40)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .listRowInsets(EdgeInsets(top: 0, leading: Metrics.gutter, bottom: 0, trailing: Metrics.gutter))
+        .listRowBackground(Color.clear)
+        .listRowSeparator(.hidden)
+        .swipeActions {
+            Button(role: .destructive) { model.discardDraft(d.id) } label: { Label("Delete", systemImage: "trash") }
+            if d.sendAt != nil {
+                Button { model.cancelScheduledSend(d.id) } label: { Label("Don’t send", systemImage: "clock.badge.xmark") }
+                    .tint(Palette.snoozeInk)
+            }
+        }
+        .contextMenu {
+            if d.sendAt != nil {
+                Button { model.cancelScheduledSend(d.id) } label: { Label("Cancel Send later", systemImage: "clock.badge.xmark") }
+            }
+            Button(role: .destructive) { model.discardDraft(d.id) } label: { Label("Delete draft", systemImage: "trash") }
+        }
     }
 }
 

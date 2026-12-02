@@ -146,6 +146,8 @@ struct RootView: View {
                     Task { try? await Task.sleep(nanoseconds: 400_000_000); draft = d }
                 })
                 .navigationTitle("Drafts")
+                // A small centred title, like the rest of the app, not a big iOS heading.
+                .navigationBarTitleDisplayMode(.inline)
                 .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { showDrafts = false } } }
             }
         }
