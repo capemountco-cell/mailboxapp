@@ -26,6 +26,9 @@ struct PhoneView: View {
     @State private var choosingIPA = false
     @State private var choosingPairing = false
     @State private var editingAccount = false
+    @State private var accountMenuOpen = false
+    /// Which way the account sheet opened: changing the Apple ID, or only its password.
+    @State private var passwordOnly = false
     @State private var accountError: String? = nil
     @State private var linkText = ""
     @State private var linkError: String? = nil
@@ -332,7 +335,11 @@ struct PhoneView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 22) {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("Sideload").font(.system(size: 32, weight: .bold)).foregroundStyle(Theme.ink)
+                    HStack(alignment: .center, spacing: 12) {
+                        Text("Sideload").font(.system(size: 32, weight: .bold)).foregroundStyle(Theme.ink)
+                        Spacer(minLength: 0)
+                        accountChip
+                    }
                     Text("Install Mailbox on this iPhone, and renew it each week.")
                         .font(.system(size: 15.5)).foregroundStyle(Theme.ink2)
                 }
@@ -381,30 +388,9 @@ struct PhoneView: View {
                     }
                 }
 
-                section("Apple ID") {
-                    Card {
-                        HStack {
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(appleID.isEmpty ? "Not signed in" : appleID)
-                                    .font(.system(size: 16, weight: .semibold)).foregroundStyle(Theme.ink)
-                                    .lineLimit(1).truncationMode(.middle)
-                                Text(signedIn ? "Password saved on this iPhone" : "Add your password to install")
-                                    .font(.system(size: 13)).foregroundStyle(signedIn ? Theme.ink2 : Theme.bad)
-                            }
-                            Spacer()
-                            SmallButton(title: "Change") { editingAccount = true }
-                        }
-                    }
-                }
-
                 Text("With a free Apple ID, apps last 7 days and you can have 3 at once, Sideload included. Sideload reminds you the day before one stops opening.")
                     .font(.system(size: 13)).foregroundStyle(Theme.ink2)
                     .fixedSize(horizontal: false, vertical: true)
-                TextLink(title: "Show the setup steps again") {
-                    installer.reset()
-                    step = paired ? afterPairing : .pair
-                    setupDone = false
-                }
             }
             .padding(20)
         }
@@ -456,6 +442,144 @@ struct PhoneView: View {
                 .disabled(busy)
                 .opacity(busy ? 0.45 : 1)
         }
+    }
+
+    // MARK: - Apple ID menu
+
+    /// Free Apple IDs make 7-day profiles; paid developer accounts make year-long ones.
+    private var paidAccount: Bool {
+        guard let expiry = SigningProfile.own?["ExpirationDate"] as? Date,
+              let created = SigningProfile.own?["CreationDate"] as? Date else { return false }
+        return expiry.timeIntervalSince(created) > 30 * 24 * 3600
+    }
+
+    private var initial: String { appleID.first.map { String($0).uppercased() } ?? "?" }
+
+    /// Top right of the home screen: who's signed in. Tap for the menu.
+    @ViewBuilder private var accountChip: some View {
+        if appleID.contains("@") {
+            Button { accountMenuOpen = true } label: {
+                HStack(spacing: 8) {
+                    avatar(size: 32)
+                    Text(appleID)
+                        .font(.system(size: 14, weight: .semibold))
+                        .foregroundStyle(Theme.ink)
+                        .lineLimit(1).truncationMode(.middle)
+                        .frame(maxWidth: 150)
+                    Image(systemName: "chevron.down")
+                        .font(.system(size: 12, weight: .bold))
+                        .foregroundStyle(Theme.ink2)
+                        .rotationEffect(.degrees(accountMenuOpen ? 180 : 0))
+                }
+                .padding(.leading, 6).padding(.trailing, 12)
+                .frame(minHeight: 44)
+                .background(Color.white, in: Capsule())
+                .overlay(Capsule().strokeBorder(accountMenuOpen ? Theme.slate : Theme.hairline))
+                .overlay(alignment: .topTrailing) {
+                    if !signedIn {
+                        Circle().fill(Theme.bad).frame(width: 10, height: 10).offset(x: -2, y: 2)
+                    }
+                }
+                .contentShape(Capsule())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Apple ID: \(appleID)")
+            .accessibilityHint("Opens the Apple ID menu")
+            .popover(isPresented: $accountMenuOpen, attachmentAnchor: .rect(.bounds), arrowEdge: .top) {
+                accountMenu.presentationCompactAdaptation(.popover)
+            }
+        } else {
+            SmallButton(title: "Sign in") { passwordOnly = false; editingAccount = true }
+        }
+    }
+
+    private func avatar(size: CGFloat) -> some View {
+        Text(initial)
+            .font(.system(size: size * 0.44, weight: .semibold))
+            .foregroundStyle(.white)
+            .frame(width: size, height: size)
+            .background(Theme.slate, in: Circle())
+            .accessibilityHidden(true)
+    }
+
+    private var accountMenu: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 12) {
+                avatar(size: 44)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(appleID).font(.system(size: 15.5, weight: .semibold)).foregroundStyle(Theme.ink)
+                        .lineLimit(1).truncationMode(.middle)
+                    Label(signedIn ? "Signed in · password saved on this iPhone" : "Password needed to install",
+                          systemImage: signedIn ? "checkmark" : "exclamationmark.circle")
+                        .font(.system(size: 13, weight: .medium))
+                        .foregroundStyle(signedIn ? Theme.good : Theme.bad)
+                        .labelStyle(.titleAndIcon)
+                }
+            }
+            .padding(16)
+            HStack(spacing: 8) {
+                tag(paidAccount ? "Paid developer account" : "Free Apple ID")
+                tag(paidAccount ? "Apps last 1 year" : "Apps last 7 days")
+            }
+            .padding(.horizontal, 16).padding(.bottom, 14)
+            Divider().overlay(Theme.hairline)
+            menuRow("Change Apple ID", icon: "person.crop.circle") { openAccount(passwordOnly: false) }
+            menuRow(signedIn ? "Update password" : "Add password", icon: "lock") { openAccount(passwordOnly: true) }
+            menuRow("Show setup steps again", icon: "list.number") {
+                accountMenuOpen = false
+                installer.reset()
+                step = paired ? afterPairing : .pair
+                setupDone = false
+            }
+            Divider().overlay(Theme.hairline)
+            menuRow("Sign out", icon: "rectangle.portrait.and.arrow.right", destructive: true) { signOut() }
+        }
+        .frame(width: 304)
+        .background(Color.white)
+    }
+
+    private func tag(_ text: String) -> some View {
+        Text(text)
+            .font(.system(size: 12.5, weight: .semibold))
+            .foregroundStyle(Theme.ink2)
+            .padding(.horizontal, 8).padding(.vertical, 5)
+            .background(Theme.page, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+    }
+
+    private func menuRow(_ title: String, icon: String, destructive: Bool = false, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: 12) {
+                Image(systemName: icon).font(.system(size: 16)).frame(width: 22)
+                    .foregroundStyle(destructive ? Theme.bad : Theme.slate)
+                Text(title).font(.system(size: 15.5, weight: destructive ? .semibold : .medium))
+                    .foregroundStyle(destructive ? Theme.bad : Theme.ink)
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, 16)
+            .frame(minHeight: 50)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+
+    /// Closes the menu, then opens the account sheet once the menu is gone.
+    private func openAccount(passwordOnly: Bool) {
+        accountMenuOpen = false
+        self.passwordOnly = passwordOnly
+        accountError = nil
+        if passwordOnly { password = "" }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
+            editingAccount = true
+            focus = passwordOnly ? .password : .email
+        }
+    }
+
+    private func signOut() {
+        accountMenuOpen = false
+        if !appleID.isEmpty { PasswordStore.delete(appleID) }
+        appleID = ""
+        password = ""
+        hint = nil
     }
 
     // MARK: - Shared pieces
@@ -510,8 +634,11 @@ struct PhoneView: View {
 
     private var accountSheet: some View {
         VStack(alignment: .leading, spacing: 18) {
-            Text("Apple ID").font(.system(size: 24, weight: .bold)).foregroundStyle(Theme.ink)
-            Text("Sideload signs apps with this Apple ID. The password stays in this iPhone's Keychain and is only sent to Apple.")
+            Text(passwordOnly ? "Update password" : signedIn ? "Change Apple ID" : "Sign in with an Apple ID")
+                .font(.system(size: 24, weight: .bold)).foregroundStyle(Theme.ink)
+            Text(passwordOnly
+                 ? "Changed your Apple ID password? Enter the new one so Sideload can keep signing apps."
+                 : "Sideload signs apps with this Apple ID. The password stays in this iPhone's Keychain and is only sent to Apple. Apps you already installed keep working until they expire.")
                 .font(.system(size: 15)).foregroundStyle(Theme.ink2)
                 .fixedSize(horizontal: false, vertical: true)
             accountFields
@@ -638,12 +765,13 @@ struct PhoneView: View {
     /// On the home screen: is everything there to install? If not, says what and returns false.
     private func checkAccount() -> Bool {
         if !paired {
-            hint = "This iPhone isn't paired. Tap Show the setup steps again below."
+            hint = "This iPhone isn't paired. Tap your Apple ID at the top, then Show setup steps again."
             return false
         }
         if !signedIn {
             hint = nil
             accountError = "Add your Apple ID password to install."
+            passwordOnly = appleID.contains("@")
             editingAccount = true
             return false
         }
@@ -684,7 +812,7 @@ struct PhoneView: View {
     private func installMailbox() async {
         guard downloader.hasKey else {
             if setupDone {
-                hint = "Sideload needs your Mailbox link once. Tap Show the setup steps again below and follow the Link your Mailbox purchase step."
+                hint = "Sideload needs your Mailbox link once. Tap your Apple ID at the top, then Show setup steps again, and follow the Link your Mailbox purchase step."
             } else {
                 go(.mailbox)
             }
