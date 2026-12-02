@@ -126,7 +126,7 @@ enum Setup {
                 }
             }
             connection.start(queue: .global())
-            DispatchQueue.global().asyncAfter(deadline: .now() + 2) {
+            DispatchQueue.global().asyncAfter(deadline: .now() + 3) {
                 if once.take() { connection.cancel(); continuation.resume(returning: false) }
             }
         }

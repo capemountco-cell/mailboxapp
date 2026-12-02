@@ -13,6 +13,12 @@ struct PhoneView: View {
     @State private var paired = Setup.pairingURL != nil
     @State private var choosingIPA = false
     @State private var choosingPairing = false
+    @State private var checkingVPN = false
+    /// What's still needed, shown under the Install button when a button is tapped too early.
+    @State private var hint: String? = nil
+    @State private var passwordSaved = false
+    @FocusState private var focus: Field?
+    private enum Field { case email, password }
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.openURL) private var openURL
 
@@ -23,7 +29,8 @@ struct PhoneView: View {
     private let slate = Color(red: 0.29, green: 0.333, blue: 0.376)
 
     private var signedIn: Bool { appleID.contains("@") && !password.isEmpty }
-    private var ready: Bool { paired && vpnOn == true && signedIn && installer.phase != .working }
+    /// Buttons stay tappable unless something is running. If something is missing, tapping says what.
+    private var busy: Bool { installer.phase == .working || downloader.state == .downloading }
 
     var body: some View {
         ScrollView {
@@ -43,7 +50,7 @@ struct PhoneView: View {
         .background(page.ignoresSafeArea())
         .tint(slate)
         .onAppear {
-            if !appleID.isEmpty, let saved = PasswordStore.load(appleID) { password = saved }
+            if !appleID.isEmpty, let saved = PasswordStore.load(appleID) { password = saved; passwordSaved = true }
             refreshChecks()
         }
         .onChange(of: scenePhase) { _, phase in if phase == .active { refreshChecks() } }
@@ -85,22 +92,28 @@ struct PhoneView: View {
             check(done: paired, title: "Set up from your Mac",
                   detail: paired ? "This iPhone is paired." : "Open Sideload on your Mac, connect this iPhone and tap Put Sideload on iPhone.") {
                 if !paired {
-                    Button("I have a pairing file") { choosingPairing = true }.font(.system(size: 13.5, weight: .semibold))
+                    pill("I have a pairing file") { choosingPairing = true }.padding(.top, 4)
                 }
             }
             Divider().overlay(hairline)
             check(done: vpnOn == true, title: "LocalDevVPN connected",
-                  detail: vpnOn == true ? "Ready to install." : "Sideload uses it to talk to this iPhone. Nothing leaves your phone.") {
+                  detail: checkingVPN ? "Checking…"
+                      : vpnOn == true ? "Ready to install."
+                      : vpnOn == false ? "Not connected yet. Open LocalDevVPN, tap Connect, then come back here. Sideload uses it to talk to this iPhone; nothing leaves your phone."
+                      : "Sideload uses it to talk to this iPhone. Nothing leaves your phone.") {
                 if vpnOn != true {
-                    HStack(spacing: 14) {
-                        Button("Get LocalDevVPN") {
+                    HStack(spacing: 10) {
+                        pill("Get LocalDevVPN") {
                             openURL(URL(string: "https://apps.apple.com/search?term=LocalDevVPN")!)
                         }
-                        Button("Check again") { refreshChecks() }
+                        pill(checkingVPN ? "Checking…" : "Check again") { refreshChecks() }
+                            .disabled(checkingVPN)
                     }
-                    .font(.system(size: 13.5, weight: .semibold))
+                    .padding(.top, 4)
                 }
             }
+            .contentShape(Rectangle())
+            .onTapGesture { if vpnOn != true { refreshChecks() } }
         }
         .fileImporter(isPresented: $choosingPairing, allowedContentTypes: [.propertyList, .data]) { result in
             if case .success(let url) = result, Setup.importPairing(from: url) { paired = true }
@@ -128,21 +141,45 @@ struct PhoneView: View {
         VStack(alignment: .leading, spacing: 8) {
             Text("Apple ID").font(.system(size: 13, weight: .semibold)).foregroundStyle(ink2)
             VStack(spacing: 0) {
-                TextField("Email", text: $appleID)
+                TextField("Email", text: $appleID, prompt: Text("Email").foregroundStyle(ink2.opacity(0.6)))
                     .textContentType(.username).keyboardType(.emailAddress)
                     .textInputAutocapitalization(.never).autocorrectionDisabled()
+                    .submitLabel(.next)
+                    .focused($focus, equals: .email)
+                    .onSubmit { focus = .password }
                     .padding(.horizontal, 14).frame(height: 48)
+                    .contentShape(Rectangle())
+                    .onTapGesture { focus = .email }
                 Divider().overlay(hairline)
-                SecureField("Password", text: $password)
+                SecureField("Password", text: $password, prompt: Text("Apple ID password").foregroundStyle(ink2.opacity(0.6)))
                     .textContentType(.password)
+                    .submitLabel(.done)
+                    .focused($focus, equals: .password)
+                    .onSubmit(saveAppleID)
                     .padding(.horizontal, 14).frame(height: 48)
+                    .contentShape(Rectangle())
+                    .onTapGesture { focus = .password }
             }
+            .foregroundStyle(ink)
             .font(.system(size: 16))
             .background(Color.white, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(hairline))
             .disabled(installer.phase == .working)
-            Text("Any Apple ID works. It doesn't have to be the one on this iPhone.")
-                .font(.system(size: 12.5)).foregroundStyle(ink2)
+            .onChange(of: password) { _, _ in passwordSaved = false }
+            .onChange(of: appleID) { _, _ in passwordSaved = false }
+            HStack(alignment: .center) {
+                Text("Any Apple ID works. It doesn't have to be the one on this iPhone.")
+                    .font(.system(size: 12.5)).foregroundStyle(ink2)
+                    .fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 8)
+                if passwordSaved && signedIn {
+                    Label("Saved", systemImage: "checkmark")
+                        .font(.system(size: 13.5, weight: .semibold))
+                        .foregroundStyle(Color(red: 0.122, green: 0.42, blue: 0.231))
+                } else {
+                    pill("Save") { saveAppleID() }
+                }
+            }
         }
     }
 
@@ -161,10 +198,14 @@ struct PhoneView: View {
                 }
                 .foregroundStyle(.white)
                 .frame(maxWidth: .infinity, minHeight: 50)
-                .background(slate.opacity(ready ? 1 : 0.35), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .background(slate.opacity(busy ? 0.6 : 1), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
             }
             .buttonStyle(.plain)
-            .disabled(!ready)
+            .disabled(busy)
+
+            if let hint {
+                notice(good: false, title: "One more step", detail: hint) { self.hint = nil }
+            }
 
             if !downloader.hasKey {
                 Text("First time? Open your Mailbox downloads page on this iPhone and tap Open in Sideload.")
@@ -180,6 +221,7 @@ struct PhoneView: View {
                 renewRow("Mailbox", button: "Renew") { Task { await installMailbox() } }
                 Divider().overlay(hairline)
                 renewRow("Sideload", button: "Renew") {
+                    guard stillNeeded() == nil else { return }
                     if let ipa = SelfPack.ipa() {
                         install(ipa, what: "Sideload")
                     } else {
@@ -187,10 +229,18 @@ struct PhoneView: View {
                     }
                 }
                 Divider().overlay(hairline)
-                Button("Install another app file…") { choosingIPA = true }
-                    .font(.system(size: 15, weight: .semibold))
+                Button { if stillNeeded() == nil { choosingIPA = true } } label: {
+                    HStack {
+                        Text("Install another app file…").font(.system(size: 15, weight: .semibold))
+                        Spacer()
+                        Image(systemName: "chevron.right").font(.system(size: 13, weight: .semibold)).foregroundStyle(ink2)
+                    }
                     .foregroundStyle(ink)
-                    .disabled(!ready)
+                    .frame(minHeight: 36)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .disabled(busy)
             }
         }
     }
@@ -209,8 +259,8 @@ struct PhoneView: View {
                 .background(Color.white, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
                 .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(Color(red: 0.804, green: 0.827, blue: 0.831)))
                 .buttonStyle(.plain)
-                .disabled(!ready)
-                .opacity(ready ? 1 : 0.45)
+                .disabled(busy)
+                .opacity(busy ? 0.45 : 1)
         }
     }
 
@@ -235,7 +285,7 @@ struct PhoneView: View {
         }
     }
 
-    private func notice(good: Bool, title: String, detail: String) -> some View {
+    private func notice(good: Bool, title: String, detail: String, dismiss: (() -> Void)? = nil) -> some View {
         let tone = good ? Color(red: 0.122, green: 0.42, blue: 0.231) : Color(red: 0.549, green: 0.165, blue: 0.122)
         return HStack(alignment: .top, spacing: 10) {
             Image(systemName: good ? "checkmark.circle" : "exclamationmark.circle").font(.system(size: 18, weight: .medium))
@@ -244,7 +294,7 @@ struct PhoneView: View {
                 Text(detail).font(.system(size: 13.5)).fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 0)
-            Button { installer.reset() } label: { Image(systemName: "xmark").font(.system(size: 12, weight: .bold)) }
+            Button { if let dismiss { dismiss() } else { installer.reset() } } label: { Image(systemName: "xmark").font(.system(size: 12, weight: .bold)) }
                 .buttonStyle(.plain)
                 .frame(width: 44, height: 44, alignment: .topTrailing)
                 .accessibilityLabel("Dismiss")
@@ -295,11 +345,59 @@ struct PhoneView: View {
             .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(hairline))
     }
 
+    /// A small outlined button, so it's clear it can be tapped.
+    private func pill(_ title: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(title)
+                .font(.system(size: 13.5, weight: .semibold))
+                .foregroundStyle(ink)
+                .padding(.horizontal, 12).frame(height: 32)
+                .background(Color.white, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(Color(red: 0.804, green: 0.827, blue: 0.831)))
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+
     // MARK: Doing things
 
     private func refreshChecks() {
         paired = Setup.pairingURL != nil
-        Task { vpnOn = await Setup.vpnConnected() }
+        checkingVPN = true
+        Task {
+            vpnOn = await Setup.vpnConnected()
+            checkingVPN = false
+            if vpnOn == true, hint?.contains("LocalDevVPN") == true { hint = nil }
+        }
+    }
+
+    private func saveAppleID() {
+        guard appleID.contains("@") else { hint = "Enter your Apple ID email first."; focus = .email; return }
+        guard !password.isEmpty else { hint = "Enter your Apple ID password first."; focus = .password; return }
+        PasswordStore.save(password, for: appleID)
+        passwordSaved = true
+        focus = nil
+        hint = nil
+    }
+
+    /// What's still missing before an install can start, shown to the person. Nil when ready.
+    /// LocalDevVPN isn't checked here: the install checks it itself and says so if it's off.
+    @discardableResult
+    private func stillNeeded() -> String? {
+        let message: String?
+        if !paired {
+            message = "Set Sideload up from your Mac first: open Sideload on the Mac, connect this iPhone and tap Put Sideload on iPhone."
+        } else if !appleID.contains("@") {
+            message = "Enter your Apple ID email above."
+            focus = .email
+        } else if password.isEmpty {
+            message = "Enter your Apple ID password above."
+            focus = .password
+        } else {
+            message = nil
+        }
+        hint = message
+        return message
     }
 
     private func submitCode() {
@@ -310,14 +408,20 @@ struct PhoneView: View {
     }
 
     private func installMailbox() async {
-        guard ready else { refreshChecks(); return }
+        guard stillNeeded() == nil else { return }
+        guard downloader.hasKey else {
+            hint = "Sideload needs your Mailbox link once: open your Mailbox downloads page on this iPhone and tap Open in Sideload."
+            return
+        }
         guard let ipa = await downloader.fetch() else { return }
         install(ipa, what: "Mailbox")
     }
 
     private func install(_ ipa: URL, what: String) {
-        guard signedIn else { return }
+        guard stillNeeded() == nil else { return }
+        focus = nil
         PasswordStore.save(password, for: appleID)
+        passwordSaved = true
         installer.install(ipa: ipa, what: what, appleID: appleID, password: password)
     }
 }
