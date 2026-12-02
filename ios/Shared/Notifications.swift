@@ -36,6 +36,16 @@ final class NotificationRouter: NSObject, UNUserNotificationCenterDelegate {
                 NotificationCenter.default.post(name: .mailboxOpenMessage, object: messageID)
             }
         }
+        #if os(iOS)
+        // "Renew Mailbox": open Sideload on this iPhone to install the newest Mailbox.
+        if id.hasPrefix("expiry-") {
+            DispatchQueue.main.async {
+                UIApplication.shared.open(URL(string: "sideload://update")!) { opened in
+                    if !opened { UIApplication.shared.open(URL(string: "https://mailbox.omniiii.com/get")!) }
+                }
+            }
+        }
+        #endif
         #if os(macOS)
         DispatchQueue.main.async { NSApp.activate(ignoringOtherApps: true) }
         #endif
