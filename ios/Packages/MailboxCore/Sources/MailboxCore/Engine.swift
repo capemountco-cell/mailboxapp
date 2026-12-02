@@ -64,7 +64,7 @@ public struct MailEngine: Sendable {
             var out: [MailMessage] = []
             // Fetch in chunks to keep responses small.
             for chunk in stride(from: 0, to: newUIDs.count, by: 40).map({ Array(newUIDs[$0..<min($0 + 40, newUIDs.count)]) }) {
-                let fetched = try await client.fetchSummaries(uids: chunk)
+                let fetched = try await Self.fetchAll(chunk, client: client)
                 out += fetched.map { MessageBuilder.build(fetched: $0, account: account, serverMailbox: box, folder: folder, filter: filter) }
             }
             // Refresh read/flag state for messages we already have.
@@ -80,6 +80,30 @@ public struct MailEngine: Sendable {
             let removed = Set(known.filter { !present.contains($0.key) && $0.value.date >= since }.map(\.value.id))
             return SyncResult(messages: out, removedIDs: removed)
         }
+    }
+
+    /// Fetches every email in `uids`, so one the server can't read (or we can't parse) never hides the others.
+    /// Anything the batch left out is tried on its own, then with headers only.
+    static func fetchAll(_ uids: [UInt32], client: IMAPClient) async throws -> [FetchedMessage] {
+        var got: [FetchedMessage] = []
+        do {
+            got = try await client.fetchSummaries(uids: uids)
+        } catch MailError.commandFailed {
+            // A refusal of the whole batch: fall through and try each email on its own.
+        }
+        var have = Set(got.map(\.uid))
+        got = got.filter { uids.contains($0.uid) }
+        let missing = uids.filter { !have.contains($0) }
+        guard !missing.isEmpty else { return got }
+        for uid in missing {
+            if uids.count > 1, let one = try? await client.fetchSummaries(uids: [uid]).first(where: { $0.uid == uid }) {
+                got.append(one); have.insert(uid); continue
+            }
+            if let light = try? await client.fetchHeaders(uids: [uid]).first(where: { $0.uid == uid }) {
+                got.append(light); have.insert(uid)
+            }
+        }
+        return got
     }
 
     /// Moves a message to the server folder for `folder`.

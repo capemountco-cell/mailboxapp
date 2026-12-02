@@ -62,6 +62,8 @@ final class FakeIMAPServer: @unchecked Sendable {
     var selected = "INBOX"
     var password = "app-pass"
     var commands: [String] = []
+    /// Emails Gmail-style servers can't hand over in a full fetch: they're left out and the batch answers NO.
+    var unreadable: Set<UInt32> = []
     private var pendingAppend: (tag: String, box: String, flags: [String])?
 
     func transport() -> FakeTransport {
@@ -142,7 +144,10 @@ final class FakeIMAPServer: @unchecked Sendable {
             let setText = cmd.split(separator: " ")[2]
             let wanted = Self.expand(String(setText))
             var out = ""
+            let full = upper.contains("BODYSTRUCTURE")
+            var refused = false
             for (i, m) in (boxes[selected] ?? []).enumerated() where wanted.contains(m.uid) {
+                if full && unreadable.contains(m.uid) { refused = true; continue }
                 let flags = m.flags.joined(separator: " ")
                 if upper.contains("BODY.PEEK[]") {
                     let raw = m.raw.replacingOccurrences(of: "\n", with: "\r\n")
@@ -157,6 +162,7 @@ final class FakeIMAPServer: @unchecked Sendable {
                     out += "* \(i + 1) FETCH (UID \(m.uid) FLAGS (\(flags)))\r\n"
                 }
             }
+            if refused { return out + "\(tag) NO Some messages could not be FETCHed (Failure)\r\n" }
             return out + "\(tag) OK fetch done\r\n"
         }
         if upper.hasPrefix("UID MOVE") {

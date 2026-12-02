@@ -381,7 +381,9 @@ public actor IMAPClient {
 
     /// Runs a command; `literals` are sent after server continuation requests.
     @discardableResult
-    public func run(_ command: String, literals: [Data] = []) async throws -> [IMAPResponse] {
+    /// `keepPartial`: a NO answer still returns what arrived before it. Gmail answers a FETCH with
+    /// "NO Some messages could not be FETCHed" when one email is unreadable, yet sends all the others.
+    public func run(_ command: String, literals: [Data] = [], keepPartial: Bool = false) async throws -> [IMAPResponse] {
         tagCounter += 1
         let tag = String(format: "M%03d", tagCounter)
         var pieces = literals
@@ -406,6 +408,10 @@ public actor IMAPClient {
                     return responses
                 }
                 let message = status.trimmingCharacters(in: .whitespacesAndNewlines)
+                if keepPartial && status.uppercased().hasPrefix("NO") {
+                    lastStatus = String(status)
+                    return responses
+                }
                 if command.uppercased().hasPrefix("LOGIN") || command.uppercased().hasPrefix("AUTHENTICATE") {
                     throw MailError.authenticationFailed(message)
                 }
@@ -479,7 +485,16 @@ public actor IMAPClient {
     public func fetchSummaries(uids: [UInt32]) async throws -> [FetchedMessage] {
         guard !uids.isEmpty else { return [] }
         let set = IMAPParse.sequenceSet(uids)
-        let responses = try await run("UID FETCH \(set) (UID FLAGS INTERNALDATE RFC822.SIZE BODY.PEEK[HEADER] BODY.PEEK[TEXT]<0.12288> BODYSTRUCTURE)")
+        let responses = try await run("UID FETCH \(set) (UID FLAGS INTERNALDATE RFC822.SIZE BODY.PEEK[HEADER] BODY.PEEK[TEXT]<0.12288> BODYSTRUCTURE)",
+                                      keepPartial: true)
+        return responses.compactMap { IMAPParse.fetch($0.tokens) }
+    }
+
+    /// Just the headers: a lighter fetch for an email the full one couldn't read, so it still shows up.
+    public func fetchHeaders(uids: [UInt32]) async throws -> [FetchedMessage] {
+        guard !uids.isEmpty else { return [] }
+        let responses = try await run("UID FETCH \(IMAPParse.sequenceSet(uids)) (UID FLAGS INTERNALDATE RFC822.SIZE BODY.PEEK[HEADER])",
+                                      keepPartial: true)
         return responses.compactMap { IMAPParse.fetch($0.tokens) }
     }
 

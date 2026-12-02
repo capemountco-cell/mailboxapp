@@ -496,7 +496,9 @@ final class MailboxModel {
                         problems.append(SyncProblem(title: "Sign in again to keep getting mail", detail: account.email, fixInSettings: true))
                     } else {
                         // A dropped signal, a slow network or a hiccup on the server: say nothing and retry soon.
+                        // Carry on with the other folders, so one bad folder never hides mail in the rest.
                         unreachable = true
+                        continue
                     }
                     break
                 }
@@ -624,7 +626,10 @@ final class MailboxModel {
             if ![MailFolder.archive, .trash, .noise, .spam].contains(snapshot.messages[i].folder) {
                 snapshot.messages.remove(at: i)
             } else {
+                // Keep showing it, but forget the old folder's number: left in place it could match a
+                // different email in the new folder, and that email would then never be downloaded.
                 snapshot.messages[i].serverMailbox = mailbox
+                snapshot.messages[i].uid = 0
             }
             return
         }
