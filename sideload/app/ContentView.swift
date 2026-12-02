@@ -26,6 +26,7 @@ struct ContentView: View {
             fileRow
             installButton
             result
+            phoneAppRow
             Text("Your Apple ID is only sent to Apple. A free Apple ID works; apps last 7 days, so open Sideload again each week to renew.")
                 .font(.system(size: 11.5))
                 .foregroundStyle(muted)
@@ -144,6 +145,32 @@ struct ContentView: View {
         .keyboardShortcut(.defaultAction)
     }
 
+    /// Sideload for iPhone, bundled inside this app: installs and renews Mailbox from the iPhone.
+    private var phoneApp: URL? { Bundle.main.url(forResource: "Sideload-iPhone", withExtension: "ipa") }
+
+    @ViewBuilder private var phoneAppRow: some View {
+        if let phoneApp {
+            HStack(spacing: 12) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("No Mac next time").font(.system(size: 13.5, weight: .semibold)).foregroundStyle(ink)
+                    Text("Put Sideload on your iPhone to install and renew Mailbox from the phone itself.")
+                        .font(.system(size: 12)).foregroundStyle(muted)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                Spacer(minLength: 8)
+                Button("Put Sideload on iPhone") {
+                    PasswordStore.save(password, for: appleID)
+                    installer.install(ipa: phoneApp, appleID: appleID, password: password, phoneApp: true)
+                }
+                .font(.system(size: 13, weight: .semibold))
+                .disabled(!appleID.contains("@") || password.isEmpty || installer.phase == .working)
+            }
+            .padding(12)
+            .background(RoundedRectangle(cornerRadius: 9).fill(Color.white))
+            .overlay(RoundedRectangle(cornerRadius: 9).strokeBorder(Color.black.opacity(0.1)))
+        }
+    }
+
     @ViewBuilder private var result: some View {
         switch installer.phase {
         case .working:
@@ -151,6 +178,10 @@ struct ContentView: View {
                 if let p = installer.progress { ProgressView(value: p) } else { ProgressView().progressViewStyle(.linear) }
                 Text(installer.status).font(.system(size: 12.5)).foregroundStyle(muted)
             }
+        case .done where installer.installingPhoneApp:
+            notice(good: true,
+                   title: "Sideload is on your iPhone",
+                   detail: "On the iPhone: trust your Apple ID in Settings → General → VPN & Device Management, get the free LocalDevVPN app from the App Store, then open Sideload. From now on you can install and renew Mailbox from the iPhone itself.")
         case .done:
             notice(good: true,
                    title: "Mailbox is on your iPhone",

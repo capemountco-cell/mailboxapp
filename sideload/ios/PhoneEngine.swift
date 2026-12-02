@@ -1,0 +1,279 @@
+import Foundation
+import Network
+import Security
+import UserNotifications
+
+/// Runs the engine on the iPhone and turns its JSON events into state the screen shows.
+@MainActor
+final class PhoneInstaller: ObservableObject {
+    enum Phase: Equatable { case idle, working, needsCode(String), done(String), failed(String) }
+
+    @Published var phase: Phase = .idle
+    @Published var status = ""
+    @Published var progress: Double? = nil
+    /// What this install puts on the phone, for the "done" message.
+    private var what = "Mailbox"
+
+    func install(ipa: URL, what: String, appleID: String, password: String) {
+        guard let pairing = Setup.pairingURL else {
+            phase = .failed("Sideload isn't set up for this iPhone yet. Set it up from Sideload on your Mac first.")
+            return
+        }
+        self.what = what
+        phase = .working
+        status = "Starting…"
+        progress = nil
+        let request: [String: Any] = ["apple_id": appleID, "password": password,
+                                      "ipa": ipa.path, "pairing": pairing.path]
+        guard let data = try? JSONSerialization.data(withJSONObject: request),
+              let json = String(data: data, encoding: .utf8) else { return }
+        // The engine calls back on its own threads; the box keeps this object alive until it's done.
+        let box = Unmanaged.passRetained(CallbackBox(self))
+        json.withCString { cJSON in
+            sideload_start(cJSON, { context, event in
+                guard let context, let event else { return }
+                let box = Unmanaged<CallbackBox>.fromOpaque(context)
+                let line = String(cString: event)
+                let finished = line.contains("\"event\":\"done\"") || line.contains("\"event\":\"error\"")
+                let installer = box.takeUnretainedValue().installer
+                Task { @MainActor in installer?.handle(line) }
+                if finished { box.release() }
+            }, box.toOpaque())
+        }
+    }
+
+    func submit(code: String) {
+        phase = .working
+        status = "Checking the code…"
+        reply(["code": code])
+    }
+
+    func resendCode() { reply(["resend": true]) }
+
+    func reset() {
+        phase = .idle
+        status = ""
+        progress = nil
+    }
+
+    private func reply(_ object: [String: Any]) {
+        guard let data = try? JSONSerialization.data(withJSONObject: object),
+              let json = String(data: data, encoding: .utf8) else { return }
+        json.withCString { sideload_reply($0) }
+    }
+
+    fileprivate func handle(_ line: String) {
+        guard let obj = try? JSONSerialization.jsonObject(with: Data(line.utf8)) as? [String: Any],
+              let event = obj["event"] as? String else { return }
+        switch event {
+        case "status":
+            status = obj["text"] as? String ?? status
+        case "progress":
+            if let v = obj["value"] as? Double { progress = min(1, max(0, v > 1 ? v / 100 : v)) }
+        case "code":
+            phase = .needsCode(obj["to"] as? String ?? "your Apple devices")
+        case "done":
+            progress = 1
+            phase = .done(what)
+            Renewal.installed(what)
+        case "error":
+            phase = .failed(obj["message"] as? String ?? "Something went wrong.")
+        default:
+            break
+        }
+    }
+}
+
+private final class CallbackBox {
+    weak var installer: PhoneInstaller?
+    init(_ installer: PhoneInstaller) { self.installer = installer }
+}
+
+/// The two things the iPhone needs before Sideload can install: the pairing file the Mac version
+/// placed inside this app, and LocalDevVPN connected.
+enum Setup {
+    private static var documents: URL { FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0] }
+    private static var saved: URL { documents.appendingPathComponent("pairing.plist") }
+
+    /// The pairing file: the one imported by hand, else the one the Mac put inside the app.
+    static var pairingURL: URL? {
+        if FileManager.default.fileExists(atPath: saved.path) { return saved }
+        return Bundle.main.url(forResource: "pairing", withExtension: "plist")
+    }
+
+    /// A pairing file chosen in Files (for people who set up another way).
+    static func importPairing(from url: URL) -> Bool {
+        let scoped = url.startAccessingSecurityScopedResource()
+        defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+        guard let data = try? Data(contentsOf: url),
+              (try? PropertyListSerialization.propertyList(from: data, format: nil)) != nil else { return false }
+        return (try? data.write(to: saved, options: .atomic)) != nil
+    }
+
+    /// Is LocalDevVPN on? Its loopback address answers on the iPhone's lockdown port when it is.
+    static func vpnConnected() async -> Bool {
+        await withCheckedContinuation { continuation in
+            let connection = NWConnection(host: "10.7.0.1", port: 62078, using: .tcp)
+            let once = OnceFlag()
+            connection.stateUpdateHandler = { state in
+                switch state {
+                case .ready:
+                    if once.take() { connection.cancel(); continuation.resume(returning: true) }
+                case .failed, .cancelled:
+                    if once.take() { continuation.resume(returning: false) }
+                default:
+                    break
+                }
+            }
+            connection.start(queue: .global())
+            DispatchQueue.global().asyncAfter(deadline: .now() + 2) {
+                if once.take() { connection.cancel(); continuation.resume(returning: false) }
+            }
+        }
+    }
+}
+
+private final class OnceFlag: @unchecked Sendable {
+    private let lock = NSLock()
+    private var done = false
+    func take() -> Bool {
+        lock.lock(); defer { lock.unlock() }
+        if done { return false }
+        done = true
+        return true
+    }
+}
+
+/// Free Apple IDs make apps last 7 days. Sideload remembers when each was installed and
+/// reminds the person the day before it stops opening.
+enum Renewal {
+    static func installed(_ what: String) {
+        UserDefaults.standard.set(Date(), forKey: "installed.\(what)")
+        remind(what)
+    }
+
+    static func expiry(_ what: String) -> Date? {
+        if what == "Sideload", let date = ownExpiry { return date }
+        guard let date = UserDefaults.standard.object(forKey: "installed.\(what)") as? Date else { return nil }
+        return date.addingTimeInterval(7 * 24 * 3600)
+    }
+
+    /// When this copy of Sideload stops opening, from its own signing profile.
+    private static var ownExpiry: Date? {
+        guard let url = Bundle.main.url(forResource: "embedded", withExtension: "mobileprovision"),
+              let raw = try? Data(contentsOf: url),
+              let start = raw.range(of: Data("<?xml".utf8)),
+              let end = raw.range(of: Data("</plist>".utf8), in: start.lowerBound..<raw.endIndex),
+              let plist = try? PropertyListSerialization.propertyList(from: raw[start.lowerBound..<end.upperBound], format: nil)
+                as? [String: Any]
+        else { return nil }
+        return plist["ExpirationDate"] as? Date
+    }
+
+    static func line(_ what: String) -> String? {
+        guard let date = expiry(what) else { return nil }
+        let days = Calendar.current.dateComponents([.day], from: Date(), to: date).day ?? 0
+        if date < Date() { return "Expired. Renew to open it again." }
+        if days < 1 { return "Expires today" }
+        return "Expires in \(days) day\(days == 1 ? "" : "s")"
+    }
+
+    private static func remind(_ what: String) {
+        guard let date = expiry(what) else { return }
+        let center = UNUserNotificationCenter.current()
+        center.requestAuthorization(options: [.alert, .sound]) { granted, _ in
+            guard granted else { return }
+            let content = UNMutableNotificationContent()
+            content.title = "Renew \(what)"
+            content.body = "\(what) stops opening tomorrow. Open Sideload and tap Renew."
+            let fire = max(date.addingTimeInterval(-24 * 3600).timeIntervalSinceNow, 60)
+            let request = UNNotificationRequest(identifier: "renew.\(what)", content: content,
+                                                trigger: UNTimeIntervalNotificationTrigger(timeInterval: fire, repeats: false))
+            center.add(request)
+        }
+    }
+}
+
+/// Sideload renews itself by signing and installing its own copy again.
+enum SelfPack {
+    static func ipa() -> URL? {
+        let out = FileManager.default.temporaryDirectory.appendingPathComponent("Sideload.ipa")
+        try? FileManager.default.removeItem(at: out)
+        let error = Bundle.main.bundleURL.path.withCString { app in
+            out.path.withCString { dest in sideload_pack_app(app, dest) }
+        }
+        if let error { sideload_free(error); return nil }
+        return out
+    }
+}
+
+/// The Apple ID password is kept in the iPhone's Keychain, so renewing is one tap.
+enum PasswordStore {
+    private static let service = "Sideload Apple ID"
+
+    static func load(_ account: String) -> String? {
+        let q: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service,
+                                kSecAttrAccount as String: account, kSecReturnData as String: true]
+        var out: CFTypeRef?
+        guard SecItemCopyMatching(q as CFDictionary, &out) == errSecSuccess, let d = out as? Data else { return nil }
+        return String(data: d, encoding: .utf8)
+    }
+
+    static func save(_ password: String, for account: String) {
+        let base: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service,
+                                   kSecAttrAccount as String: account]
+        SecItemDelete(base as CFDictionary)
+        var add = base
+        add[kSecValueData as String] = Data(password.utf8)
+        SecItemAdd(add as CFDictionary, nil)
+    }
+}
+
+/// Gets the newest Mailbox for iPhone from the buyer's Mailbox page. The website opens
+/// `sideload://open?k=<download key>`; the key is kept so renewing fetches the latest again.
+@MainActor
+final class IPADownloader: ObservableObject {
+    enum State: Equatable { case idle, downloading, ready, failed(String) }
+
+    @Published var state: State = .idle
+    private var key: String {
+        get { UserDefaults.standard.string(forKey: "mailboxKey") ?? "" }
+        set { UserDefaults.standard.set(newValue, forKey: "mailboxKey") }
+    }
+
+    var hasKey: Bool { !key.isEmpty }
+
+    func handle(_ url: URL) -> Bool {
+        guard url.scheme == "sideload",
+              let k = URLComponents(url: url, resolvingAgainstBaseURL: false)?
+                .queryItems?.first(where: { $0.name == "k" })?.value,
+              !k.isEmpty else { return false }
+        key = k
+        return true
+    }
+
+    func fetch() async -> URL? {
+        guard hasKey,
+              let url = URL(string: "https://mailbox.omniiii.com/api/ipa?k=\(key.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? "")")
+        else { return nil }
+        state = .downloading
+        do {
+            let (tmp, response) = try await URLSession.shared.download(from: url)
+            let http = response as? HTTPURLResponse
+            let type = http?.value(forHTTPHeaderField: "content-type") ?? ""
+            guard http?.statusCode == 200, !type.contains("text/html") else {
+                state = .failed("Couldn't get Mailbox. Open your Mailbox downloads page and tap Open in Sideload.")
+                return nil
+            }
+            let dest = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+                .appendingPathComponent("Mailbox.ipa")
+            try? FileManager.default.removeItem(at: dest)
+            try FileManager.default.moveItem(at: tmp, to: dest)
+            state = .ready
+            return dest
+        } catch {
+            state = .failed("Couldn't get Mailbox. Check your internet connection and try again.")
+            return nil
+        }
+    }
+}

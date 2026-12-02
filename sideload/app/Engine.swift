@@ -13,7 +13,10 @@ final class Installer: ObservableObject {
     private var process: Process?
     private var input: FileHandle?
 
-    func install(ipa: URL, appleID: String, password: String) {
+    /// What the current install puts on the iPhone: Mailbox, or Sideload for iPhone.
+    @Published var installingPhoneApp = false
+
+    func install(ipa: URL, appleID: String, password: String, phoneApp: Bool = false) {
         guard let engine = Bundle.main.url(forResource: "sideload-engine", withExtension: nil) else {
             phase = .failed("Sideload is missing a part. Please download it again.")
             return
@@ -24,7 +27,9 @@ final class Installer: ObservableObject {
 
         let p = Process()
         p.executableURL = engine
-        p.arguments = [ipa.path]
+        installingPhoneApp = phoneApp
+        // Sideload for iPhone gets this iPhone's pairing file placed inside it.
+        p.arguments = phoneApp ? [ipa.path, "--with-pairing"] : [ipa.path]
         let stdin = Pipe(), stdout = Pipe()
         p.standardInput = stdin
         p.standardOutput = stdout

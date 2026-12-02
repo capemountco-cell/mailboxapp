@@ -79,6 +79,10 @@ targets:
       - path: ../sideload/engine/dist/sideload-engine
         optional: true
         buildPhase: resources
+      # Sideload for iPhone, built by CI before this target, so the Mac can put it on the iPhone.
+      - path: ../sideload/engine/dist/Sideload-iPhone.ipa
+        optional: true
+        buildPhase: resources
     # The website's "Open in Sideload" button opens sideload://open?k=<download key>.
     info:
       path: ../sideload/app/Info.plist
@@ -97,4 +101,38 @@ targets:
         INFOPLIST_KEY_NSHumanReadableCopyright: "© 2026 Mailbox"
         ENABLE_HARDENED_RUNTIME: NO
         COMBINE_HIDPI_IMAGES: YES
+    scheme: {}
+  SideloadPhone:
+    type: application
+    platform: iOS
+    sources:
+      - path: ../sideload/ios
+    info:
+      path: ../sideload/ios/Info.plist
+      properties:
+        # The website's "Open in Sideload" button opens sideload://open?k=<download key>.
+        CFBundleURLTypes:
+          - CFBundleURLName: co.capemount.sideload.phone
+            CFBundleURLSchemes: [sideload]
+        UIFileSharingEnabled: true
+        LSSupportsOpeningDocumentsInPlace: false
+        NSLocalNetworkUsageDescription: Sideload talks to this iPhone through LocalDevVPN to install apps.
+    settings:
+      base:
+        PRODUCT_NAME: Sideload
+        PRODUCT_BUNDLE_IDENTIFIER: co.capemount.sideload.phone
+        TARGETED_DEVICE_FAMILY: "1,2"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_CFBundleDisplayName: Sideload
+        INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.utilities
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
+        INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone: UIInterfaceOrientationPortrait
+        INFOPLIST_KEY_ITSAppUsesNonExemptEncryption: NO
+        # The Rust engine (sideload/engine), built by CI as a static library for iPhone.
+        SWIFT_OBJC_BRIDGING_HEADER: ../sideload/ios/SideloadEngine.h
+        LIBRARY_SEARCH_PATHS: $(SRCROOT)/../sideload/engine/dist/ios
+        OTHER_LDFLAGS: -lsideload_engine -lresolv -lc++ -framework Security -framework SystemConfiguration -framework CoreFoundation
+        DEAD_CODE_STRIPPING: YES
     scheme: {}

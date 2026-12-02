@@ -63,6 +63,20 @@ jobs:
           echo "$out"
           echo "$out" | grep -q '"event":"error"'
 
+      - name: Build Sideload engine for iPhone (static library)
+        working-directory: sideload/engine
+        env:
+          IPHONEOS_DEPLOYMENT_TARGET: "17.0"
+        run: |
+          rustup target add aarch64-apple-ios
+          cargo build --release --locked --target aarch64-apple-ios --lib
+          mkdir -p dist/ios
+          cp target/aarch64-apple-ios/release/libsideload_engine.a dist/ios/
+          ls -lh dist/ios/libsideload_engine.a
+          # The four functions the iPhone app calls must be in the library.
+          # For the log: the functions the iPhone app calls (linking the app checks they're all there).
+          nm -gU dist/ios/libsideload_engine.a 2>&1 | grep -i "sideload_" | head -10 || true
+
       - name: Install XcodeGen
         run: brew install xcodegen
 
@@ -142,6 +156,36 @@ jobs:
           codesign --verify --strict --verbose=2 build/Build/Products/Release/Mailbox.app
           echo "MAC_SIGN_IDENTITY=$identity" >> "$GITHUB_ENV"
 
+      - name: Build Sideload for iPhone (unsigned)
+        working-directory: ios
+        run: |
+          status=0
+          xcodebuild -project Mailbox.xcodeproj -scheme SideloadPhone \
+            -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' \
+            -derivedDataPath build \
+            CURRENT_PROJECT_VERSION=${{ github.run_number }} \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            build > build-sideload-phone.log 2>&1 || status=$?
+          grep -E "error:|\*\* BUILD" build-sideload-phone.log | sort -u || true
+          if [ "$status" -ne 0 ]; then echo "::error::Sideload for iPhone build failed"; exit "$status"; fi
+          app=build/Build/Products/Release-iphoneos/Sideload.app
+          test -f "$app/Sideload"
+          rm -rf SPayload && mkdir -p SPayload/Payload
+          cp -RL "$app" SPayload/Payload/
+          (cd SPayload && zip -qr ../Sideload-iPhone.ipa Payload)
+          ls -lh Sideload-iPhone.ipa
+          # Bundled inside the Mac Sideload, which puts it on the iPhone with the pairing file.
+          cp Sideload-iPhone.ipa ../sideload/engine/dist/Sideload-iPhone.ipa
+          # Regenerate so the Mac Sideload target picks the file up.
+          xcodegen generate
+
+      - name: Upload Sideload for iPhone
+        uses: actions/upload-artifact@v4
+        with:
+          name: Sideload-iPhone-ipa
+          path: ios/Sideload-iPhone.ipa
+          if-no-files-found: error
+
       - name: Build Sideload (ad-hoc signed)
         working-directory: ios
         run: |
@@ -157,6 +201,7 @@ jobs:
           app=build/Build/Products/Release/Sideload.app
           test -f "$app/Contents/MacOS/Sideload"
           test -x "$app/Contents/Resources/sideload-engine"
+          test -f "$app/Contents/Resources/Sideload-iPhone.ipa"
           codesign --verify --verbose "$app"
           rm -rf sdmg && mkdir sdmg
           cp -R "$app" sdmg/
@@ -245,7 +290,7 @@ jobs:
           cp Mailbox.dmg Mailbox-update.dmg
           shasum -a 256 Mailbox-update.dmg | cut -d' ' -f1 > Mailbox-update.sha256
           # The iPhone app file, served to buyers through the site's download page.
-          gh release create "$tag" Mailbox.dmg Mailbox-owner.dmg Mailbox-update.dmg Mailbox-update.sha256 Mailbox.ipa Sideload.dmg \
+          gh release create "$tag" Mailbox.dmg Mailbox-owner.dmg Mailbox-update.dmg Mailbox-update.sha256 Mailbox.ipa Sideload.dmg Sideload-iPhone.ipa \
             --repo "${{ github.repository }}" \
             --target "${{ github.sha }}" \
             --title "Mailbox for Mac — build ${{ github.run_number }}" \
