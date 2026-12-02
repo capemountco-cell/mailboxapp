@@ -1160,12 +1160,28 @@ final class MailboxModel {
         d.accountID = c.accountID ?? snapshot.accounts.first?.id
         d.to = c.to; d.cc = c.cc; d.bcc = c.bcc.isEmpty ? nil : c.bcc; d.subject = c.subject; d.body = c.fullBody
         d.inReplyTo = c.inReplyTo; d.references = c.references
+        d.rich = c.rich
+        d.attachments = c.attachments.isEmpty ? nil : c.attachments
         let saved = draftStore.save(d)
         syncDraftSoon(c.id)
         return saved
     }
 
     func openedDraft(_ id: UUID) { draftStore.markOpen(id) }
+
+    /// Keeps a copy of a file with the draft (so it survives the app closing) and returns its description.
+    func addAttachment(_ data: Data, filename: String, mimeType: String, to draftID: UUID) -> DraftAttachment? {
+        draftStore.addAttachment(data, filename: filename, mimeType: mimeType, to: draftID)
+    }
+
+    func removeAttachment(_ a: DraftAttachment, from draftID: UUID) { draftStore.removeAttachment(a, draftID: draftID) }
+
+    /// The draft's files, ready to send.
+    func attachmentsToSend(_ c: ComposeDraft) -> [OutgoingAttachment] {
+        c.attachments.compactMap { a in
+            draftStore.attachmentData(a, draftID: c.id).map { OutgoingAttachment(filename: a.filename, mimeType: a.mimeType, data: $0) }
+        }
+    }
 
     func closedDraft(_ id: UUID) {
         draftStore.markClosed(id)
@@ -1276,7 +1292,8 @@ final class MailboxModel {
             let outgoing = OutgoingMessage(
                 from: EmailAddress(name: account.displayName == account.email ? "" : account.displayName, address: account.email),
                 to: to, cc: AddressParser.parseList(d.cc), bcc: AddressParser.parseList(d.bcc ?? ""), subject: d.subject, body: d.body,
-                inReplyTo: d.inReplyTo, references: d.references)
+                inReplyTo: d.inReplyTo, references: d.references,
+                html: d.html, attachments: draftStore.outgoingAttachments(for: d))
             do {
                 try await send(outgoing, from: account)
                 sentDraft(d.id)

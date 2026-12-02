@@ -245,7 +245,8 @@ public struct MailEngine: Sendable {
         let outgoing = OutgoingMessage(
             from: EmailAddress(name: account.displayName == account.email ? "" : account.displayName, address: account.email),
             to: AddressParser.parseList(draft.to), cc: AddressParser.parseList(draft.cc),
-            subject: draft.subject, body: draft.body, inReplyTo: draft.inReplyTo, references: draft.references)
+            subject: draft.subject, body: draft.body, inReplyTo: draft.inReplyTo, references: draft.references,
+            html: draft.html)
         let built = MessageComposer.build(outgoing, date: now, messageID: "<draft-\(draft.id.uuidString.lowercased())@mailbox.local>")
         return try await session(account, password: password) { client in
             let newUID = try await client.append(built.data, to: box, flags: ["\\Draft", "\\Seen"])

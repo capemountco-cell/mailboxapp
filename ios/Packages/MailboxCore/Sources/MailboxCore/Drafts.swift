@@ -9,6 +9,27 @@ public struct DraftVersion: Codable, Sendable, Equatable {
     public var wordCount: Int { body.split(whereSeparator: { $0.isWhitespace }).count }
 }
 
+/// A file added to a draft. The file itself is kept in the draft's folder on the device.
+public struct DraftAttachment: Codable, Sendable, Equatable, Identifiable {
+    public var id: UUID
+    public var filename: String
+    public var mimeType: String
+    public var size: Int
+
+    public init(id: UUID = UUID(), filename: String, mimeType: String, size: Int) {
+        self.id = id
+        self.filename = filename
+        self.mimeType = mimeType
+        self.size = size
+    }
+
+    /// "2.4 MB", "830 KB".
+    public var sizeText: String {
+        if size >= 1_000_000 { return String(format: "%.1f MB", Double(size) / 1_000_000) }
+        return "\(max(1, size / 1000)) KB"
+    }
+}
+
 /// An email being written. Saved to the device on every change.
 public struct Draft: Codable, Sendable, Equatable, Identifiable {
     public var id: UUID
@@ -33,6 +54,10 @@ public struct Draft: Codable, Sendable, Equatable, Identifiable {
     public var serverSyncedAt: Date?
     /// Send later: when this email should go out (nil = not scheduled).
     public var sendAt: Date?
+    /// The text with its formatting (nil = plain text only). `body` always holds the plain version.
+    public var rich: [RichRun]?
+    /// Files to send with it; kept beside the draft on the device.
+    public var attachments: [DraftAttachment]?
 
     public init(id: UUID = UUID(), accountID: String? = nil, to: String = "", cc: String = "", subject: String = "",
                 body: String = "", inReplyTo: String? = nil, references: [String] = [], now: Date = Date()) {
@@ -55,6 +80,15 @@ public struct Draft: Codable, Sendable, Equatable, Identifiable {
         to.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
             && subject.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
             && body.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
+    /// The formatted version to send, or nil when it's plain text. The earlier email in a reply
+    /// (the part of `body` after what was typed) follows as plain text.
+    public var html: String? {
+        guard let rich, RichText.hasFormatting(rich) else { return nil }
+        let typed = RichText.plainText(rich)
+        let quoted = body.hasPrefix(typed) ? String(body.dropFirst(typed.count)) : ""
+        return RichText.html(rich, quoted: quoted)
     }
 
     public var needsServerSync: Bool {
@@ -110,7 +144,10 @@ public final class DraftStore: @unchecked Sendable {
         var d = draft
         let previous = loadUnlocked(d.id)
         d.versions = previous?.versions ?? d.versions
-        let changed = previous.map { $0.body != d.body || $0.subject != d.subject || $0.to != d.to || $0.cc != d.cc } ?? true
+        let changed = previous.map {
+            $0.body != d.body || $0.subject != d.subject || $0.to != d.to || $0.cc != d.cc || $0.bcc != d.bcc
+                || $0.rich != d.rich || $0.attachments != d.attachments
+        } ?? true
         if changed { d.updatedAt = now }
         if changed, !d.body.isEmpty || !d.subject.isEmpty {
             let last = d.versions.last
@@ -152,7 +189,41 @@ public final class DraftStore: @unchecked Sendable {
     public func delete(_ id: UUID) {
         lock.lock(); defer { lock.unlock() }
         try? FileManager.default.removeItem(at: url(for: id))
+        try? FileManager.default.removeItem(at: filesDirectory(for: id))
         if openDraftIDUnlocked() == id { try? FileManager.default.removeItem(at: markerURL) }
+    }
+
+    // MARK: Attachments
+
+    /// Where a draft's files are kept.
+    public func filesDirectory(for id: UUID) -> URL { directory.appendingPathComponent("\(id.uuidString)-files", isDirectory: true) }
+
+    /// Keeps a copy of the file with the draft and returns its description.
+    public func addAttachment(_ data: Data, filename: String, mimeType: String, to draftID: UUID) -> DraftAttachment? {
+        let a = DraftAttachment(filename: filename, mimeType: mimeType, size: data.count)
+        let folder = filesDirectory(for: draftID)
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        do {
+            try data.write(to: folder.appendingPathComponent(a.id.uuidString), options: [.atomic])
+            return a
+        } catch {
+            return nil
+        }
+    }
+
+    public func attachmentData(_ a: DraftAttachment, draftID: UUID) -> Data? {
+        try? Data(contentsOf: filesDirectory(for: draftID).appendingPathComponent(a.id.uuidString))
+    }
+
+    public func removeAttachment(_ a: DraftAttachment, draftID: UUID) {
+        try? FileManager.default.removeItem(at: filesDirectory(for: draftID).appendingPathComponent(a.id.uuidString))
+    }
+
+    /// The files ready to send.
+    public func outgoingAttachments(for d: Draft) -> [OutgoingAttachment] {
+        (d.attachments ?? []).compactMap { a in
+            attachmentData(a, draftID: d.id).map { OutgoingAttachment(filename: a.filename, mimeType: a.mimeType, data: $0) }
+        }
     }
 
     // MARK: Crash recovery
