@@ -181,7 +181,7 @@ struct ContentView: View {
         case .done where installer.installingPhoneApp:
             notice(good: true,
                    title: "Sideload is on your iPhone",
-                   detail: "On the iPhone: trust your Apple ID in Settings → General → VPN & Device Management, get the free LocalDevVPN app from the App Store, then open Sideload. From now on you can install and renew Mailbox from the iPhone itself.")
+                   detail: "On the iPhone: trust your Apple ID in Settings → General → VPN & Device Management, then open Sideload. It walks you through the rest. With a free Apple ID you’ll also need the free LocalDevVPN app; with a paid developer account Sideload has its own connection.")
         case .done:
             notice(good: true,
                    title: "Mailbox is on your iPhone",

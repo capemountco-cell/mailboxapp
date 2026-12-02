@@ -107,6 +107,10 @@ targets:
     platform: iOS
     sources:
       - path: ../sideload/ios
+    dependencies:
+      # Sideload's own connection to the iPhone, for paid Apple developer accounts.
+      # On a free account the engine leaves it out when signing.
+      - target: SideloadTunnel
     info:
       path: ../sideload/ios/Info.plist
       properties:
@@ -136,3 +140,23 @@ targets:
         OTHER_LDFLAGS: -lsideload_engine -lresolv -lc++ -framework Security -framework SystemConfiguration -framework CoreFoundation
         DEAD_CODE_STRIPPING: YES
     scheme: {}
+
+  SideloadTunnel:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: ../sideload/tunnel
+    info:
+      path: ../sideload/tunnel/Info.plist
+      properties:
+        CFBundleDisplayName: Sideload Connection
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.networkextension.packet-tunnel
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).PacketTunnelProvider
+    settings:
+      base:
+        PRODUCT_NAME: SideloadTunnel
+        PRODUCT_BUNDLE_IDENTIFIER: co.capemount.sideload.phone.Tunnel
+        TARGETED_DEVICE_FAMILY: "1,2"
+        GENERATE_INFOPLIST_FILE: YES
+        SKIP_INSTALL: YES

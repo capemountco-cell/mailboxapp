@@ -1,5 +1,6 @@
 import Foundation
 import Network
+import NetworkExtension
 import Security
 import UserNotifications
 
@@ -159,16 +160,7 @@ enum Renewal {
     }
 
     /// When this copy of Sideload stops opening, from its own signing profile.
-    private static var ownExpiry: Date? {
-        guard let url = Bundle.main.url(forResource: "embedded", withExtension: "mobileprovision"),
-              let raw = try? Data(contentsOf: url),
-              let start = raw.range(of: Data("<?xml".utf8)),
-              let end = raw.range(of: Data("</plist>".utf8), in: start.lowerBound..<raw.endIndex),
-              let plist = try? PropertyListSerialization.propertyList(from: raw[start.lowerBound..<end.upperBound], format: nil)
-                as? [String: Any]
-        else { return nil }
-        return plist["ExpirationDate"] as? Date
-    }
+    private static var ownExpiry: Date? { SigningProfile.own?["ExpirationDate"] as? Date }
 
     static func line(_ what: String) -> String? {
         guard let date = expiry(what) else { return nil }
@@ -275,5 +267,75 @@ final class IPADownloader: ObservableObject {
             state = .failed("Couldn't get Mailbox. Check your internet connection and try again.")
             return nil
         }
+    }
+}
+
+/// This copy of Sideload's signing profile (what Apple allows it to do, and until when).
+enum SigningProfile {
+    static var own: [String: Any]? {
+        guard let url = Bundle.main.url(forResource: "embedded", withExtension: "mobileprovision"),
+              let raw = try? Data(contentsOf: url),
+              let start = raw.range(of: Data("<?xml".utf8)),
+              let end = raw.range(of: Data("</plist>".utf8), in: start.lowerBound..<raw.endIndex)
+        else { return nil }
+        return try? PropertyListSerialization.propertyList(from: raw[start.lowerBound..<end.upperBound], format: nil)
+            as? [String: Any]
+    }
+}
+
+/// Sideload's own connection to this iPhone, used instead of LocalDevVPN. Apple only allows it
+/// when Sideload was signed with a paid developer account; the engine then includes it.
+@MainActor
+final class BuiltInConnection: ObservableObject {
+    @Published private(set) var isOn = false
+    private var manager: NETunnelProviderManager?
+    private var observer: NSObjectProtocol?
+
+    /// True when this copy carries the connection and Apple's profile allows a VPN.
+    nonisolated static let available: Bool = {
+        guard let plugins = Bundle.main.builtInPlugInsURL,
+              FileManager.default.fileExists(atPath: plugins.appendingPathComponent("SideloadTunnel.appex").path),
+              let entitlements = SigningProfile.own?["Entitlements"] as? [String: Any],
+              let kinds = entitlements["com.apple.developer.networking.networkextension"] as? [String]
+        else { return false }
+        return kinds.contains("packet-tunnel-provider")
+    }()
+
+    private var providerID: String { (Bundle.main.bundleIdentifier ?? "co.capemount.sideload.phone") + ".Tunnel" }
+
+    func load() async {
+        guard Self.available else { return }
+        let managers = (try? await NETunnelProviderManager.loadAllFromPreferences()) ?? []
+        manager = managers.first { ($0.protocolConfiguration as? NETunnelProviderProtocol)?.providerBundleIdentifier == providerID }
+        update()
+        if observer == nil {
+            observer = NotificationCenter.default.addObserver(forName: .NEVPNStatusDidChange, object: nil, queue: .main) { [weak self] _ in
+                Task { @MainActor in self?.update() }
+            }
+        }
+    }
+
+    /// Turns the connection on. The first time, iPhone asks to add a VPN configuration.
+    func turnOn() async throws {
+        let m = manager ?? NETunnelProviderManager()
+        let proto = (m.protocolConfiguration as? NETunnelProviderProtocol) ?? NETunnelProviderProtocol()
+        proto.providerBundleIdentifier = providerID
+        proto.serverAddress = "This iPhone"
+        m.protocolConfiguration = proto
+        m.localizedDescription = "Sideload"
+        m.isEnabled = true
+        try await m.saveToPreferences()
+        try await m.loadFromPreferences()
+        try m.connection.startVPNTunnel()
+        manager = m
+        update()
+    }
+
+    func turnOff() {
+        manager?.connection.stopVPNTunnel()
+    }
+
+    private func update() {
+        isOn = manager?.connection.status == .connected
     }
 }
