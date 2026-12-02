@@ -94,6 +94,12 @@ pub async fn install(
             let provider = device.to_provider(addr, "Sideload");
 
             let ipa = if pairing_into_app {
+                // Sideload for iPhone reaches this iPhone over the network (through the VPN), which
+                // the iPhone only accepts once its Wi-Fi connections are on. Turn that on first.
+                if let Err(e) = enable_wifi(&provider).await {
+                    tracing::warn!("Couldn't turn on Wi-Fi connections: {e}");
+                    status("Couldn't change a setting on your iPhone. Keep it unlocked and try again if Sideload on the iPhone can't connect.");
+                }
                 let pairing = provider
                     .get_pairing_file()
                     .await
@@ -116,10 +122,16 @@ pub async fn install(
             let pairing_file = PairingFile::from_bytes(&pairing)
                 .map_err(|_| "The pairing file isn't valid. Set Sideload up again from your Mac.".to_string())?;
             let provider = TcpProvider { addr: ip, scope_id: None, pairing_file, label: "Sideload".into() };
-            // A quick check before signing in: is LocalDevVPN on?
-            LockdownClient::connect(&provider).await.map_err(|_| {
-                "Couldn't reach this iPhone. Open LocalDevVPN, tap Connect, then come back and try again.".to_string()
+            // Check before signing in, so nobody types a code only to fail afterwards:
+            // is the connection on, and does the iPhone accept this pairing?
+            let mut lockdown = LockdownClient::connect(&provider).await.map_err(|_| {
+                "Couldn't reach this iPhone. Turn on the connection (LocalDevVPN: open it and tap Connect), then try again.".to_string()
             })?;
+            lockdown.start_session(&provider.pairing_file).await.map_err(|e| {
+                tracing::warn!("Lockdown session refused: {e}");
+                "This iPhone didn't accept Sideload's pairing. On your Mac, open Sideload, connect this iPhone with a cable, unlock it, and click Put Sideload on iPhone again. Then try here once more.".to_string()
+            })?;
+            drop(lockdown);
             sign_and_install(&provider, ipa, apple_id, password, emit.clone(), replies).await?;
         }
     }
@@ -166,12 +178,12 @@ async fn sign_and_install(
         .anisette_provider(anisette)
         .login(&password, ask_code)
         .await
-        .map_err(|e| format!("Apple ID sign-in failed. Check your email and password. ({e})"))?;
+        .map_err(|e| format!("Apple ID sign-in failed. Check your email and password. ({})", plain(&e)))?;
 
     emit(json!({"event": "status", "text": "Preparing your free developer certificate…"}));
     let mut dev_session = DeveloperSession::from_account(&mut account)
         .await
-        .map_err(|e| format!("Couldn't set up signing with this Apple ID: {e}"))?;
+        .map_err(|e| format!("Couldn't set up signing with this Apple ID: {}", plain(&e)))?;
 
     // Sideload for iPhone carries its own connection (a VPN). Apple only allows that with a
     // paid developer account: switch it on there, and leave it out on a free account.
@@ -201,7 +213,36 @@ async fn sign_and_install(
         .install_app(provider, ipa, false, Some(progress), None)
         .await
         .map(|_| ())
-        .map_err(|e| format!("Install didn't finish: {e}"))
+        .map_err(|e| install_error(&plain(&e)))
+}
+
+/// The first useful line of an error, without file paths or the tree drawing.
+pub fn plain(e: &impl std::fmt::Display) -> String {
+    let text = e.to_string();
+    let lines: Vec<String> = text
+        .lines()
+        .map(|l| l.trim_start_matches(|c: char| c.is_whitespace() || "│├└╰─●|-".contains(c)).trim().to_string())
+        .filter(|l| !l.is_empty() && !l.contains(".rs:") && !l.starts_with('/'))
+        .collect();
+    let mut seen: Vec<String> = Vec::new();
+    for l in lines {
+        if !seen.contains(&l) {
+            seen.push(l);
+        }
+    }
+    seen.into_iter().take(3).collect::<Vec<_>>().join(": ")
+}
+
+/// What an install failure means, in words a person can act on.
+fn install_error(detail: &str) -> String {
+    let d = detail.to_lowercase();
+    if d.contains("lockdown session") || d.contains("socket") {
+        format!("The iPhone stopped the connection. On your Mac, open Sideload, connect this iPhone with a cable and click Put Sideload on iPhone again, then try once more. ({detail})")
+    } else if d.contains("app id") {
+        format!("Apple's limit on apps for this Apple ID was reached. With a free Apple ID you can have 3 apps and register 10 a week. Remove an app you installed this way, or wait a few days. ({detail})")
+    } else {
+        format!("Install didn't finish. ({detail})")
+    }
 }
 
 /// The folder of Sideload's own connection inside the app.
@@ -440,6 +481,13 @@ mod tests {
         let mut pairing = String::new();
         zip.by_name("Payload/Sideload.app/pairing.plist").unwrap().read_to_string(&mut pairing).unwrap();
         assert_eq!(pairing, "pairing");
+    }
+
+    #[test]
+    fn errors_come_out_plain() {
+        let raw = "Failed to start lockdown session\n├ /Users/runner/.cargo/registry/src/x/isideload-0.5.2/src/util/device.rs:25\n│\n● device socket io failed\n╰ /Users/runner/.cargo/registry/src/x/isideload-0.5.2/src/util/device.rs:25";
+        assert_eq!(plain(&raw), "Failed to start lockdown session: device socket io failed");
+        assert!(install_error(&plain(&raw)).starts_with("The iPhone stopped the connection."));
     }
 
     fn info(id: &str) -> Vec<u8> {
