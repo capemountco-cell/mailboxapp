@@ -465,7 +465,6 @@ final class MailboxModel {
         wakeSnoozed()
         guard hasAccounts else { return }
         isSyncing = true
-        defer { isSyncing = false }
         var problems: [SyncProblem] = []
         var unreachable = false
         var reached = false
@@ -526,6 +525,8 @@ final class MailboxModel {
         }
         syncProblem = problems.first
         persist()
+        // Mail is in: let the next check start even while summaries are still being written.
+        isSyncing = false
         await smartSort()
         await onDeviceSummaries()
         notifyNewMail(previousSync: previousSync)
