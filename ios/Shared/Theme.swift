@@ -86,9 +86,7 @@ private struct ToneBlock: ViewModifier {
     @AppStorage("mailboxPremium") private var premium = false
 
     func body(content: Content) -> some View {
-        let theme = BackgroundTheme.effective(themeRaw, premium: premium)
         // Meaning is carried by the words and icon in the tone's colour; the block itself stays white.
-        _ = theme
         content
             .background(Color.white, in: RoundedRectangle(cornerRadius: radius, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: radius, style: .continuous).strokeBorder(Palette.hairline))
