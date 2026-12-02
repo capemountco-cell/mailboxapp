@@ -11,6 +11,11 @@ struct PhoneView: View {
 
     @StateObject private var installer = PhoneInstaller()
     @StateObject private var downloader = IPADownloader()
+    @StateObject private var connection = BuiltInConnection()
+    /// Signed with a paid developer account: Sideload has its own connection, no LocalDevVPN.
+    private let builtIn = BuiltInConnection.available
+    @State private var connectionError: String? = nil
+    @State private var turningOn = false
     @AppStorage("appleID") private var appleID = ""
     @AppStorage("setupDone") private var setupDone = false
     @State private var password = ""
@@ -46,7 +51,8 @@ struct PhoneView: View {
         .onAppear {
             if !appleID.isEmpty, let saved = PasswordStore.load(appleID) { password = saved }
             paired = Setup.pairingURL != nil
-            if !setupDone { step = paired ? .getVPN : .pair }
+            if !setupDone { step = paired ? afterPairing : .pair }
+            Task { await connection.load() }
         }
         // Keeps the LocalDevVPN status current, so the screen updates by itself when it connects.
         .task {
@@ -97,7 +103,7 @@ struct PhoneView: View {
         VStack(spacing: 10) {
             HStack {
                 if step != .pair && !(step == .install && installer.phase == .working) {
-                    Button { go(Step(rawValue: step.rawValue - 1) ?? .pair) } label: {
+                    Button { go(step == .connectVPN && builtIn ? .pair : Step(rawValue: step.rawValue - 1) ?? .pair) } label: {
                         Label("Back", systemImage: "chevron.left").font(.system(size: 16, weight: .semibold))
                     }
                     .buttonStyle(.plain)
@@ -140,7 +146,7 @@ struct PhoneView: View {
                        why: "Sideload installs apps by talking to this iPhone directly. To be allowed to, it needs a pairing file from your Mac. Sideload on the Mac puts it inside this app for you.")
             if paired {
                 StatusLine(kind: .good, text: "This iPhone is paired. Nothing to do here.")
-                PrimaryButton(title: "Continue") { go(.getVPN) }
+                PrimaryButton(title: "Continue") { go(afterPairing) }
             } else {
                 Card {
                     NumberedSteps(items: [
@@ -169,7 +175,39 @@ struct PhoneView: View {
         }
     }
 
-    private var connectVPNStep: some View {
+    @ViewBuilder private var connectVPNStep: some View {
+        if builtIn { builtInConnectionStep } else { localDevVPNStep }
+    }
+
+    /// With a paid developer account: one button, no other app.
+    private var builtInConnectionStep: some View {
+        VStack(alignment: .leading, spacing: 22) {
+            StepHeader(icon: "power", title: "Turn on Sideload's connection",
+                       why: "iPhone only lets an app install other apps through a connection to the iPhone itself. Your Apple ID is a paid developer account, so Sideload has its own connection: no other app needed. It stays on this iPhone: nothing goes out to the internet.")
+            Card {
+                NumberedSteps(items: [
+                    "Tap Turn on connection below.",
+                    "The first time, iPhone asks to add a VPN configuration. Tap Allow, then enter your passcode.",
+                ])
+            }
+            if vpnOn == true {
+                StatusLine(kind: .good, text: "Connected. You're ready.")
+                PrimaryButton(title: "Continue") { go(.appleID) }
+            } else {
+                if let connectionError {
+                    StatusLine(kind: .bad, text: connectionError)
+                } else if turningOn {
+                    StatusLine(kind: .waiting, text: "Turning on…")
+                }
+                PrimaryButton(title: "Turn on connection", working: turningOn, enabled: !turningOn) {
+                    Task { await turnOnConnection() }
+                }
+                TextLink(title: "Skip for now") { go(.appleID) }
+            }
+        }
+    }
+
+    private var localDevVPNStep: some View {
         VStack(alignment: .leading, spacing: 22) {
             StepHeader(icon: "power", title: "Turn on LocalDevVPN",
                        why: "Sideload can only install while LocalDevVPN is connected. You'll turn it on like this whenever you install or renew an app.")
@@ -271,7 +309,9 @@ struct PhoneView: View {
                 StepHeader(icon: "arrow.down.app", title: "Install Mailbox",
                            why: "Sideload downloads Mailbox, signs it with your Apple ID and installs it. It takes about a minute. Apple may send a 6-digit code to your devices.")
                 if vpnOn == true {
-                    StatusLine(kind: .good, text: "LocalDevVPN is connected.")
+                    StatusLine(kind: .good, text: "\(connectionName) is connected.")
+                } else if builtIn {
+                    StatusLine(kind: .good, text: "Sideload turns its connection on by itself when you tap Install.")
                 } else {
                     StatusLine(kind: .bad, text: "LocalDevVPN is off. Open it and tap Connect, then come back.")
                 }
@@ -362,7 +402,7 @@ struct PhoneView: View {
                     .fixedSize(horizontal: false, vertical: true)
                 TextLink(title: "Show the setup steps again") {
                     installer.reset()
-                    step = paired ? .getVPN : .pair
+                    step = paired ? afterPairing : .pair
                     setupDone = false
                 }
             }
@@ -372,9 +412,20 @@ struct PhoneView: View {
 
     @ViewBuilder private var vpnCard: some View {
         if vpnOn == true {
-            StatusLine(kind: .good, text: "Ready. LocalDevVPN is connected.")
+            StatusLine(kind: .good, text: "Ready. \(connectionName) is connected.")
         } else if vpnOn == nil {
-            StatusLine(kind: .waiting, text: "Checking LocalDevVPN…")
+            StatusLine(kind: .waiting, text: "Checking \(connectionName)…")
+        } else if builtIn {
+            Card {
+                StatusLine(kind: turningOn ? .waiting : .good,
+                           text: turningOn ? "Turning on Sideload's connection…" : "Ready. Sideload's connection turns on by itself when you install.")
+                if let connectionError {
+                    Text(connectionError).font(.system(size: 14, weight: .semibold)).foregroundStyle(Theme.bad)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                SmallButton(title: "Turn on now") { Task { await turnOnConnection() } }
+                    .disabled(turningOn)
+            }
         } else {
             Card {
                 StatusLine(kind: .bad, text: "LocalDevVPN is off")
@@ -504,6 +555,31 @@ struct PhoneView: View {
 
     // MARK: - Doing things
 
+    /// The step after pairing: getting LocalDevVPN, or straight to the built-in connection.
+    private var afterPairing: Step { builtIn ? .connectVPN : .getVPN }
+    private var connectionName: String { builtIn ? "Sideload's connection" : "LocalDevVPN" }
+
+    @discardableResult
+    private func turnOnConnection() async -> Bool {
+        turningOn = true
+        connectionError = nil
+        defer { turningOn = false }
+        do {
+            try await connection.turnOn()
+        } catch {
+            connectionError = "Couldn't turn on the connection. If iPhone asked to add a VPN configuration, tap Allow. (\(error.localizedDescription))"
+            return false
+        }
+        // Give it a moment to come up, then check that the iPhone answers through it.
+        for _ in 0..<8 {
+            if await Setup.vpnConnected() { vpnOn = true; return true }
+            try? await Task.sleep(for: .milliseconds(500))
+        }
+        vpnOn = false
+        connectionError = "The connection is on, but this iPhone isn't answering through it yet. Try again in a moment."
+        return false
+    }
+
     private func go(_ next: Step) {
         focus = nil
         withAnimation(.easeInOut(duration: 0.2)) { step = next }
@@ -578,9 +654,20 @@ struct PhoneView: View {
     /// If LocalDevVPN looks off, it explains, and offers "Try anyway" in case the check is wrong.
     private func run(_ action: @escaping () -> Void) {
         guard checkAccount() else { return }
-        if vpnOn == true || !setupDone {
+        if vpnOn == true || !setupDone && !builtIn {
             hint = nil
             action()
+        } else if builtIn {
+            // Turn Sideload's own connection on first, then go ahead.
+            hint = nil
+            Task {
+                if await turnOnConnection() {
+                    action()
+                } else {
+                    hint = "Sideload's connection didn't come on. Tap Try anyway, or Turn on now above."
+                    pending = action
+                }
+            }
         } else {
             hint = "LocalDevVPN looks off. Open LocalDevVPN, tap Connect, then come back and tap the button again."
             pending = action

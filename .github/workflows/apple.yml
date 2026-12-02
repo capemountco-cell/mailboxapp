@@ -170,6 +170,8 @@ jobs:
           if [ "$status" -ne 0 ]; then echo "::error::Sideload for iPhone build failed"; exit "$status"; fi
           app=build/Build/Products/Release-iphoneos/Sideload.app
           test -f "$app/Sideload"
+          # Sideload's own connection (used with paid developer accounts).
+          test -f "$app/PlugIns/SideloadTunnel.appex/SideloadTunnel"
           rm -rf SPayload && mkdir -p SPayload/Payload
           cp -RL "$app" SPayload/Payload/
           (cd SPayload && zip -qr ../Sideload-iPhone.ipa Payload)

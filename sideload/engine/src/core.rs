@@ -20,8 +20,11 @@ use idevice::{
 use isideload::{
     anisette::remote_v3::RemoteV3AnisetteProvider,
     auth::apple_account::{AppleAccount, TwoFactorCallbackParams, TwoFactorCallbackResponse},
-    dev::developer_session::DeveloperSession,
-    sideload::{SideloaderBuilder, TeamSelection, builder::MaxCertsBehavior},
+    dev::{app_ids::AppIdsApi, developer_session::DeveloperSession, teams::TeamsApi},
+    sideload::{
+        SideloaderBuilder, TeamSelection,
+        builder::{ExtensionsBehavior, ExtensionsBehaviorSelection, MaxCertsBehavior},
+    },
     util::{
         callbacks::{ExtensionsBehaviorCallbackBox, MaxCertsCallbackBox},
         keyring_storage::KeyringStorage,
@@ -91,6 +94,12 @@ pub async fn install(
             let provider = device.to_provider(addr, "Sideload");
 
             let ipa = if pairing_into_app {
+                // Sideload for iPhone reaches this iPhone over the network (through the VPN), which
+                // the iPhone only accepts once its Wi-Fi connections are on. Turn that on first.
+                if let Err(e) = enable_wifi(&provider).await {
+                    tracing::warn!("Couldn't turn on Wi-Fi connections: {e}");
+                    status("Couldn't change a setting on your iPhone. Keep it unlocked and try again if Sideload on the iPhone can't connect.");
+                }
                 let pairing = provider
                     .get_pairing_file()
                     .await
@@ -113,10 +122,16 @@ pub async fn install(
             let pairing_file = PairingFile::from_bytes(&pairing)
                 .map_err(|_| "The pairing file isn't valid. Set Sideload up again from your Mac.".to_string())?;
             let provider = TcpProvider { addr: ip, scope_id: None, pairing_file, label: "Sideload".into() };
-            // A quick check before signing in: is LocalDevVPN on?
-            LockdownClient::connect(&provider).await.map_err(|_| {
-                "Couldn't reach this iPhone. Open LocalDevVPN, tap Connect, then come back and try again.".to_string()
+            // Check before signing in, so nobody types a code only to fail afterwards:
+            // is the connection on, and does the iPhone accept this pairing?
+            let mut lockdown = LockdownClient::connect(&provider).await.map_err(|_| {
+                "Couldn't reach this iPhone. Turn on the connection (LocalDevVPN: open it and tap Connect), then try again.".to_string()
             })?;
+            lockdown.start_session(&provider.pairing_file).await.map_err(|e| {
+                tracing::warn!("Lockdown session refused: {e}");
+                "This iPhone didn't accept Sideload's pairing. On your Mac, open Sideload, connect this iPhone with a cable, unlock it, and click Put Sideload on iPhone again. Then try here once more.".to_string()
+            })?;
+            drop(lockdown);
             sign_and_install(&provider, ipa, apple_id, password, emit.clone(), replies).await?;
         }
     }
@@ -163,22 +178,30 @@ async fn sign_and_install(
         .anisette_provider(anisette)
         .login(&password, ask_code)
         .await
-        .map_err(|e| format!("Apple ID sign-in failed. Check your email and password. ({e})"))?;
+        .map_err(|e| format!("Apple ID sign-in failed. Check your email and password. ({})", plain(&e)))?;
 
     emit(json!({"event": "status", "text": "Preparing your free developer certificate…"}));
-    let dev_session = DeveloperSession::from_account(&mut account)
+    let mut dev_session = DeveloperSession::from_account(&mut account)
         .await
-        .map_err(|e| format!("Couldn't set up signing with this Apple ID: {e}"))?;
+        .map_err(|e| format!("Couldn't set up signing with this Apple ID: {}", plain(&e)))?;
+
+    // Sideload for iPhone carries its own connection (a VPN). Apple only allows that with a
+    // paid developer account: switch it on there, and leave it out on a free account.
+    let (ipa, own_connection) = prepare_connection(&mut dev_session, ipa).await;
 
     // One button, no questions: use the first team, and make room for a new certificate if
     // Apple's limit is reached.
-    let mut sideloader =
+    let mut builder =
         SideloaderBuilder::<MaxCertsCallbackBox, ExtensionsBehaviorCallbackBox>::new(dev_session, apple_id.clone())
             .team_selection(TeamSelection::First)
             .max_certs_behavior(MaxCertsBehavior::Revoke)
             .storage(Box::new(KeyringStorage::new("Sideload".to_string())))
-            .machine_name("Sideload".to_string())
-            .build();
+            .machine_name("Sideload".to_string());
+    if own_connection {
+        // The connection gets its own app ID and profile, carrying the VPN permission.
+        builder = builder.extensions_behavior(ExtensionsBehaviorSelection::Fixed(ExtensionsBehavior::RegisterAll));
+    }
+    let mut sideloader = builder.build();
 
     emit(json!({"event": "status", "text": "Signing the app and installing it…"}));
     let progress_emit = emit.clone();
@@ -190,7 +213,126 @@ async fn sign_and_install(
         .install_app(provider, ipa, false, Some(progress), None)
         .await
         .map(|_| ())
-        .map_err(|e| format!("Install didn't finish: {e}"))
+        .map_err(|e| install_error(&plain(&e)))
+}
+
+/// The first useful line of an error, without file paths or the tree drawing.
+pub fn plain(e: &impl std::fmt::Display) -> String {
+    let text = e.to_string();
+    let lines: Vec<String> = text
+        .lines()
+        .map(|l| l.trim_start_matches(|c: char| c.is_whitespace() || "│├└╰─●|-".contains(c)).trim().to_string())
+        .filter(|l| !l.is_empty() && !l.contains(".rs:") && !l.starts_with('/'))
+        .collect();
+    let mut seen: Vec<String> = Vec::new();
+    for l in lines {
+        if !seen.contains(&l) {
+            seen.push(l);
+        }
+    }
+    seen.into_iter().take(3).collect::<Vec<_>>().join(": ")
+}
+
+/// What an install failure means, in words a person can act on.
+fn install_error(detail: &str) -> String {
+    let d = detail.to_lowercase();
+    if d.contains("lockdown session") || d.contains("socket") {
+        format!("The iPhone stopped the connection. On your Mac, open Sideload, connect this iPhone with a cable and click Put Sideload on iPhone again, then try once more. ({detail})")
+    } else if d.contains("app id") {
+        format!("Apple's limit on apps for this Apple ID was reached. With a free Apple ID you can have 3 apps and register 10 a week. Remove an app you installed this way, or wait a few days. ({detail})")
+    } else {
+        format!("Install didn't finish. ({detail})")
+    }
+}
+
+/// The folder of Sideload's own connection inside the app.
+const CONNECTION_DIR: &str = "/PlugIns/SideloadTunnel.appex/";
+/// Apple's code for the Network Extensions (VPN) capability on an app ID.
+const NETWORK_EXTENSIONS: &str = "NWEXT04537";
+
+/// For an app that carries Sideload's own connection: on a paid developer account, registers
+/// the app and the connection and switches the VPN capability on for both (returns true). On a
+/// free account, or if anything fails, returns a copy without the connection (and false), so
+/// the app still installs and uses LocalDevVPN instead.
+async fn prepare_connection(dev: &mut DeveloperSession, ipa: PathBuf) -> (PathBuf, bool) {
+    let Some(main_id) = connection_app_id(&ipa) else { return (ipa, false) };
+    match enable_vpn_capability(dev, &main_id).await {
+        Ok(()) => (ipa, true),
+        Err(e) => {
+            tracing::info!("Own connection not available, leaving it out: {e}");
+            match without_connection(&ipa) {
+                Ok(stripped) => (stripped, false),
+                Err(_) => (ipa, false),
+            }
+        }
+    }
+}
+
+/// The app's bundle identifier, if the app carries Sideload's own connection.
+fn connection_app_id(ipa: &Path) -> Option<String> {
+    let mut archive = zip::ZipArchive::new(std::fs::File::open(ipa).ok()?).ok()?;
+    let names: Vec<String> = archive.file_names().map(str::to_string).collect();
+    if !names.iter().any(|n| n.contains(CONNECTION_DIR)) {
+        return None;
+    }
+    let info = names.iter().find(|n| {
+        n.strip_prefix("Payload/")
+            .and_then(|rest| rest.split_once(".app/"))
+            .is_some_and(|(_, file)| file == "Info.plist")
+    })?;
+    let mut bytes = Vec::new();
+    archive.by_name(info).ok()?.read_to_end(&mut bytes).ok()?;
+    let plist = plist::Value::from_reader(std::io::Cursor::new(bytes)).ok()?;
+    plist.as_dictionary()?.get("CFBundleIdentifier")?.as_string().map(str::to_string)
+}
+
+async fn enable_vpn_capability(dev: &mut DeveloperSession, main_id: &str) -> Result<(), String> {
+    let team = dev
+        .list_teams()
+        .await
+        .map_err(|e| e.to_string())?
+        .into_iter()
+        .next()
+        .ok_or("No developer team")?;
+    let main = format!("{main_id}.{}", team.team_id);
+    // The app first: on a free account this is where it fails, before a second app ID is used.
+    for (identifier, name) in [(main.clone(), "Sideload"), (format!("{main}.Tunnel"), "SideloadConnection")] {
+        let existing = dev.list_app_ids(&team, None).await.map_err(|e| e.to_string())?;
+        let app_id = match existing.app_ids.into_iter().find(|a| a.identifier == identifier) {
+            Some(a) => a,
+            None => dev.add_app_id(&team, name, &identifier, None).await.map_err(|e| e.to_string())?,
+        };
+        let enabled = app_id.features.get(NETWORK_EXTENSIONS).and_then(plist::Value::as_boolean) == Some(true);
+        if !enabled {
+            let mut features = plist::Dictionary::new();
+            features.insert(NETWORK_EXTENSIONS.to_string(), plist::Value::Boolean(true));
+            let updated = dev
+                .update_app_id(&team, &app_id, features, None)
+                .await
+                .map_err(|e| e.to_string())?;
+            if updated.features.get(NETWORK_EXTENSIONS).and_then(plist::Value::as_boolean) != Some(true) {
+                return Err("VPN capability not granted".into());
+            }
+        }
+    }
+    Ok(())
+}
+
+/// A copy of the .ipa without Sideload's own connection.
+fn without_connection(ipa: &Path) -> Result<PathBuf, String> {
+    let mut archive = zip::ZipArchive::new(std::fs::File::open(ipa).map_err(|e| e.to_string())?)
+        .map_err(|e| e.to_string())?;
+    let out_path = std::env::temp_dir().join("Sideload-without-connection.ipa");
+    let mut writer = zip::ZipWriter::new(std::fs::File::create(&out_path).map_err(|e| e.to_string())?);
+    for i in 0..archive.len() {
+        let entry = archive.by_index_raw(i).map_err(|e| e.to_string())?;
+        if entry.name().contains(CONNECTION_DIR) {
+            continue;
+        }
+        writer.raw_copy_file(entry).map_err(|e| e.to_string())?;
+    }
+    writer.finish().map_err(|e| e.to_string())?;
+    Ok(out_path)
 }
 
 /// Turns on the iPhone's Wi-Fi connections. Best effort: a failure here never affects the install.
@@ -239,8 +381,16 @@ pub fn with_pairing_file(ipa: &Path, pairing: &[u8]) -> Result<PathBuf, String> 
 
 /// Packs an installed app folder (`Something.app`) into an .ipa, so the iPhone version of
 /// Sideload can renew itself: it signs and installs its own copy again.
+///
+/// Signing added the team ID to the bundle identifiers (`co.capemount.sideload.phone.TEAMID`).
+/// They're put back to the originals here, so renewing replaces this copy of Sideload instead
+/// of installing a second one.
 pub fn pack_app(app_dir: &Path, out: &Path) -> Result<(), String> {
     let name = app_dir.file_name().and_then(|n| n.to_str()).ok_or("Bad app folder")?.to_string();
+    let team = std::fs::read(app_dir.join("Info.plist"))
+        .ok()
+        .and_then(|b| bundle_id(&b))
+        .and_then(|id| team_suffix(&id));
     let file = std::fs::File::create(out).map_err(|e| e.to_string())?;
     let mut writer = zip::ZipWriter::new(file);
     let options = zip::write::SimpleFileOptions::default().unix_permissions(0o755);
@@ -266,12 +416,44 @@ pub fn pack_app(app_dir: &Path, out: &Path) -> Result<(), String> {
                 std::fs::File::open(&path)
                     .and_then(|mut f| f.read_to_end(&mut bytes))
                     .map_err(|e| e.to_string())?;
+                if let Some(team) = &team
+                    && path.file_name().is_some_and(|n| n == "Info.plist")
+                    && let Some(fixed) = without_team(&bytes, team)
+                {
+                    bytes = fixed;
+                }
                 writer.write_all(&bytes).map_err(|e| e.to_string())?;
             }
         }
     }
     writer.finish().map_err(|e| e.to_string())?;
     Ok(())
+}
+
+fn bundle_id(info_plist: &[u8]) -> Option<String> {
+    let plist = plist::Value::from_reader(std::io::Cursor::new(info_plist)).ok()?;
+    plist.as_dictionary()?.get("CFBundleIdentifier")?.as_string().map(str::to_string)
+}
+
+/// The team ID signing appended to a bundle identifier: a last part of 10 capitals and digits.
+fn team_suffix(id: &str) -> Option<String> {
+    let last = id.rsplit('.').next()?;
+    (last.len() == 10 && last.chars().all(|c| c.is_ascii_uppercase() || c.is_ascii_digit())).then(|| last.to_string())
+}
+
+/// The Info.plist with `.TEAMID` taken out of its bundle identifier, or None if it has none.
+fn without_team(info_plist: &[u8], team: &str) -> Option<Vec<u8>> {
+    let mut plist = plist::Value::from_reader(std::io::Cursor::new(info_plist)).ok()?;
+    let dict = plist.as_dictionary_mut()?;
+    let id = dict.get("CFBundleIdentifier")?.as_string()?.to_string();
+    let suffix = format!(".{team}");
+    if !id.contains(&suffix) {
+        return None;
+    }
+    dict.insert("CFBundleIdentifier".into(), plist::Value::String(id.replacen(&suffix, "", 1)));
+    let mut out = Vec::new();
+    plist.to_writer_binary(&mut out).ok()?;
+    Some(out)
 }
 
 #[cfg(test)]
@@ -299,5 +481,52 @@ mod tests {
         let mut pairing = String::new();
         zip.by_name("Payload/Sideload.app/pairing.plist").unwrap().read_to_string(&mut pairing).unwrap();
         assert_eq!(pairing, "pairing");
+    }
+
+    #[test]
+    fn errors_come_out_plain() {
+        let raw = "Failed to start lockdown session\n├ /Users/runner/.cargo/registry/src/x/isideload-0.5.2/src/util/device.rs:25\n│\n● device socket io failed\n╰ /Users/runner/.cargo/registry/src/x/isideload-0.5.2/src/util/device.rs:25";
+        assert_eq!(plain(&raw), "Failed to start lockdown session: device socket io failed");
+        assert!(install_error(&plain(&raw)).starts_with("The iPhone stopped the connection."));
+    }
+
+    fn info(id: &str) -> Vec<u8> {
+        let mut dict = plist::Dictionary::new();
+        dict.insert("CFBundleIdentifier".into(), plist::Value::String(id.into()));
+        let mut out = Vec::new();
+        plist::Value::Dictionary(dict).to_writer_binary(&mut out).unwrap();
+        out
+    }
+
+    #[test]
+    fn renewing_puts_the_original_bundle_ids_back_and_finds_the_connection() {
+        let dir = std::env::temp_dir().join("sideload-test-renew");
+        let _ = std::fs::remove_dir_all(&dir);
+        let app = dir.join("Sideload.app");
+        let appex = app.join("PlugIns/SideloadTunnel.appex");
+        std::fs::create_dir_all(&appex).unwrap();
+        std::fs::write(app.join("Info.plist"), info("co.capemount.sideload.phone.AB12CD34EF")).unwrap();
+        std::fs::write(appex.join("Info.plist"), info("co.capemount.sideload.phone.AB12CD34EF.Tunnel")).unwrap();
+
+        let ipa = dir.join("Sideload.ipa");
+        pack_app(&app, &ipa).unwrap();
+        let mut zip = zip::ZipArchive::new(std::fs::File::open(&ipa).unwrap()).unwrap();
+        let read = |zip: &mut zip::ZipArchive<std::fs::File>, name: &str| {
+            let mut b = Vec::new();
+            zip.by_name(name).unwrap().read_to_end(&mut b).unwrap();
+            bundle_id(&b).unwrap()
+        };
+        assert_eq!(read(&mut zip, "Payload/Sideload.app/Info.plist"), "co.capemount.sideload.phone");
+        assert_eq!(
+            read(&mut zip, "Payload/Sideload.app/PlugIns/SideloadTunnel.appex/Info.plist"),
+            "co.capemount.sideload.phone.Tunnel"
+        );
+        assert_eq!(connection_app_id(&ipa).as_deref(), Some("co.capemount.sideload.phone"));
+
+        let stripped = without_connection(&ipa).unwrap();
+        assert_eq!(connection_app_id(&stripped), None);
+        let zip = zip::ZipArchive::new(std::fs::File::open(&stripped).unwrap()).unwrap();
+        assert!(zip.file_names().any(|n| n == "Payload/Sideload.app/Info.plist"));
+        assert!(!zip.file_names().any(|n| n.contains("SideloadTunnel")));
     }
 }
