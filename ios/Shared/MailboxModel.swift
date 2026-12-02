@@ -25,7 +25,7 @@ struct QueuedSend: Identifiable, Equatable {
 struct ReopenedDraft: Identifiable {
     let id = UUID()
     let draft: ComposeDraft
-    let note: String
+    var note: String? = nil
 }
 
 struct PendingAction: Identifiable, Equatable {

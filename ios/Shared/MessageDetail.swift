@@ -30,6 +30,15 @@ struct MessageDetail: View {
     @AppStorage("showOriginalDesign") private var showOriginalDesign = false
     @State private var replies: [String] = []
     @State private var forwardDraft: ComposeDraft?
+
+    /// On the Mac a forward opens in the main window's own compose panel; on iPhone as a sheet.
+    private func openForward(_ d: ComposeDraft) {
+        #if os(macOS)
+        model.reopenedDraft = ReopenedDraft(draft: d)
+        #else
+        forwardDraft = d
+        #endif
+    }
     @State private var previewURL: URL?
     @State private var downloading: String?
     @State private var fileProblem: String?
@@ -343,7 +352,7 @@ struct MessageDetail: View {
             Button {
                 Task {
                     let b = await model.body(for: m)
-                    forwardDraft = ComposeDraft.forward(m, body: b.plainText)
+                    openForward(ComposeDraft.forward(m, body: b.plainText))
                 }
             } label: { Label("Forward", systemImage: "arrowshape.turn.up.right") }
             Button { model.markRead(m, false); close() } label: { Label("Mark as Unread", systemImage: "envelope.badge") }
@@ -780,7 +789,7 @@ struct MessageDetail: View {
     private func forward(_ m: MailMessage) {
         Task {
             let b = await model.body(for: m)
-            forwardDraft = ComposeDraft.forward(m, body: b.plainText)
+            openForward(ComposeDraft.forward(m, body: b.plainText))
         }
     }
 
@@ -807,8 +816,18 @@ struct MessageDetail: View {
 struct SingleKeyShortcut: ViewModifier {
     let key: KeyEquivalent
     let enabled: Bool
+    /// Off while a Mac panel (like New email) is open over the window, so typing never archives or deletes.
+    @Environment(\.shortcutsSuspended) private var suspended
     func body(content: Content) -> some View {
-        if enabled { content.keyboardShortcut(key, modifiers: []) } else { content }
+        if enabled && !suspended { content.keyboardShortcut(key, modifiers: []) } else { content }
+    }
+}
+
+private struct ShortcutsSuspendedKey: EnvironmentKey { static let defaultValue = false }
+extension EnvironmentValues {
+    var shortcutsSuspended: Bool {
+        get { self[ShortcutsSuspendedKey.self] }
+        set { self[ShortcutsSuspendedKey.self] = newValue }
     }
 }
 

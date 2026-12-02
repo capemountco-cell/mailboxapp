@@ -239,7 +239,7 @@ struct ComposeDraft: Identifiable {
 
 struct ComposeView: View {
     @Environment(MailboxModel.self) private var model
-    @Environment(\.dismiss) private var dismiss
+    @SheetDismiss private var dismiss
     @State var draft: ComposeDraft
     /// A note at the top, e.g. "Not sent. It’s back here to edit." after Undo.
     var notice: String? = nil

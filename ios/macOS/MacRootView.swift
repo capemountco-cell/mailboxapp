@@ -135,9 +135,12 @@ struct MacRootView: View {
         }
         .animation(.spring(response: 0.35, dampingFraction: 0.85), value: model.toast)
         .sheet(item: $snoozing) { SnoozePicker(message: $0).environment(model).dismissOnOutsideClick() }
-        .sheet(item: $draft) { ComposeView(draft: $0).environment(model).dismissOnOutsideClick() }
-        .sheet(item: Binding(get: { model.reopenedDraft }, set: { model.reopenedDraft = $0 })) { r in
-            ComposeView(draft: r.draft, notice: r.note).environment(model).dismissOnOutsideClick()
+        // Single-key shortcuts (E, Delete, N…) are off while typing in the panel.
+        .environment(\.shortcutsSuspended, draft != nil || model.reopenedDraft != nil)
+        // New email opens in Mailbox's own panel (12 pt corners), not a system sheet.
+        .macPanel(item: $draft) { ComposeView(draft: $0).environment(model) }
+        .macPanel(item: Binding(get: { model.reopenedDraft }, set: { model.reopenedDraft = $0 })) { r in
+            ComposeView(draft: r.draft, notice: r.note).environment(model)
         }
         .onChange(of: undoScenePhase) { _, phase in
             // Leaving the app: an email waiting out its undo seconds goes now, so it's never stuck.
@@ -169,7 +172,7 @@ struct MacRootView: View {
 
     /// N next · P previous · T top · B bottom · S search. Off while typing in search. (New email is ⌘N, from the menu.)
     @ViewBuilder private var blackBerryKeys: some View {
-        let on = !searchFocused && draft == nil
+        let on = !searchFocused && draft == nil && model.reopenedDraft == nil
         ZStack {
             Button("") { step(1) }.modifier(SingleKeyShortcut(key: "n", enabled: on))
             Button("") { step(-1) }.modifier(SingleKeyShortcut(key: "p", enabled: on))
