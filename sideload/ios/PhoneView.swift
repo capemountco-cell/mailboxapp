@@ -7,6 +7,8 @@ import UniformTypeIdentifiers
 struct PhoneView: View {
     enum Step: Int, CaseIterable {
         case pair, getVPN, connectVPN, appleID, mailbox, install
+        /// First-time setup. Linking Mailbox and installing it are optional, reached from the home screen.
+        static let setup: [Step] = [.pair, .getVPN, .connectVPN, .appleID]
     }
 
     @StateObject private var installer = PhoneInstaller()
@@ -26,6 +28,8 @@ struct PhoneView: View {
     @State private var choosingIPA = false
     @State private var choosingPairing = false
     @State private var editingAccount = false
+    /// Apps installed from a file, kept so they can be renewed.
+    @State private var library: [String] = AppLibrary.names
     @State private var accountMenuOpen = false
     /// Which way the account sheet opened: changing the Apple ID, or only its password.
     @State private var passwordOnly = false
@@ -73,7 +77,11 @@ struct PhoneView: View {
             try? FileManager.default.removeItem(at: copy)
             try? FileManager.default.copyItem(at: url, to: copy)
             if scoped { url.stopAccessingSecurityScopedResource() }
-            run { install(copy, what: url.deletingPathExtension().lastPathComponent) }
+            // Kept in Sideload's own folder, so Renew can install it again next week.
+            let name = url.deletingPathExtension().lastPathComponent
+            let kept = AppLibrary.keep(copy, as: name) ?? copy
+            refreshLibrary()
+            run { install(kept, what: name) }
         }
         .fileImporter(isPresented: $choosingPairing, allowedContentTypes: [.propertyList, .data]) { result in
             if case .success(let url) = result, Setup.importPairing(from: url) { paired = true }
@@ -106,7 +114,10 @@ struct PhoneView: View {
         VStack(spacing: 10) {
             HStack {
                 if step != .pair && !(step == .install && installer.phase == .working) {
-                    Button { go(step == .connectVPN && builtIn ? .pair : Step(rawValue: step.rawValue - 1) ?? .pair) } label: {
+                    Button {
+                        if !Step.setup.contains(step) { finishSetup() }  // Mailbox steps: back home
+                        else { go(step == .connectVPN && builtIn ? .pair : Step(rawValue: step.rawValue - 1) ?? .pair) }
+                    } label: {
                         Label("Back", systemImage: "chevron.left").font(.system(size: 16, weight: .semibold))
                     }
                     .buttonStyle(.plain)
@@ -114,13 +125,15 @@ struct PhoneView: View {
                     .frame(minHeight: 44)
                 }
                 Spacer()
-                Text("Step \(step.rawValue + 1) of \(Step.allCases.count)")
+                if let index = Step.setup.firstIndex(of: step) {
+                    Text("Step \(index + 1) of \(Step.setup.count)")
                     .font(.system(size: 14, weight: .semibold))
                     .foregroundStyle(Theme.ink2)
+                }
             }
             .frame(minHeight: 44)
             HStack(spacing: 6) {
-                ForEach(Step.allCases, id: \.rawValue) { s in
+                ForEach(Step.setup, id: \.rawValue) { s in
                     Capsule()
                         .fill(s.rawValue <= step.rawValue ? Theme.slate : Theme.hairline)
                         .frame(height: 5)
@@ -235,12 +248,12 @@ struct PhoneView: View {
     private var appleIDStep: some View {
         VStack(alignment: .leading, spacing: 22) {
             StepHeader(icon: "person.crop.circle", title: "Sign in with an Apple ID",
-                       why: "iPhone only opens apps that are signed. Sideload signs Mailbox with your Apple ID, for free.")
+                       why: "iPhone only opens apps that are signed. Sideload signs the apps you install with your Apple ID, for free.")
             accountFields
             if let accountError {
                 Text(accountError).font(.system(size: 14, weight: .semibold)).foregroundStyle(Theme.bad)
             }
-            PrimaryButton(title: "Save and continue") { if saveAppleID() { go(.mailbox) } }
+            PrimaryButton(title: "Save and finish") { if saveAppleID() { finishSetup() } }
             Text("Your password is kept in this iPhone's Keychain and only sent to Apple. Any Apple ID works, even one that isn't signed in on this iPhone. With a free Apple ID, apps last 7 days and Sideload reminds you to renew them.")
                 .font(.system(size: 13.5))
                 .foregroundStyle(Theme.ink2)
@@ -340,7 +353,7 @@ struct PhoneView: View {
                         Spacer(minLength: 0)
                         accountChip
                     }
-                    Text("Install Mailbox on this iPhone, and renew it each week.")
+                    Text("Install apps on this iPhone, and keep them working.")
                         .font(.system(size: 15.5)).foregroundStyle(Theme.ink2)
                 }
                 .padding(.top, 8)
@@ -356,12 +369,28 @@ struct PhoneView: View {
                     }
                 }
 
+                PrimaryButton(title: installer.phase == .working ? "Installing…" : "Install an app…",
+                              working: installer.phase == .working, enabled: !busy) {
+                    if checkAccount() { choosingIPA = true }
+                }
+
                 section("Your apps") {
                     Card {
-                        appRow("Mailbox", button: Renewal.expiry("Mailbox") == nil ? "Install" : "Renew") {
-                            Task { await installMailbox() }
+                        ForEach(library, id: \.self) { name in
+                            appRow(name, button: "Renew") {
+                                if let ipa = AppLibrary.url(name) { run { install(ipa, what: name) } }
+                            }
+                            .contextMenu {
+                                Button("Remove from this list", role: .destructive) { AppLibrary.remove(name); refreshLibrary() }
+                            }
+                            Divider().overlay(Theme.hairline)
                         }
-                        Divider().overlay(Theme.hairline)
+                        if downloader.hasKey || Renewal.expiry("Mailbox") != nil {
+                            appRow("Mailbox", button: Renewal.expiry("Mailbox") == nil ? "Install" : "Renew") {
+                                Task { await installMailbox() }
+                            }
+                            Divider().overlay(Theme.hairline)
+                        }
                         appRow("Sideload", button: "Renew") {
                             run {
                                 if let ipa = SelfPack.ipa() {
@@ -375,7 +404,7 @@ struct PhoneView: View {
                         Button { if checkAccount() { choosingIPA = true } } label: {
                             HStack {
                                 Image(systemName: "doc.badge.plus").font(.system(size: 17))
-                                Text("Install another app file…").font(.system(size: 16, weight: .semibold))
+                                Text(library.isEmpty ? "Choose an app file…" : "Install another app file…").font(.system(size: 16, weight: .semibold))
                                 Spacer()
                                 Image(systemName: "chevron.right").font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.ink2)
                             }
@@ -597,7 +626,7 @@ struct PhoneView: View {
             Notice(good: true, title: "\(what) is installed",
                    detail: what == "Sideload"
                        ? "Sideload is renewed."
-                       : "If it's the first time, open Settings › General › VPN & Device Management, tap your Apple ID and Trust.") {
+                       : "The first time, open Settings › General › VPN & Device Management, tap your Apple ID and Trust. If the app asks, turn on Developer Mode in Settings › Privacy & Security.") {
                 installer.reset()
             }
         case .failed(let message):
@@ -712,6 +741,8 @@ struct PhoneView: View {
         withAnimation(.easeInOut(duration: 0.2)) { step = next }
     }
 
+    private func refreshLibrary() { library = AppLibrary.names }
+
     private func finishSetup() {
         focus = nil
         if case .done = installer.phase { installer.reset() }
@@ -731,7 +762,13 @@ struct PhoneView: View {
             // Mailbox's "A newer Mailbox is ready" line.
             if setupDone { Task { await installMailbox() } }
         } else if url.pathExtension.lowercased() == "ipa" {
-            run { install(url, what: url.deletingPathExtension().lastPathComponent) }
+            // An app file shared to Sideload ("Open in Sideload" from Files, Safari or Mail).
+            let name = url.deletingPathExtension().lastPathComponent
+            let scoped = url.startAccessingSecurityScopedResource()
+            let kept = AppLibrary.keep(url, as: name) ?? url
+            if scoped { url.stopAccessingSecurityScopedResource() }
+            refreshLibrary()
+            run { install(kept, what: name) }
         }
     }
 
