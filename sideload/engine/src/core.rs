@@ -102,12 +102,19 @@ pub async fn install(
                     tracing::warn!("Couldn't turn on Wi-Fi connections: {e}");
                     status("Couldn't change a setting on your iPhone. Keep it unlocked and try again if Sideload on the iPhone can't connect.");
                 }
-                let pairing = provider
-                    .get_pairing_file()
-                    .await
-                    .map_err(|e| format!("Couldn't read this iPhone's pairing: {e}"))?
-                    .serialize()
-                    .map_err(|e| format!("Couldn't read this iPhone's pairing: {e}"))?;
+                // A pairing of its own, made now over the cable (the way pairing tools for
+                // LocalDevVPN make theirs): the Mac's own pairing isn't accepted over the network.
+                if !over_usb {
+                    return Err("Connect your iPhone to this Mac with a cable for this step.".into());
+                }
+                status("On your iPhone: tap Trust, then enter your passcode.");
+                let pairing = new_pairing(&provider, &mut usbmuxd, &device.udid).await.map_err(|e| {
+                    format!(
+                        "Couldn't pair with your iPhone. Keep it unlocked, tap Trust when it asks, and try again. ({})",
+                        plain(&e)
+                    )
+                })?;
+                status("Paired. Preparing Sideload for iPhone…");
                 with_pairing_file(&ipa, &pairing, mailbox_key.as_deref()).map_err(|e| format!("Couldn't prepare Sideload for iPhone: {e}"))?
             } else {
                 ipa
@@ -130,8 +137,10 @@ pub async fn install(
                 "Couldn't reach this iPhone. Turn on the connection (LocalDevVPN: open it and tap Connect), then try again.".to_string()
             })?;
             lockdown.start_session(&provider.pairing_file).await.map_err(|e| {
-                tracing::warn!("Lockdown session refused: {e}");
-                "This iPhone didn't accept Sideload's pairing. On your Mac, open Sideload, connect this iPhone with a cable, unlock it, and click Put Sideload on iPhone again. Then try here once more.".to_string()
+                format!(
+                    "This iPhone didn't accept Sideload's pairing. On your Mac, open the newest Sideload, connect this iPhone with a cable, unlock it, and click Put Sideload on iPhone again (tap Trust on the iPhone when it asks). Then try here once more. ({})",
+                    plain(&e)
+                )
             })?;
             drop(lockdown);
             sign_and_install(&provider, ipa, apple_id, password, emit.clone(), replies).await?;
@@ -335,6 +344,37 @@ fn without_connection(ipa: &Path) -> Result<PathBuf, String> {
     }
     writer.finish().map_err(|e| e.to_string())?;
     Ok(out_path)
+}
+
+/// Makes a new pairing with the iPhone (it asks "Trust This Computer?"), checks it works, turns
+/// on Wi-Fi connections with it, and returns it as a pairing file.
+async fn new_pairing(
+    provider: &impl IdeviceProvider,
+    usbmuxd: &mut UsbmuxdConnection,
+    udid: &str,
+) -> Result<Vec<u8>, String> {
+    let buid = usbmuxd.get_buid().await.map_err(|e| e.to_string())?;
+    let host_id = uuid::Uuid::new_v4().to_string().to_uppercase();
+    let mut lockdown = LockdownClient::connect(provider).await.map_err(|e| e.to_string())?;
+    let mut pairing = tokio::time::timeout(
+        std::time::Duration::from_secs(120),
+        lockdown.pair(host_id, buid, Some("Sideload")),
+    )
+    .await
+    .map_err(|_| "No answer from the iPhone. Did it ask to Trust this computer?".to_string())?
+    .map_err(|e| e.to_string())?;
+    pairing.udid = Some(udid.to_string());
+
+    // Check it before using it, and turn on Wi-Fi connections with it.
+    let mut lockdown = LockdownClient::connect(provider).await.map_err(|e| e.to_string())?;
+    lockdown.start_session(&pairing).await.map_err(|e| e.to_string())?;
+    if let Err(e) = lockdown
+        .set_value("EnableWifiConnections", true.into(), Some("com.apple.mobile.wireless_lockdown"))
+        .await
+    {
+        tracing::warn!("Couldn't turn on Wi-Fi connections: {e}");
+    }
+    pairing.serialize().map_err(|e| e.to_string())
 }
 
 /// Turns on the iPhone's Wi-Fi connections. Best effort: a failure here never affects the install.
