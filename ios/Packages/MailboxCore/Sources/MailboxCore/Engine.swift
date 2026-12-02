@@ -312,16 +312,21 @@ public struct MailEngine: Sendable {
         }
     }
 
-    public func send(_ outgoing: OutgoingMessage, account: MailAccount, password: String, roles: MailboxRoles) async throws {
+    /// Returns false when the email went out but its copy couldn't be put in the Sent folder.
+    @discardableResult
+    public func send(_ outgoing: OutgoingMessage, account: MailAccount, password: String, roles: MailboxRoles) async throws -> Bool {
         let built = MessageComposer.build(outgoing)
         let smtp = SMTPClient(transport: makeTransport(account.smtp), security: account.smtp.security,
                               heloName: account.email.split(separator: "@").last.map(String.init) ?? "mailbox.local")
         try await smtp.send(outgoing, built: built, username: account.username, password: password)
         // Gmail files sent mail automatically; others need a copy appended.
-        if account.provider != .gmail, let sent = roles.sent {
-            try? await session(account, password: password) { client in
+        guard account.provider != .gmail, let sent = roles.sent else { return true }
+        for attempt in 0..<2 {
+            if attempt > 0 { try? await Task.sleep(nanoseconds: 2_000_000_000) }
+            if (try? await session(account, password: password, { client in
                 try await client.append(built.data, to: sent)
-            }
+            })) != nil { return true }
         }
+        return false
     }
 }

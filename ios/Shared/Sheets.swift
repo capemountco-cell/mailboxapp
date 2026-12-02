@@ -268,6 +268,7 @@ struct ComposeView: View {
     @State private var sent = false
     @FocusState private var focus: Field?
     @Environment(\.scenePhase) private var scenePhase
+    @State private var saveFailed = false
 
     enum Field { case to, cc, bcc, subject, body }
 
@@ -277,6 +278,9 @@ struct ComposeView: View {
         if let saved = model.saveDraft(draft) {
             savedAt = saved.updatedAt
             versions = saved.versions
+            saveFailed = false
+        } else {
+            saveFailed = true
         }
     }
 
@@ -310,7 +314,7 @@ struct ComposeView: View {
                                 .font(.system(size: 16, weight: .semibold))
                                 .foregroundStyle(Palette.ink)
                             Spacer()
-                            SaveStatus(savedAt: savedAt, blank: draft.to.isEmpty && draft.subject.isEmpty && draft.body.isEmpty)
+                            SaveStatus(savedAt: savedAt, blank: draft.to.isEmpty && draft.subject.isEmpty && draft.body.isEmpty, failed: saveFailed)
                         }
                         Button { saveNow(); dismiss() } label: {
                             Image(systemName: "xmark").font(.system(size: 13, weight: .bold)).foregroundStyle(Palette.ink)
@@ -779,12 +783,16 @@ struct ComposeView: View {
 struct SaveStatus: View {
     let savedAt: Date?
     let blank: Bool
+    var failed = false
 
     var body: some View {
         // Quiet, beside the close button: small grey words, and only the check in green.
         TimelineView(.periodic(from: .now, by: 15)) { context in
             HStack(spacing: 4) {
-                if !blank {
+                if failed {
+                    Image(systemName: "exclamationmark.triangle.fill").font(.system(size: 10, weight: .semibold))
+                        .foregroundStyle(Palette.trash)
+                } else if !blank {
                     Image(systemName: "checkmark").font(.system(size: 10, weight: .semibold))
                         .foregroundStyle(Color(hex: 0x2E7D46))
                 }
@@ -796,6 +804,7 @@ struct SaveStatus: View {
     }
 
     private func label(now: Date) -> String {
+        if failed { return "Couldn’t save on this device" }
         if blank { return "" }  // nothing to save yet: show nothing
         guard let savedAt else { return "Saved" }
         let seconds = now.timeIntervalSince(savedAt)

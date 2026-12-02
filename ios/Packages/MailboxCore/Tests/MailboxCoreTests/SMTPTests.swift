@@ -64,4 +64,35 @@ final class SMTPTests: XCTestCase {
             guard case .authenticationFailed = e else { return XCTFail("\(e)") }
         } catch { XCTFail("\(error)") }
     }
+
+    /// The connection drops after the whole email went over: it may have been sent, so say so (never "failed").
+    func testDropAfterDataIsMaybeSent() async {
+        let transport = FakeTransport(greeting: "220 hi\r\n") { line in
+            let l = line.uppercased()
+            if l.hasPrefix("EHLO") { return "250-x\r\n250 AUTH PLAIN\r\n" }
+            if l.hasPrefix("AUTH") { return "235 ok\r\n" }
+            if l.hasPrefix("DATA") { return "354 go\r\n" }
+            if l.hasSuffix("\r\n.\r\n") { return "" } // connection ends, no answer
+            return "250 ok\r\n"
+        }
+        let client = SMTPClient(transport: transport, security: .tls)
+        let m = OutgoingMessage(from: EmailAddress(address: "me@x.com"), to: [EmailAddress(address: "a@b.com")], subject: "x", body: "y")
+        do {
+            _ = try await client.send(m, username: "me@x.com", password: "pw")
+            XCTFail("expected maybeSent")
+        } catch let e as MailError {
+            XCTAssertEqual(e, .maybeSent)
+        } catch { XCTFail("\(error)") }
+    }
+
+    func testDraftSaveFailureIsReported() throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let store = DraftStore(directory: dir)
+        _ = store.save(Draft(to: "a@b.com"))
+        XCTAssertFalse(store.lastSaveFailed)
+        try FileManager.default.removeItem(at: dir)
+        try Data().write(to: dir) // a file where the folder should be: writes now fail
+        _ = store.save(Draft(to: "c@d.com"))
+        XCTAssertTrue(store.lastSaveFailed)
+    }
 }

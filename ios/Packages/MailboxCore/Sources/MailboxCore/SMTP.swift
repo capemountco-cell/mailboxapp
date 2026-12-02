@@ -224,8 +224,15 @@ public actor SMTPClient {
         let built = built ?? MessageComposer.build(message)
         var payload = MessageComposer.dotStuff(built.data)
         payload.append(Data("\r\n.\r\n".utf8))
-        try await transport.send(payload)
-        let done = try await readReply()
+        // Once the whole email has gone over, a dropped connection doesn't mean it wasn't sent.
+        let done: (code: Int, lines: [String])
+        do {
+            try await transport.send(payload)
+            done = try await readReply()
+        } catch {
+            transport.close()
+            throw MailError.maybeSent
+        }
         guard done.code == 250 else { throw MailError.commandFailed(done.lines.joined(separator: " ")) }
         _ = try? await command("QUIT", expect: 200...299)
         transport.close()
