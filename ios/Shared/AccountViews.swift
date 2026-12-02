@@ -212,6 +212,11 @@ struct AddAccountView: View {
                 Text("Get your code").font(.system(size: 15, weight: .semibold)).foregroundStyle(Palette.ink)
             }
             .padding(.top, 18)
+            // Google often asks for a passkey first, which a Mac may not have.
+            Text("If Google asks for a passkey this device can’t use, choose Try another way, or scan the code with your iPhone. You don’t need to create a new passkey.")
+                .font(.system(size: 13)).foregroundStyle(Palette.ink2)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.top, 6)
         }
 
         Button { goToStepTwo() } label: {
