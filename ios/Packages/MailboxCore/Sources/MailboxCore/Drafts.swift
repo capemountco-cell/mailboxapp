@@ -15,6 +15,8 @@ public struct Draft: Codable, Sendable, Equatable, Identifiable {
     public var accountID: String?
     public var to: String
     public var cc: String
+    /// Hidden copies (nil in drafts saved before Bcc existed).
+    public var bcc: String?
     public var subject: String
     public var body: String
     public var inReplyTo: String?

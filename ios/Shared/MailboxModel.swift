@@ -1158,7 +1158,7 @@ final class MailboxModel {
     func saveDraft(_ c: ComposeDraft) -> Draft? {
         var d = draftStore.load(c.id) ?? Draft(id: c.id)
         d.accountID = c.accountID ?? snapshot.accounts.first?.id
-        d.to = c.to; d.cc = c.cc; d.subject = c.subject; d.body = c.fullBody
+        d.to = c.to; d.cc = c.cc; d.bcc = c.bcc.isEmpty ? nil : c.bcc; d.subject = c.subject; d.body = c.fullBody
         d.inReplyTo = c.inReplyTo; d.references = c.references
         let saved = draftStore.save(d)
         syncDraftSoon(c.id)
@@ -1275,7 +1275,7 @@ final class MailboxModel {
             guard !to.isEmpty else { continue }
             let outgoing = OutgoingMessage(
                 from: EmailAddress(name: account.displayName == account.email ? "" : account.displayName, address: account.email),
-                to: to, cc: AddressParser.parseList(d.cc), subject: d.subject, body: d.body,
+                to: to, cc: AddressParser.parseList(d.cc), bcc: AddressParser.parseList(d.bcc ?? ""), subject: d.subject, body: d.body,
                 inReplyTo: d.inReplyTo, references: d.references)
             do {
                 try await send(outgoing, from: account)
