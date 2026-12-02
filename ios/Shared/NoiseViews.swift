@@ -16,6 +16,8 @@ struct NoiseView: View {
     @State private var note: String?
     @State private var confirmClear = false
     @State private var keepIssues: MailboxModel.SenderGroup?
+    /// The Mac row under the pointer, which shows its Unsubscribe button.
+    @State private var hovered: String?
 
     var body: some View {
         let groups = model.noiseGroups(category: filter, search: search)
@@ -202,11 +204,7 @@ struct NoiseView: View {
                         .font(.system(size: 13.5, weight: g.unread > 0 ? .semibold : .regular))
                         .foregroundStyle(g.unread > 0 ? Palette.ink : Color(hex: 0x2A3335))
                         .lineLimit(1)
-                        #if os(macOS)
-                        .frame(minWidth: 140, maxWidth: .infinity, alignment: .leading)
-                        #else
                         .frame(maxWidth: .infinity, alignment: .leading)
-                        #endif
                 }
                 .frame(minHeight: CompactRow.rowHeight)
                 .contentShape(Rectangle())
@@ -217,19 +215,28 @@ struct NoiseView: View {
             actions(g)
         }
         .padding(.horizontal, Metrics.gutter)
+        #if os(macOS)
+        .background(hovered == g.address ? Palette.raised : Color.clear)
+        .onHover { inside in
+            if inside { hovered = g.address } else if hovered == g.address { hovered = nil }
+        }
+        #endif
         .contextMenu { menuItems(g) }
     }
 
     @ViewBuilder private func actions(_ g: MailboxModel.SenderGroup) -> some View {
         #if os(macOS)
-        // Every action fits on wide windows; on narrower ones the rest fold into a "More" menu,
-        // so nothing is ever cut off at the edge of the list.
-        ViewThatFits(in: .horizontal) {
-            fullActions(g)
-            HStack(spacing: 14) { unsubscribeAction(g); moreMenu(g) }
+        // Calm rows: the subject gets the room. A quiet ⋯ menu holds every choice; Unsubscribe
+        // appears beside it only while the pointer is on the row.
+        HStack(spacing: 10) {
+            // Always laid out (so subjects don't jump when the pointer moves), shown only when it matters.
+            let show = model.unsubscribed.contains(g.address) || hovered == g.address || working.contains(g.address)
+            unsubscribeAction(g)
+                .opacity(show ? 1 : 0)
+                .allowsHitTesting(show)
             moreMenu(g)
         }
-        .layoutPriority(1)
+        .fixedSize()
         #else
         Menu { menuItems(g) } label: {
             Group {
@@ -260,14 +267,10 @@ struct NoiseView: View {
     }
 
     private func moreMenu(_ g: MailboxModel.SenderGroup) -> some View {
-        Menu {
-            Button { model.setRule(.inbox, for: g.address) } label: { Label("Keep in Inbox", systemImage: "tray") }
-            Button { keepIssues = g } label: { Label("Keep only issues like this…", systemImage: "line.3.horizontal.decrease") }
-            Button(role: .destructive) { model.setRule(.block, for: g.address) } label: { Label("Block", systemImage: "nosign") }
-        } label: {
+        Menu { menuItems(g) } label: {
             Image(systemName: "ellipsis")
                 .font(.system(size: 13, weight: .semibold))
-                .foregroundStyle(Palette.ink2)
+                .foregroundStyle(hovered == g.address ? Palette.ink : Palette.ink3)
                 .frame(width: 28, height: 24)
                 .contentShape(Rectangle())
         }
@@ -278,27 +281,6 @@ struct NoiseView: View {
         .accessibilityLabel("More actions for \(g.name)")
     }
 
-    private func fullActions(_ g: MailboxModel.SenderGroup) -> some View {
-        HStack(spacing: 14) {
-            if model.unsubscribed.contains(g.address) {
-                Label("Unsubscribed", systemImage: "checkmark")
-                    .font(.system(size: 12.5, weight: .medium))
-                    .foregroundStyle(Palette.ink3)
-            } else if g.unsubscribe != nil {
-                Button { Task { await unsubscribe(g) } } label: {
-                    if working.contains(g.address) { ProgressView().controlSize(.mini) } else { Text("Unsubscribe") }
-                }
-                .buttonStyle(RowTextAction(strong: true))
-            }
-            Button("Keep in Inbox") { model.setRule(.inbox, for: g.address) }
-                .buttonStyle(RowTextAction())
-            Button("Issues only…") { keepIssues = g }
-                .buttonStyle(RowTextAction())
-                .help("Keep only issues like this one; promos stay in Noise")
-            Button("Block") { model.setRule(.block, for: g.address) }
-                .buttonStyle(RowTextAction())
-        }
-    }
     #endif
 
     @ViewBuilder private func menuItems(_ g: MailboxModel.SenderGroup) -> some View {
