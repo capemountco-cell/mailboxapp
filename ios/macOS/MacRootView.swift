@@ -252,7 +252,6 @@ struct MacRootView: View {
             .frame(maxWidth: .infinity)
             tab(.folder(.inbox), count: tabCount(.inbox), highlightCount: true)
             HStack(spacing: 2) {
-                tab(.folder(.newsletters), count: tabCount(.newsletters), highlightCount: false)
                 tab(.folder(.sent), count: tabCount(.sent), highlightCount: false)
                 moreButton
                 Spacer(minLength: 0)

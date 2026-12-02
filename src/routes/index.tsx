@@ -149,7 +149,6 @@ function MacWindow() {
             Inbox
             <span className="rounded-[5px] bg-white/25 px-1.5 text-[10.5px] font-bold">13</span>
           </span>
-          <span className="px-2.5 py-1.5 text-[#3C4749]">Newsletters</span>
           <span className="px-2.5 py-1.5 text-[#3C4749]">Sent</span>
           <span className="px-2.5 py-1.5 text-[#3C4749]">More ⌄</span>
         </span>
@@ -809,12 +808,12 @@ function Features() {
             </svg>
           }
           title="Noise, out of the way"
-          body="Promotions and automated mail wait in Noise, one line per sender, and never notify you. Newsletters you read get their own place. Unsubscribe, keep or block each sender in one click."
+          body="Newsletters, promotions and automated mail wait in Noise, one line per sender, and never notify you. Newsletters have their own tab there. Unsubscribe, keep or block each sender in one click."
           tint=""
         >
           <AppCard>
             <p className="px-4 pt-3 text-[14px]" style={{ color: INK2 }}>
-              Promotions and automated mail wait here. They never notify you. Newsletters have their own place.
+              Newsletters, promotions and automated mail wait here. They never notify you.
             </p>
             <div className="flex gap-2.5 px-4 pb-2 pt-3">
               <span className="flex h-[34px] items-center gap-1.5 rounded-lg border border-[#B8C2C1] bg-white px-3.5 text-[14px] font-semibold">
@@ -1054,7 +1053,7 @@ function IphoneSection() {
             waits for you.
           </h2>
           <p className="max-w-[680px] text-[16.5px] leading-relaxed text-[#4A5557]">
-            On iPhone, search lives in the bar under your thumb, and Later · Inbox · Newsletters · Noise are one
+            On iPhone, search lives in the bar under your thumb, and Later · Inbox · Noise are one
             swipe apart.
           </p>
         </div>

@@ -18,13 +18,13 @@ struct RootView: View {
     @State private var showAddAccount = false
     @AppStorage(OfflineLine.key) private var showOffline = false
     @FocusState private var searchFocused: Bool
-    /// +1 when moving right (Later → Inbox → Newsletters → Noise), -1 when moving left: the list slides that way.
+    /// +1 when moving right (Later → Inbox → Noise), -1 when moving left: the list slides that way.
     @State private var slideDir = 1
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Namespace private var placesNS
 
     /// Redesign: places live in a bottom bar, in thumb reach (Fitts's law). The top only informs.
-    private let tabs: [MailFolder] = [.later, .inbox, .newsletters, .noise]
+    private let tabs: [MailFolder] = [.later, .inbox, .noise]
 
     var body: some View {
         @Bindable var model = model
