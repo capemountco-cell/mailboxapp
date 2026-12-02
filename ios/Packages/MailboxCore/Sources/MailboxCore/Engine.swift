@@ -9,6 +9,8 @@ public struct SyncResult: Sendable {
     public var messages: [MailMessage]
     /// UIDs that were present before but are gone from the server now.
     public var removedIDs: Set<String>
+    /// The folder's UIDVALIDITY now (0 if the server didn't say). Pass it back as `knownValidity` next time.
+    public var uidValidity: UInt32 = 0
 }
 
 /// Stateless helpers that open a connection, do one job and log out.
@@ -48,13 +50,22 @@ public struct MailEngine: Sendable {
     }
 
     /// Downloads recent messages from one folder. `known` holds UIDs already cached for that folder.
+    /// `knownValidity` is the folder's UIDVALIDITY when `known` was downloaded: if the server has renumbered
+    /// the folder since, the old numbers point at different emails, so everything is downloaded afresh.
     public func sync(
         _ account: MailAccount, password: String, roles: MailboxRoles, folder: MailFolder,
-        known: [UInt32: MailMessage], filter: SpamFilter, days: Int = 30, limit: Int = 150, now: Date = Date()
+        known knownIn: [UInt32: MailMessage], filter: SpamFilter, days: Int = 30, limit: Int = 150, now: Date = Date(),
+        knownValidity: UInt32? = nil
     ) async throws -> SyncResult {
         guard let box = roles.serverName(for: folder) else { return SyncResult(messages: [], removedIDs: []) }
         return try await session(account, password: password) { client in
-            try await client.select(box)
+            let info = try await client.select(box)
+            var known = knownIn
+            var renumbered: Set<String> = []
+            if let old = knownValidity, old != 0, info.uidValidity != 0, old != info.uidValidity {
+                renumbered = Set(knownIn.values.map(\.id))
+                known = [:]
+            }
             let since = Calendar.current.date(byAdding: .day, value: -days, to: now) ?? now
             var uids = try await client.uidSearch("SINCE \(IMAPParse.searchDate(since))")
             uids.sort()
@@ -80,7 +91,7 @@ public struct MailEngine: Sendable {
                 }
             }
             let removed = Set(known.filter { !present.contains($0.key) && $0.value.date >= since }.map(\.value.id))
-            return SyncResult(messages: out, removedIDs: removed)
+            return SyncResult(messages: out, removedIDs: removed.union(renumbered), uidValidity: info.uidValidity)
         }
     }
 

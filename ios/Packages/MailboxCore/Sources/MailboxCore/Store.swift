@@ -19,6 +19,10 @@ public struct MailboxSnapshot: Codable, Sendable, Equatable {
     public var newslettersSplit: Bool?
     /// Set once code emails that landed in Spam or Noise have been moved back to the Inbox.
     public var codesRescued: Bool?
+    /// Set once account confirmations, sign-in links and password resets sorted out of the Inbox were moved back.
+    public var accountMailRescued: Bool?
+    /// Each server folder's UIDVALIDITY when its emails were downloaded, keyed "accountID|folder".
+    public var uidValidity: [String: UInt32]?
 
     public init() {}
 }

@@ -64,6 +64,7 @@ final class FakeIMAPServer: @unchecked Sendable {
     var commands: [String] = []
     /// Emails Gmail-style servers can't hand over in a full fetch: they're left out and the batch answers NO.
     var unreadable: Set<UInt32> = []
+    var uidValidity: UInt32 = 42
     private var pendingAppend: (tag: String, box: String, flags: [String])?
 
     func transport() -> FakeTransport {
@@ -122,7 +123,7 @@ final class FakeIMAPServer: @unchecked Sendable {
             let name = cmd.split(separator: "\"").dropFirst().first.map(String.init) ?? "INBOX"
             selected = name
             let count = boxes[name]?.count ?? 0
-            return "* \(count) EXISTS\r\n* OK [UIDVALIDITY 42] ok\r\n* OK [UIDNEXT 100] ok\r\n\(tag) OK [READ-WRITE] selected\r\n"
+            return "* \(count) EXISTS\r\n* OK [UIDVALIDITY \(uidValidity)] ok\r\n* OK [UIDNEXT 100] ok\r\n\(tag) OK [READ-WRITE] selected\r\n"
         }
         if upper.hasPrefix("UID SEARCH") {
             let uids = (boxes[selected] ?? []).map { String($0.uid) }.joined(separator: " ")
