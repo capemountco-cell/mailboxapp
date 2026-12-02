@@ -559,13 +559,17 @@ struct MessageDetail: View {
     private func screenerCard(_ m: MailMessage) -> some View {
         Card {
             VStack(alignment: .leading, spacing: 12) {
-                Eyebrow(text: "First email from \(m.from.displayName)", color: Palette.blue)
-                Text("Want their emails in your Inbox?").font(.system(.body, weight: .semibold)).foregroundStyle(Palette.ink)
-                HStack(spacing: 8) {
-                    Button("Yes") { model.setRule(.inbox, for: m.from.address) }.buttonStyle(SmallActionStyle(kind: .dark))
-                    Button("Noise") { model.setRule(.noise, for: m.from.address); dismiss() }.buttonStyle(SmallActionStyle(kind: .light))
-                    Button("Block") { model.setRule(.block, for: m.from.address); dismiss() }.buttonStyle(SmallActionStyle(kind: .light))
+                HStack(spacing: 10) {
+                    Avatar(address: m.from, size: 32)
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text("New sender").font(.system(size: 14.5, weight: .semibold)).foregroundStyle(Palette.ink)
+                        Text("Where should their emails go?").font(.system(size: 12.5)).foregroundStyle(Palette.ink2)
+                    }
                 }
+                SenderChoice(
+                    inbox: { model.setRule(.inbox, for: m.from.address) },
+                    noise: { model.setRule(.noise, for: m.from.address); dismiss() },
+                    block: { model.setRule(.block, for: m.from.address); dismiss() })
             }
         }
     }
@@ -726,7 +730,8 @@ struct MessageDetail: View {
     /// iPhone: three actions at the very bottom — Forward, Reply (centre, the main one), More.
     /// Later sits at the top right; Archive is the first item in More (rows still swipe to archive).
     private func actionBar(_ m: MailMessage) -> some View {
-        HStack(spacing: 0) {
+        // Three buttons of the same height: round Forward and More either side of the main one.
+        HStack(spacing: 8) {
             barButton("Forward", symbol: "arrowshape.turn.up.right") { forward(m) }
             Button {
                 replyTaps += 1
@@ -737,23 +742,22 @@ struct MessageDetail: View {
                     .labelStyle(.titleAndIcon)
                     .lineLimit(1)
                     .fixedSize(horizontal: true, vertical: false)
-                    .font(.system(size: 15, weight: .semibold))
+                    .font(.system(size: 16, weight: .semibold))
                     .foregroundStyle(Palette.cream)
-                    .padding(.horizontal, 26)
-                    .frame(height: 46)
-                    .background(AccentFill(radius: 23))
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 48)
+                    .background(AccentFill(radius: 24))
                     .contentShape(Capsule())
             }
             .buttonStyle(PressableStyle())
-            .frame(maxWidth: .infinity)
             .keyboardShortcut("r", modifiers: .command)
             .sensoryFeedback(.impact(weight: .light), trigger: replyTaps)
-            Menu { phoneMoreMenu(m) } label: { barLabel("Menu", symbol: "ellipsis") }
-                .frame(maxWidth: .infinity)
+            Menu { phoneMoreMenu(m) } label: { barLabel("More", symbol: "ellipsis") }
                 .accessibilityLabel("More: archive, move, unsubscribe, block, trash")
         }
-        .padding(.horizontal, 12)
-        .padding(.top, 6)
+        .padding(.horizontal, 16)
+        .padding(.top, 10)
+        .padding(.bottom, 6)
         // A plain white bar with a hairline on top, docked to the bottom edge (no floating card).
         .frame(maxWidth: .infinity)
         .background {
@@ -774,18 +778,19 @@ struct MessageDetail: View {
 
     private func barButton(_ title: String, symbol: String, action: @escaping () -> Void) -> some View {
         Button(action: action) { barLabel(title, symbol: symbol) }
-            .buttonStyle(.plain)
-            .frame(maxWidth: .infinity)
+            .buttonStyle(PressableStyle())
+            .accessibilityLabel(title)
     }
 
+    /// A round soft-grey button, the same height as the main one.
     private func barLabel(_ title: String, symbol: String) -> some View {
-        VStack(spacing: 3) {
-            Image(systemName: symbol).font(.system(size: 20, weight: .regular)).frame(height: 24)
-            Text(title).font(.system(size: 10.5, weight: .medium))
-        }
-        .foregroundStyle(Palette.ink)
-        .frame(maxWidth: .infinity, minHeight: 50)
-        .contentShape(Rectangle())
+        Image(systemName: symbol)
+            .font(.system(size: 18, weight: .medium))
+            .foregroundStyle(Palette.ink)
+            .frame(width: 48, height: 48)
+            .background(Palette.sunk, in: Circle())
+            .contentShape(Circle())
+            .help(title)
     }
 
 }

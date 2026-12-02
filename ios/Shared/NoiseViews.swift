@@ -304,16 +304,17 @@ struct ScreenerStrip: View {
         let people = model.screener
         if !people.isEmpty {
             VStack(alignment: .leading, spacing: 10) {
-                HStack {
-                    Eyebrow(text: people.count == 1 ? "1 new sender" : "\(people.count) new senders", color: Palette.blue)
+                HStack(alignment: .firstTextBaseline) {
+                    Text(people.count == 1 ? "1 new sender" : "\(people.count) new senders")
+                        .font(.system(size: 13, weight: .semibold)).foregroundStyle(Palette.ink)
                     Spacer()
-                    Text("Want to hear from them?").font(.system(.caption, weight: .medium)).foregroundStyle(Palette.ink2)
+                    Text("Where should they go?").font(.system(size: 12.5)).foregroundStyle(Palette.ink2)
                 }
                 ForEach(people.prefix(2)) { m in
                     VStack(alignment: .leading, spacing: 10) {
                         Button { onOpen(m) } label: {
                             HStack(spacing: 10) {
-                                Avatar(address: m.from, size: 34)
+                                Avatar(address: m.from, size: 32)
                                 VStack(alignment: .leading, spacing: 1) {
                                     Text(m.from.displayName).font(.system(.subheadline, weight: .semibold)).foregroundStyle(Palette.ink)
                                     Text(m.subject).font(.system(.caption)).foregroundStyle(Palette.ink2).lineLimit(1)
@@ -323,18 +324,13 @@ struct ScreenerStrip: View {
                             .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
-                        HStack(spacing: 8) {
-                            Button("Yes") { model.setRule(.inbox, for: m.from.address) }
-                                .buttonStyle(SmallActionStyle(kind: .dark))
-                            Button("Noise") { model.setRule(.noise, for: m.from.address) }
-                                .buttonStyle(SmallActionStyle(kind: .light))
-                            Button("Block") { model.setRule(.block, for: m.from.address) }
-                                .buttonStyle(SmallActionStyle(kind: .light))
-                        }
+                        SenderChoice(inbox: { model.setRule(.inbox, for: m.from.address) },
+                                     noise: { model.setRule(.noise, for: m.from.address) },
+                                     block: { model.setRule(.block, for: m.from.address) })
                     }
                     .padding(12)
-                    .background(Palette.raised, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
-                    .overlay(RoundedRectangle(cornerRadius: 7, style: .continuous).strokeBorder(Palette.hairline))
+                    .background(Color.white, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Palette.hairline))
                 }
             }
             .padding(.horizontal, Metrics.gutter)
@@ -425,5 +421,42 @@ struct KeepIssuesSheet: View {
         .onAppear {
             if subject.isEmpty { subject = RuleSuggester.subjectKey(model.subjects(from: address)) }
         }
+    }
+}
+
+
+/// Inbox · Noise · Block for a new sender: three labelled choices in one soft tray, Inbox raised as the usual answer.
+struct SenderChoice: View {
+    var inbox: () -> Void
+    var noise: () -> Void
+    var block: () -> Void
+
+    var body: some View {
+        HStack(spacing: 4) {
+            choice("Inbox", symbol: "tray", raised: true, action: inbox)
+            choice("Noise", symbol: "line.3.horizontal", raised: false, action: noise)
+            choice("Block", symbol: "nosign", raised: false, action: block)
+        }
+        .padding(3)
+        .background(Palette.sunk, in: RoundedRectangle(cornerRadius: 11, style: .continuous))
+    }
+
+    private func choice(_ title: String, symbol: String, raised: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Label(title, systemImage: symbol)
+                .labelStyle(.titleAndIcon)
+                .font(.system(size: 13.5, weight: .semibold))
+                .foregroundStyle(raised ? Palette.ink : Color(hex: 0x2A3335))
+                .lineLimit(1)
+                .frame(maxWidth: .infinity, minHeight: 40)
+                .background {
+                    if raised {
+                        RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Color.white)
+                            .shadow(color: Color(hex: 0x111617).opacity(0.12), radius: 1, y: 1)
+                    }
+                }
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(PressableStyle())
     }
 }
