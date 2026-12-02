@@ -122,15 +122,21 @@ struct MailList: View {
                 // "Today" is where you act: full ink. The past steps back into grey.
                 // Press and hold a date to clear everything on or before it (BlackBerry's "mark prior opened").
                 // Centred band, like BlackBerry, in every list style.
-                // A small grey day label on the page, like Noise: no filled band.
                 Text(group.title)
-                    .font(.system(size: 11.5, weight: .semibold))
+                    .font(.system(size: 12, weight: .semibold))
                     .foregroundStyle(group.title == "Today" ? Palette.ink : Palette.ink2)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.top, 8)
-                    .padding(.bottom, 2)
-                    .padding(.horizontal, Metrics.gutter)
-                    .background(Color.clear)
+                    .frame(maxWidth: .infinity, alignment: .center)
+                    .multilineTextAlignment(.center)
+                    .frame(height: 24)
+                    // The band runs edge to edge. On the Mac the list insets its headers, so the
+                    // band's fill and bottom line reach past that inset to both edges of the list.
+                    .background {
+                        Palette.chrome
+                            .overlay(alignment: .bottom) { Rectangle().fill(Palette.hairline).frame(height: 1) }
+                            #if os(macOS)
+                            .padding(.horizontal, -24)
+                            #endif
+                    }
                     .listRowInsets(EdgeInsets())
                 .textCase(nil)
                 .contentShape(Rectangle())
