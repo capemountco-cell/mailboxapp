@@ -302,9 +302,7 @@ struct ComposeView: View {
         !recipients.isEmpty && recipients.allSatisfy { $0.address.contains("@") && $0.address.contains(".") } && !sending
     }
 
-    var body: some View {
-        Group {
-                VStack(alignment: .leading, spacing: 0) {
+    @ViewBuilder private var composeHeader: some View {
                     // Header: the title on the left, a round close button in the middle, the saved state on the right.
                     ZStack {
                         HStack {
@@ -329,6 +327,9 @@ struct ComposeView: View {
                     .padding(.top, 16)
                     .padding(.bottom, 12)
 
+    }
+
+    @ViewBuilder private var recipientFields: some View {
                     // To and Cc as outlined boxes; addresses become chips. Bcc opens from the arrow beside Cc.
                     VStack(spacing: 8) {
                         boxRow("TO") { RecipientBox(text: $draft.to, typing: $toPending, focus: $focus, field: .to) }
@@ -357,12 +358,10 @@ struct ComposeView: View {
                         }
                     }
 
-                    if let at = draft.sendAt {
-                        SendTimePill(date: at, onChange: { showSendLater = true }, onClear: clearSendTime)
-                            .padding(.top, 12)
-                            .transition(.opacity.combined(with: .move(edge: .top)))
-                    }
+    }
 
+    @ViewBuilder private var editorArea: some View {
+        Group {
                     Rectangle().fill(Palette.hairline).frame(height: 1).padding(.top, 14)
                     TextField("Subject", text: $draft.subject)
                         .textFieldStyle(.plain)
@@ -417,6 +416,11 @@ struct ComposeView: View {
                             .padding(.bottom, 8)
                     }
 
+        }
+    }
+
+    @ViewBuilder private var composeFooter: some View {
+        Group {
                     // Footer: from which account, quiet draft tools, then Send later and Send.
                     Rectangle().fill(Palette.hairline).frame(height: 1).padding(.horizontal, -Metrics.gutter)
                     HStack(spacing: 4) {
@@ -438,6 +442,13 @@ struct ComposeView: View {
                         #endif
                         footerIcon("clock.arrow.circlepath", help: "Earlier versions") { showVersions = true }
                             .disabled(versions.count < 2)
+                        sendControls
+                    }
+                    .padding(.vertical, 12)
+        }
+    }
+
+    @ViewBuilder private var sendControls: some View {
                         if sendLaterEnabled && model.isPremium {
                             if draft.sendAt != nil {
                                 // A time is set: a small dashed clock to change it.
@@ -480,8 +491,20 @@ struct ComposeView: View {
                                     }
                                 }
                         }
+    }
+
+    private var composeCore: some View {
+                VStack(alignment: .leading, spacing: 0) {
+                    composeHeader
+                    recipientFields
+                    if let at = draft.sendAt {
+                        SendTimePill(date: at, onChange: { showSendLater = true }, onClear: clearSendTime)
+                            .padding(.top, 12)
+                            .transition(.opacity.combined(with: .move(edge: .top)))
                     }
-                    .padding(.vertical, 12)
+
+                    editorArea
+                    composeFooter
                 }
                 .padding(.horizontal, Metrics.gutter)
             .background(Color.white.opacity(0.92))
@@ -504,6 +527,11 @@ struct ComposeView: View {
             .onChange(of: draft.rich) { _, _ in saveNow() }
             .onChange(of: draft.attachments) { _, _ in saveNow() }
             .onChange(of: photoItems) { _, items in addPhotos(items) }
+    }
+
+    var body: some View {
+        Group {
+            composeCore
             .fileImporter(isPresented: $showFiles, allowedContentTypes: [.item], allowsMultipleSelection: true) { result in
                 if case .success(let urls) = result { addFiles(urls) }
             }
