@@ -71,7 +71,7 @@ final class NotificationRouter: NSObject, UNUserNotificationCenterDelegate {
         if id.hasPrefix("expiry-") {
             DispatchQueue.main.async {
                 UIApplication.shared.open(URL(string: "sideload://update")!) { opened in
-                    if !opened { UIApplication.shared.open(URL(string: "https://mailbox.omniiii.com/get")!) }
+                    if !opened { UIApplication.shared.open(URL(string: "https://mailbox.omniiii.com/update")!) }
                 }
             }
         }

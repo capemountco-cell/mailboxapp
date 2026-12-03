@@ -38,9 +38,9 @@ struct PhoneUpdateLine: View {
 
     var body: some View {
         Button {
-            // Sideload for iPhone installs it straight away; without it, the downloads page.
+            // Sideload for iPhone installs it straight away; without it, the page about updating with Sideload.
             openURL(URL(string: "sideload://update")!) { opened in
-                if !opened { openURL(URL(string: "https://mailbox.omniiii.com/get")!) }
+                if !opened { openURL(URL(string: "https://mailbox.omniiii.com/update")!) }
             }
         } label: {
             HStack(spacing: 6) {
@@ -116,7 +116,7 @@ struct RenewLine: View {
     var body: some View {
         Button {
             openURL(URL(string: "sideload://update")!) { opened in
-                if !opened { openURL(URL(string: "https://mailbox.omniiii.com/get")!) }
+                if !opened { openURL(URL(string: "https://mailbox.omniiii.com/update")!) }
             }
         } label: {
             HStack(spacing: 6) {
