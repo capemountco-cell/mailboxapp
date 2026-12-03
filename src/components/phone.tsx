@@ -1,7 +1,6 @@
 import type { ReactNode } from "react";
 
-/* Pieces of the real iPhone app, drawn at the app's sizes, shared by the home page and the
-   thank-you page. */
+/* Pieces of the real iPhone app, drawn at the app's sizes, used by the home page. */
 
 export const TEAL = "#2E6B6A";
 

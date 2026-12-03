@@ -60,15 +60,15 @@ export function SiteHeader({ tone = "dark" }: { tone?: "dark" | "light" }) {
           <a href="/#privacy" className={link}>
             Privacy
           </a>
-          <a href="/#pricing" className={link}>
-            Pricing
+          <a href="/#download" className={link}>
+            Download
           </a>
           <a href="/#faq" className={link}>
             FAQ
           </a>
         </nav>
         <a
-          href="/#pricing"
+          href="/#download"
           className={`inline-flex h-10 items-center rounded-md px-4 text-sm font-medium sm:px-[18px] ${onDark ? "bg-white text-[#111617] hover:bg-white/90" : "bg-[#111617] text-white hover:bg-[#263032]"}`}
         >
           Get Mailbox
@@ -116,8 +116,8 @@ export function SiteFooter() {
         <Link to="/privacy" className="inline-flex min-h-11 items-center hover:text-[#111617]">
           Privacy
         </Link>
-        <a href="/#pricing" className="inline-flex min-h-11 items-center hover:text-[#111617]">
-          Pricing
+        <a href="/#download" className="inline-flex min-h-11 items-center hover:text-[#111617]">
+          Download
         </a>
       </nav>
     </footer>

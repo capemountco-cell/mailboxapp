@@ -21,7 +21,6 @@ import { Route as ApiAltstoreRouteImport } from './routes/api/altstore'
 import { Route as ApiAssistRouteImport } from './routes/api/assist'
 import { Route as ApiBillingRouteImport } from './routes/api/billing'
 import { Route as ApiCheckoutRouteImport } from './routes/api/checkout'
-import { Route as ApiDealRouteImport } from './routes/api/deal'
 import { Route as ApiIpaRouteImport } from './routes/api/ipa'
 import { Route as ApiMacUpdateRouteImport } from './routes/api/mac-update'
 import { Route as ApiMacUpdateFileRouteImport } from './routes/api/mac-update-file'
@@ -89,11 +88,6 @@ const ApiCheckoutRoute = ApiCheckoutRouteImport.update({
   path: '/api/checkout',
   getParentRoute: () => rootRouteImport,
 } as any)
-const ApiDealRoute = ApiDealRouteImport.update({
-  id: '/api/deal',
-  path: '/api/deal',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const ApiIpaRoute = ApiIpaRouteImport.update({
   id: '/api/ipa',
   path: '/api/ipa',
@@ -138,7 +132,6 @@ export interface FileRoutesByFullPath {
   '/api/assist': typeof ApiAssistRoute
   '/api/billing': typeof ApiBillingRoute
   '/api/checkout': typeof ApiCheckoutRoute
-  '/api/deal': typeof ApiDealRoute
   '/api/ipa': typeof ApiIpaRoute
   '/api/mac-update': typeof ApiMacUpdateRoute
   '/api/mac-update-file': typeof ApiMacUpdateFileRoute
@@ -159,7 +152,6 @@ export interface FileRoutesByTo {
   '/api/assist': typeof ApiAssistRoute
   '/api/billing': typeof ApiBillingRoute
   '/api/checkout': typeof ApiCheckoutRoute
-  '/api/deal': typeof ApiDealRoute
   '/api/ipa': typeof ApiIpaRoute
   '/api/mac-update': typeof ApiMacUpdateRoute
   '/api/mac-update-file': typeof ApiMacUpdateFileRoute
@@ -181,7 +173,6 @@ export interface FileRoutesById {
   '/api/assist': typeof ApiAssistRoute
   '/api/billing': typeof ApiBillingRoute
   '/api/checkout': typeof ApiCheckoutRoute
-  '/api/deal': typeof ApiDealRoute
   '/api/ipa': typeof ApiIpaRoute
   '/api/mac-update': typeof ApiMacUpdateRoute
   '/api/mac-update-file': typeof ApiMacUpdateFileRoute
@@ -204,7 +195,6 @@ export interface FileRouteTypes {
     | '/api/assist'
     | '/api/billing'
     | '/api/checkout'
-    | '/api/deal'
     | '/api/ipa'
     | '/api/mac-update'
     | '/api/mac-update-file'
@@ -225,7 +215,6 @@ export interface FileRouteTypes {
     | '/api/assist'
     | '/api/billing'
     | '/api/checkout'
-    | '/api/deal'
     | '/api/ipa'
     | '/api/mac-update'
     | '/api/mac-update-file'
@@ -246,7 +235,6 @@ export interface FileRouteTypes {
     | '/api/assist'
     | '/api/billing'
     | '/api/checkout'
-    | '/api/deal'
     | '/api/ipa'
     | '/api/mac-update'
     | '/api/mac-update-file'
@@ -268,7 +256,6 @@ export interface RootRouteChildren {
   ApiAssistRoute: typeof ApiAssistRoute
   ApiBillingRoute: typeof ApiBillingRoute
   ApiCheckoutRoute: typeof ApiCheckoutRoute
-  ApiDealRoute: typeof ApiDealRoute
   ApiIpaRoute: typeof ApiIpaRoute
   ApiMacUpdateRoute: typeof ApiMacUpdateRoute
   ApiMacUpdateFileRoute: typeof ApiMacUpdateFileRoute
@@ -363,13 +350,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiCheckoutRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/api/deal': {
-      id: '/api/deal'
-      path: '/api/deal'
-      fullPath: '/api/deal'
-      preLoaderRoute: typeof ApiDealRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/api/ipa': {
       id: '/api/ipa'
       path: '/api/ipa'
@@ -428,7 +408,6 @@ const rootRouteChildren: RootRouteChildren = {
   ApiAssistRoute: ApiAssistRoute,
   ApiBillingRoute: ApiBillingRoute,
   ApiCheckoutRoute: ApiCheckoutRoute,
-  ApiDealRoute: ApiDealRoute,
   ApiIpaRoute: ApiIpaRoute,
   ApiMacUpdateRoute: ApiMacUpdateRoute,
   ApiMacUpdateFileRoute: ApiMacUpdateFileRoute,

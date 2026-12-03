@@ -42,8 +42,8 @@ pub enum Target {
     /// The Mac version: the iPhone connected by cable (or found over Wi-Fi) through usbmuxd.
     /// With `pairing_into_app`, the iPhone's pairing file is placed inside the app being
     /// installed, so the iPhone version of Sideload can reach its own phone afterwards.
-    /// `mailbox_key` (the buyer's Mailbox download key) is placed beside it, so the iPhone
-    /// version can fetch Mailbox without asking for the purchase link again.
+    /// `mailbox_key` (an old, optional Mailbox download key) is placed beside it; it isn't
+    /// needed any more, since Mailbox downloads for everyone.
     Usbmuxd { pairing_into_app: bool, mailbox_key: Option<String> },
     /// The iPhone version: its own phone, through its connection, with the given pairing file.
     Network { ip: IpAddr, pairing: Vec<u8> },
