@@ -489,6 +489,82 @@ pub fn pack_app(app_dir: &Path, out: &Path) -> Result<(), String> {
     Ok(())
 }
 
+/// An app file's name, version and bundle ID, for showing it before it's installed. Its icon
+/// (the largest PNG named in its Info.plist, or an AppIcon/Icon PNG) is written to `icon_out`,
+/// and `icon` says whether one was found.
+pub fn app_info(ipa: &Path, icon_out: &Path) -> Result<Value, String> {
+    let mut archive = zip::ZipArchive::new(std::fs::File::open(ipa).map_err(|e| e.to_string())?)
+        .map_err(|_| "This isn't an app file (.ipa).".to_string())?;
+    let names: Vec<String> = archive.file_names().map(str::to_string).collect();
+    // The main app: "Payload/<name>.app/Info.plist", not one nested inside it.
+    let info_name = names
+        .iter()
+        .find(|n| {
+            n.strip_prefix("Payload/")
+                .and_then(|rest| rest.split_once(".app/"))
+                .is_some_and(|(app, file)| !app.contains('/') && file == "Info.plist")
+        })
+        .ok_or("No app inside this file.")?
+        .clone();
+    let app_dir = info_name.trim_end_matches("Info.plist").to_string();
+    let mut bytes = Vec::new();
+    archive.by_name(&info_name).map_err(|e| e.to_string())?.read_to_end(&mut bytes).map_err(|e| e.to_string())?;
+    let plist = plist::Value::from_reader(std::io::Cursor::new(bytes)).map_err(|e| e.to_string())?;
+    let dict = plist.as_dictionary().ok_or("Unreadable app information.")?;
+    let text = |key: &str| dict.get(key).and_then(|v| v.as_string()).map(str::to_string);
+    let name = text("CFBundleDisplayName").or_else(|| text("CFBundleName")).unwrap_or_default();
+    let version = text("CFBundleShortVersionString").unwrap_or_default();
+
+    // Icon base names, e.g. "AppIcon60x60", from every place Info.plist lists them.
+    let mut bases: Vec<String> = Vec::new();
+    let mut collect = |v: Option<&plist::Value>| {
+        if let Some(arr) = v.and_then(|v| v.as_array()) {
+            bases.extend(arr.iter().filter_map(|x| x.as_string()).map(|s| s.trim_end_matches(".png").to_string()));
+        }
+    };
+    for key in ["CFBundleIcons", "CFBundleIcons~ipad"] {
+        let primary = dict.get(key).and_then(|v| v.as_dictionary()).and_then(|d| d.get("CFBundlePrimaryIcon"));
+        collect(primary.and_then(|p| p.as_dictionary()).and_then(|p| p.get("CFBundleIconFiles")));
+    }
+    collect(dict.get("CFBundleIconFiles"));
+    if let Some(file) = text("CFBundleIconFile") {
+        bases.push(file.trim_end_matches(".png").to_string());
+    }
+    let in_app = |n: &str| n.strip_prefix(app_dir.as_str()).filter(|f| !f.contains('/') && f.ends_with(".png")).map(str::to_string);
+    let mut candidates: Vec<String> = names
+        .iter()
+        .filter(|n| in_app(n).is_some_and(|f| bases.iter().any(|b| !b.is_empty() && f.starts_with(b.as_str()))))
+        .cloned()
+        .collect();
+    if candidates.is_empty() {
+        candidates = names
+            .iter()
+            .filter(|n| in_app(n).is_some_and(|f| f.starts_with("AppIcon") || f.starts_with("Icon")))
+            .cloned()
+            .collect();
+    }
+    let best = candidates
+        .iter()
+        .max_by_key(|n| archive.by_name(n).map(|f| f.size()).unwrap_or(0))
+        .cloned();
+    let mut icon = false;
+    if let Some(best) = best {
+        let mut png = Vec::new();
+        if archive.by_name(&best).and_then(|mut f| f.read_to_end(&mut png).map_err(Into::into)).is_ok()
+            && std::fs::write(icon_out, &png).is_ok()
+        {
+            icon = true;
+        }
+    }
+    Ok(json!({
+        "name": name,
+        "version": version,
+        "bundle_id": text("CFBundleIdentifier").unwrap_or_default(),
+        "size": std::fs::metadata(ipa).map(|m| m.len()).unwrap_or(0),
+        "icon": icon,
+    }))
+}
+
 fn bundle_id(info_plist: &[u8]) -> Option<String> {
     let plist = plist::Value::from_reader(std::io::Cursor::new(info_plist)).ok()?;
     plist.as_dictionary()?.get("CFBundleIdentifier")?.as_string().map(str::to_string)
@@ -543,6 +619,39 @@ mod tests {
         let mut key = String::new();
         zip.by_name("Payload/Sideload.app/mailbox.key").unwrap().read_to_string(&mut key).unwrap();
         assert_eq!(key, "abc123");
+    }
+
+    #[test]
+    fn reads_an_app_files_name_version_and_icon() {
+        let dir = std::env::temp_dir().join("sideload-test-info");
+        let _ = std::fs::remove_dir_all(&dir);
+        let app = dir.join("Smarty.app");
+        std::fs::create_dir_all(app.join("Frameworks/Inner.app")).unwrap();
+        let mut d = plist::Dictionary::new();
+        d.insert("CFBundleIdentifier".into(), plist::Value::String("com.example.smarty".into()));
+        d.insert("CFBundleDisplayName".into(), plist::Value::String("Smarty".into()));
+        d.insert("CFBundleShortVersionString".into(), plist::Value::String("0.2.1".into()));
+        let mut primary = plist::Dictionary::new();
+        primary.insert("CFBundleIconFiles".into(), plist::Value::Array(vec![plist::Value::String("AppIcon60x60".into())]));
+        let mut icons = plist::Dictionary::new();
+        icons.insert("CFBundlePrimaryIcon".into(), plist::Value::Dictionary(primary));
+        d.insert("CFBundleIcons".into(), plist::Value::Dictionary(icons));
+        let mut out = Vec::new();
+        plist::Value::Dictionary(d).to_writer_binary(&mut out).unwrap();
+        std::fs::write(app.join("Info.plist"), out).unwrap();
+        std::fs::write(app.join("AppIcon60x60@2x.png"), b"small").unwrap();
+        std::fs::write(app.join("AppIcon60x60@3x.png"), b"the biggest icon").unwrap();
+        std::fs::write(app.join("Frameworks/Inner.app/Info.plist"), b"not this one").unwrap();
+
+        let ipa = dir.join("Smarty.ipa");
+        pack_app(&app, &ipa).unwrap();
+        let icon = dir.join("icon.png");
+        let info = app_info(&ipa, &icon).unwrap();
+        assert_eq!(info["name"], "Smarty");
+        assert_eq!(info["version"], "0.2.1");
+        assert_eq!(info["bundle_id"], "com.example.smarty");
+        assert_eq!(info["icon"], true);
+        assert_eq!(std::fs::read(&icon).unwrap(), b"the biggest icon");
     }
 
     #[test]

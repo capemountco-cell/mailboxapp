@@ -2,13 +2,17 @@ import SwiftUI
 
 /// Colours and small building blocks shared by the setup steps and the home screen.
 enum Theme {
-    static let ink = Color(red: 0.067, green: 0.086, blue: 0.09)
-    static let ink2 = Color(red: 0.29, green: 0.333, blue: 0.341)
-    static let page = Color(red: 0.969, green: 0.973, blue: 0.973)
-    static let hairline = Color(red: 0.863, green: 0.878, blue: 0.882)
+    static let ink = Color(red: 0.063, green: 0.078, blue: 0.094)        // #101418
+    static let ink2 = Color(red: 0.353, green: 0.392, blue: 0.439)       // #5A6470
+    static let ink3 = Color(red: 0.420, green: 0.455, blue: 0.502)       // #6B7480
+    static let page = Color(red: 0.957, green: 0.961, blue: 0.969)       // #F4F5F7
+    static let hairline = Color(red: 0.863, green: 0.878, blue: 0.890)
     static let edge = Color(red: 0.804, green: 0.827, blue: 0.831)
-    static let slate = Color(red: 0.29, green: 0.333, blue: 0.376)
-    static let good = Color(red: 0.122, green: 0.42, blue: 0.231)
+    static let slate = Color(red: 0.184, green: 0.290, blue: 0.427)      // #2F4A6D, the one accent
+    static let tint = Color(red: 0.933, green: 0.949, blue: 0.969)       // #EEF2F7
+    static let track = Color(red: 0.933, green: 0.941, blue: 0.953)      // #EEF0F3
+    static let good = Color(red: 0.165, green: 0.478, blue: 0.282)       // #2A7A48
+    static let warn = Color(red: 0.604, green: 0.306, blue: 0.110)       // #9A4E1C
     static let bad = Color(red: 0.549, green: 0.165, blue: 0.122)
     static let wait = Color(red: 0.45, green: 0.34, blue: 0.06)
 }
@@ -214,5 +218,75 @@ struct StepHeader: View {
                 .foregroundStyle(Theme.ink2)
                 .fixedSize(horizontal: false, vertical: true)
         }
+    }
+}
+
+/// A white rounded card for the home screen.
+struct HomeCard<Content: View>: View {
+    var centered = false
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        VStack(alignment: centered ? .center : .leading, spacing: 18) { content }
+            .padding(22)
+            .frame(maxWidth: .infinity, alignment: centered ? .center : .leading)
+            .background(Color.white, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+            .shadow(color: Theme.ink.opacity(0.06), radius: 3, y: 1)
+    }
+}
+
+/// The big filled button on the home screen.
+struct BigButton: View {
+    let title: String
+    let icon: String?
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 10) {
+                if let icon { Image(systemName: icon).font(.system(size: 18, weight: .semibold)) }
+                Text(title).font(.system(size: 17, weight: .semibold)).lineLimit(1)
+            }
+            .foregroundStyle(.white)
+            .frame(maxWidth: .infinity, minHeight: 58)
+            .background(Theme.slate, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+/// An app's icon in a rounded tile: its real icon when there is one, else its first letter, or
+/// a symbol.
+struct IconTile: View {
+    let image: UIImage?
+    let letter: String?
+    let size: CGFloat
+    let systemImage: String?
+    var filled = false
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: size * 0.25, style: .continuous)
+        Group {
+            if let image {
+                Image(uiImage: image).resizable().scaledToFill()
+            } else if let letter {
+                Text(letter.uppercased())
+                    .font(.system(size: size * 0.4, weight: .bold))
+                    .foregroundStyle(Theme.slate)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .background(Theme.tint)
+            } else if let systemImage {
+                Image(systemName: systemImage)
+                    .font(.system(size: size * 0.42, weight: .semibold))
+                    .foregroundStyle(filled ? .white : Theme.slate)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .background(filled ? Theme.slate : .white)
+            }
+        }
+        .frame(width: size, height: size)
+        .clipShape(shape)
+        .shadow(color: Theme.ink.opacity(image != nil || size > 60 ? 0.14 : 0), radius: size > 60 ? 9 : 2, y: size > 60 ? 4 : 1)
+        .accessibilityHidden(true)
     }
 }

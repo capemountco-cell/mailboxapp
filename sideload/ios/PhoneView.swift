@@ -32,6 +32,10 @@ struct PhoneView: View {
     @State private var library: [String] = AppLibrary.names
     @State private var accountMenuOpen = false
     @State private var confirmingRemove = false
+    /// An app file chosen (or shared to Sideload), shown with its icon before installing.
+    @State private var picked: PickedApp? = nil
+    /// The app being installed, for the progress card.
+    @State private var installing: PickedApp? = nil
     /// Which way the account sheet opened: changing the Apple ID, or only its password.
     @State private var passwordOnly = false
     /// What's typed in the account sheet. Nothing saved changes until Save.
@@ -84,11 +88,7 @@ struct PhoneView: View {
             try? FileManager.default.removeItem(at: copy)
             try? FileManager.default.copyItem(at: url, to: copy)
             if scoped { url.stopAccessingSecurityScopedResource() }
-            // Kept in Sideload's own folder, so Renew can install it again next week.
-            let name = url.deletingPathExtension().lastPathComponent
-            let kept = AppLibrary.keep(copy, as: name) ?? copy
-            refreshLibrary()
-            run { install(kept, what: name) }
+            pick(copy, fallbackName: url.deletingPathExtension().lastPathComponent)
         }
         .fileImporter(isPresented: $choosingPairing, allowedContentTypes: [.propertyList, .data]) { result in
             if case .success(let url) = result, Setup.importPairing(from: url) { paired = true }
@@ -100,6 +100,7 @@ struct PhoneView: View {
         .sheet(isPresented: $editingAccount) { accountSheet }
         // Apple refused the saved password: ask for the new one, for this Apple ID only.
         .onChange(of: installer.phase) { _, phase in
+            if case .done = phase { picked = nil; refreshLibrary() }
             if case .failed(let message) = phase, message.hasPrefix("Apple ID sign-in failed"), appleID.contains("@") {
                 openAccount(passwordOnly: true)
             }
@@ -337,86 +338,43 @@ struct PhoneView: View {
 
     // MARK: - Home
 
+    /// Nothing installed from a file yet, and no Mailbox: the first-time screen.
+    private var firstTime: Bool {
+        library.isEmpty && !downloader.hasKey && Renewal.expiry("Mailbox") == nil
+    }
+
     private var home: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 22) {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("Sideload").font(.system(size: 32, weight: .bold)).foregroundStyle(Theme.ink)
-                    Text("Install apps on this iPhone, and keep them working.")
-                        .font(.system(size: 15.5)).foregroundStyle(Theme.ink2)
+            VStack(alignment: .leading, spacing: 24) {
+                HStack(alignment: .center) {
+                    Text("Sideload").font(.system(size: 34, weight: .bold)).tracking(-0.8).foregroundStyle(Theme.ink)
+                    Spacer()
+                    accountButton
                 }
-                .padding(.top, 8)
+                .padding(.top, 12)
 
-                accountPicker
-                vpnCard
-                activity
-                if let hint {
-                    VStack(alignment: .leading, spacing: 10) {
-                        Notice(good: false, title: "One more step", detail: hint) { self.hint = nil; pending = nil }
-                        if let pending {
-                            SmallButton(title: "Try anyway") { self.hint = nil; self.pending = nil; pending() }
-                        }
-                    }
-                }
+                messages
 
-                PrimaryButton(title: installer.phase == .working ? "Installing…" : "Install an app…",
-                              working: installer.phase == .working, enabled: !busy) {
-                    if checkAccount() { choosingIPA = true }
+                if installer.phase == .working {
+                    installingCard
+                } else if let picked {
+                    pickedCard(picked)
+                } else if firstTime {
+                    firstTimeCard
+                } else {
+                    installCard
                 }
 
-                section("Your apps") {
-                    Card {
-                        ForEach(library, id: \.self) { name in
-                            appRow(name, button: "Renew") {
-                                if let ipa = AppLibrary.url(name) { run { install(ipa, what: name) } }
-                            }
-                            .contextMenu {
-                                Button("Remove from this list", role: .destructive) { AppLibrary.remove(name); refreshLibrary() }
-                            }
-                            Divider().overlay(Theme.hairline)
-                        }
-                        if downloader.hasKey || Renewal.expiry("Mailbox") != nil {
-                            appRow("Mailbox", button: Renewal.expiry("Mailbox") == nil ? "Install" : "Renew") {
-                                Task { await installMailbox() }
-                            }
-                            Divider().overlay(Theme.hairline)
-                        }
-                        appRow("Sideload", button: "Renew") {
-                            run {
-                                if let ipa = SelfPack.ipa() {
-                                    install(ipa, what: "Sideload")
-                                } else {
-                                    installer.phase = .failed("Couldn't prepare Sideload to renew itself. Renew it from Sideload on your Mac this time.")
-                                }
-                            }
-                        }
-                        Divider().overlay(Theme.hairline)
-                        Button { if checkAccount() { choosingIPA = true } } label: {
-                            HStack {
-                                Image(systemName: "doc.badge.plus").font(.system(size: 17))
-                                Text(library.isEmpty ? "Choose an app file…" : "Install another app file…").font(.system(size: 16, weight: .semibold))
-                                Spacer()
-                                Image(systemName: "chevron.right").font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.ink2)
-                            }
-                            .foregroundStyle(Theme.ink)
-                            .frame(minHeight: 40)
-                            .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                        .disabled(busy)
-                    }
+                if !firstTime || installer.phase == .working {
+                    appsSection
                 }
 
-                Text("With a free Apple ID, apps last 7 days and you can have 3 at once, Sideload included. Sideload reminds you the day before one stops opening.")
-                    .font(.system(size: 13)).foregroundStyle(Theme.ink2)
-                    .fixedSize(horizontal: false, vertical: true)
-                TextLink(title: "Show the setup steps again") {
-                    installer.reset()
-                    step = paired ? afterPairing : .pair
-                    setupDone = false
-                }
+                Text("Sideload reminds you the day before an app stops opening.")
+                    .font(.system(size: 12.5)).foregroundStyle(Theme.ink3)
+                    .padding(.horizontal, 4)
             }
-            .padding(20)
+            .padding(.horizontal, 20)
+            .padding(.bottom, 28)
             .confirmationDialog("Remove \(appleID) from this iPhone?", isPresented: $confirmingRemove, titleVisibility: .visible) {
                 Button("Remove", role: .destructive) { signOut() }
                 Button("Cancel", role: .cancel) {}
@@ -424,52 +382,304 @@ struct PhoneView: View {
                 Text("Its saved password is deleted. Apps already installed keep working until they expire.")
             }
         }
+        .background(Theme.page.ignoresSafeArea())
     }
 
-    @ViewBuilder private var vpnCard: some View {
-        if vpnOn == true {
-            StatusLine(kind: .good, text: "Ready. \(connectionName) is connected.")
-        } else if vpnOn == nil {
-            StatusLine(kind: .waiting, text: "Checking \(connectionName)…")
-        } else if builtIn {
-            Card {
-                StatusLine(kind: turningOn ? .waiting : .good,
-                           text: turningOn ? "Turning on Sideload's connection…" : "Ready. Sideload's connection turns on by itself when you install.")
-                if let connectionError {
-                    Text(connectionError).font(.system(size: 14, weight: .semibold)).foregroundStyle(Theme.bad)
-                        .fixedSize(horizontal: false, vertical: true)
+    // MARK: Home cards
+
+    /// The connection line: a coloured dot and a few words.
+    private var readiness: (color: Color, text: String) {
+        if vpnOn == true { return (Theme.good, "Ready to install") }
+        if turningOn { return (Theme.wait, "Connecting…") }
+        if builtIn { return (Theme.good, "Ready to install") }
+        return (Theme.bad, "Sideload's connection isn't available")
+    }
+
+    private var readinessLine: some View {
+        HStack(spacing: 8) {
+            Circle().fill(readiness.color).frame(width: 8, height: 8)
+            Text(readiness.text).font(.system(size: 14, weight: .semibold)).foregroundStyle(readiness.color)
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    private var installCard: some View {
+        HomeCard {
+            readinessLine
+            BigButton(title: "Install an app", icon: "arrow.down.to.line") { chooseFile() }
+            Text("Pick an .ipa from Files, or share one to Sideload.")
+                .font(.system(size: 13)).foregroundStyle(Theme.ink2)
+                .frame(maxWidth: .infinity)
+        }
+    }
+
+    private var firstTimeCard: some View {
+        VStack(spacing: 18) {
+            IconTile(image: nil, letter: nil, size: 88, systemImage: "arrow.down.to.line")
+            Text("Install your first app").font(.system(size: 24, weight: .bold)).tracking(-0.4).foregroundStyle(Theme.ink)
+            Text("Choose an .ipa file from Files. Sideload signs it with your Apple ID and puts it on this iPhone.")
+                .font(.system(size: 15.5)).foregroundStyle(Theme.ink2)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+            BigButton(title: "Choose an app file", icon: nil) { chooseFile() }
+                .padding(.top, 8)
+            readinessLine
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 40)
+        .frame(maxWidth: .infinity)
+    }
+
+    /// The chosen app, with its own icon, so it's clear the file was taken.
+    private func pickedCard(_ app: PickedApp) -> some View {
+        VStack(spacing: 18) {
+            IconTile(image: app.icon, letter: app.name.first.map(String.init), size: 88, systemImage: nil)
+                .overlay(alignment: .bottomTrailing) {
+                    Image(systemName: "checkmark")
+                        .font(.system(size: 13, weight: .heavy)).foregroundStyle(.white)
+                        .frame(width: 30, height: 30)
+                        .background(Theme.good, in: Circle())
+                        .overlay(Circle().strokeBorder(Theme.page, lineWidth: 3))
+                        .offset(x: 6, y: 6)
+                        .accessibilityHidden(true)
                 }
-                SmallButton(title: "Turn on now") { Task { await turnOnConnection() } }
-                    .disabled(turningOn)
+            Text(app.name).font(.system(size: 24, weight: .bold)).tracking(-0.4).foregroundStyle(Theme.ink)
+            Text(app.subtitle + ". Ready to sign with your Apple ID and install.")
+                .font(.system(size: 15.5)).foregroundStyle(Theme.ink2)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+            BigButton(title: "Install \(app.name)", icon: nil) {
+                run {
+                    installing = app
+                    install(app.url, what: app.key)
+                }
             }
-        } else {
-            Card {
-                StatusLine(kind: .bad, text: "Sideload's connection isn't available")
-                Text("This copy of Sideload can't use its own connection: Apple only allows it with a paid developer account. On your Mac, put Sideload on this iPhone again, signed in with that Apple ID.")
-                    .font(.system(size: 14.5)).foregroundStyle(Theme.ink2)
-                    .fixedSize(horizontal: false, vertical: true)
+            .padding(.top, 8)
+            Button("Choose a different file") { chooseFile() }
+                .font(.system(size: 15, weight: .semibold)).foregroundStyle(Theme.slate)
+                .frame(minHeight: 44)
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 28)
+        .frame(maxWidth: .infinity)
+    }
+
+    /// Install progress: the app's icon, a bar and the four steps.
+    private var installingCard: some View {
+        let name = installing?.name ?? installerName
+        let step = installProgressStep
+        return VStack(alignment: .leading, spacing: 20) {
+            HomeCard(centered: true) {
+                IconTile(image: installing?.icon ?? AppLibrary.icon(installerName),
+                         letter: name.first.map(String.init), size: 72, systemImage: nil)
+                VStack(spacing: 4) {
+                    Text("Installing \(name)").font(.system(size: 19, weight: .bold)).foregroundStyle(Theme.ink)
+                    Text(installer.status).font(.system(size: 14)).foregroundStyle(Theme.ink2)
+                        .multilineTextAlignment(.center)
+                }
+                ProgressView(value: installer.progress ?? Double(step) / 4)
+                    .tint(Theme.slate)
+                    .scaleEffect(x: 1, y: 2, anchor: .center)
+                HStack {
+                    Text("Step \(min(step + 1, 4)) of 4")
+                    Spacer()
+                    Text("Keep Sideload open")
+                }
+                .font(.system(size: 12.5)).foregroundStyle(Theme.ink3)
             }
+            VStack(alignment: .leading, spacing: 12) {
+                stepRow("Connected to this iPhone", index: 0, current: step)
+                stepRow("Signed in to Apple", index: 1, current: step)
+                stepRow("Signing the app", index: 2, current: step)
+                stepRow("Installing on this iPhone", index: 3, current: step)
+            }
+            .padding(.horizontal, 6)
         }
     }
 
-    private func section<C: View>(_ title: String, @ViewBuilder _ content: () -> C) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text(title).font(.system(size: 14, weight: .semibold)).foregroundStyle(Theme.ink2)
-            content()
+    private var installerName: String {
+        if case .done(let what) = installer.phase { return what }
+        return installing?.key ?? "the app"
+    }
+
+    /// Which of the four steps is under way, from the engine's status.
+    private var installProgressStep: Int {
+        let s = installer.status.lowercased()
+        if (installer.progress ?? 0) > 0.55 { return 3 }
+        if s.contains("certificate") || s.contains("signing the app") { return 2 }
+        if s.contains("signing in") || s.contains("code") { return 1 }
+        return 0
+    }
+
+    private func stepRow(_ title: String, index: Int, current: Int) -> some View {
+        HStack(spacing: 12) {
+            Group {
+                if index < current {
+                    Image(systemName: "checkmark.circle.fill").foregroundStyle(Theme.good)
+                } else if index == current {
+                    ProgressView().tint(Theme.slate)
+                } else {
+                    Image(systemName: "circle").foregroundStyle(Theme.hairline)
+                }
+            }
+            .font(.system(size: 20))
+            .frame(width: 22, height: 22)
+            Text(title)
+                .font(.system(size: 15, weight: index == current ? .semibold : .medium))
+                .foregroundStyle(index < current ? Theme.good : index == current ? Theme.ink : Theme.ink3)
         }
     }
 
-    private func appRow(_ what: String, button: String, action: @escaping () -> Void) -> some View {
-        HStack {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(what).font(.system(size: 16.5, weight: .semibold)).foregroundStyle(Theme.ink)
-                Text(Renewal.line(what) ?? "Not installed with Sideload yet")
-                    .font(.system(size: 13.5)).foregroundStyle(Theme.ink2)
+    /// Done, failed, or something needed: one message at the top, only when there is one.
+    @ViewBuilder private var messages: some View {
+        if case .done(let what) = installer.phase {
+            Notice(good: true, title: "\(AppLibrary.displayName(what)) is installed",
+                   detail: what == "Sideload"
+                       ? "Sideload is renewed."
+                       : "The first time, open Settings › General › VPN & Device Management, tap your Apple ID and Trust.") {
+                installer.reset()
             }
-            Spacer()
-            SmallButton(title: button, action: action)
-                .disabled(busy)
-                .opacity(busy ? 0.45 : 1)
+        } else if case .failed(let message) = installer.phase {
+            Notice(good: false, title: "Not installed", detail: message) { installer.reset() }
+        } else if let hint {
+            VStack(alignment: .leading, spacing: 10) {
+                Notice(good: false, title: "One more step", detail: hint) { self.hint = nil; pending = nil }
+                if let pending {
+                    SmallButton(title: "Try anyway") { self.hint = nil; self.pending = nil; pending() }
+                }
+            }
+        } else if let connectionError, !turningOn {
+            Notice(good: false, title: "Connection", detail: connectionError) { self.connectionError = nil }
+        } else if !builtIn {
+            Notice(good: false, title: "Sideload's connection isn't available",
+                   detail: "This copy of Sideload can't use its own connection: Apple only allows it with a paid developer account. On your Mac, put Sideload on this iPhone again, signed in with that Apple ID.")
+        } else if case .failed(let message) = downloader.state {
+            Notice(good: false, title: "Couldn't get Mailbox", detail: message)
+        }
+    }
+
+    // MARK: Your apps
+
+    private var appsSection: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("YOUR APPS")
+                .font(.system(size: 13, weight: .semibold)).tracking(0.5).foregroundStyle(Theme.ink2)
+                .padding(.leading, 4)
+            VStack(spacing: 0) {
+                ForEach(library, id: \.self) { key in
+                    appRow(key: key, name: AppLibrary.displayName(key), icon: AppLibrary.icon(key), systemImage: nil) {
+                        if let ipa = AppLibrary.url(key) {
+                            run {
+                                installing = PickedApp(url: ipa, key: key, name: AppLibrary.displayName(key),
+                                                       subtitle: "", icon: AppLibrary.icon(key))
+                                install(ipa, what: key)
+                            }
+                        }
+                    }
+                    .contextMenu {
+                        Button("Remove from this list", role: .destructive) { AppLibrary.remove(key); refreshLibrary() }
+                    }
+                    rowDivider
+                }
+                if downloader.hasKey || Renewal.expiry("Mailbox") != nil {
+                    appRow(key: "Mailbox", name: "Mailbox", icon: nil, systemImage: nil) {
+                        installing = PickedApp(url: URL(fileURLWithPath: "/"), key: "Mailbox", name: "Mailbox", subtitle: "", icon: nil)
+                        Task { await installMailbox() }
+                    }
+                    rowDivider
+                }
+                appRow(key: "Sideload", name: "Sideload", icon: nil, systemImage: "arrow.down.to.line") { renewSideload() }
+            }
+            .background(Color.white, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+            .shadow(color: Theme.ink.opacity(0.06), radius: 3, y: 1)
+        }
+    }
+
+    private var rowDivider: some View {
+        Rectangle().fill(Theme.hairline.opacity(0.6)).frame(height: 1).padding(.leading, 76)
+    }
+
+    /// Days left before an app stops opening, as a fraction of its whole time, and in words.
+    private func timeLeft(_ key: String) -> (fraction: Double, text: String, urgent: Bool, expired: Bool)? {
+        guard let expiry = Renewal.expiry(key) else { return nil }
+        let total = Double(Renewal.lifetimeDays(key)) * 24 * 3600
+        let left = expiry.timeIntervalSinceNow
+        let days = Int((left / 86400).rounded(.down))
+        if left <= 0 { return (0, "Expired", true, true) }
+        let text = days < 1 ? "Expires today" : days == 1 ? "Expires tomorrow" : "\(days) days left"
+        return (max(0.03, min(1, left / total)), text, days <= 1, false)
+    }
+
+    private func appRow(key: String, name: String, icon: UIImage?, systemImage: String?, renew: @escaping () -> Void) -> some View {
+        let left = timeLeft(key)
+        let tone = left?.expired == true ? Theme.bad : left?.urgent == true ? Theme.warn : Theme.good
+        return HStack(spacing: 14) {
+            IconTile(image: icon, letter: systemImage == nil ? name.first.map(String.init) : nil, size: 46,
+                     systemImage: systemImage, filled: systemImage != nil)
+            VStack(alignment: .leading, spacing: 6) {
+                Text(name).font(.system(size: 16, weight: .semibold)).foregroundStyle(Theme.ink).lineLimit(1)
+                if let left {
+                    GeometryReader { geo in
+                        ZStack(alignment: .leading) {
+                            Capsule().fill(Theme.track)
+                            Capsule().fill(tone).frame(width: geo.size.width * left.fraction)
+                        }
+                    }
+                    .frame(height: 4)
+                    Text(left.text).font(.system(size: 12.5, weight: left.urgent ? .semibold : .regular))
+                        .foregroundStyle(left.urgent ? tone : Theme.ink2)
+                } else {
+                    Text("Not installed yet").font(.system(size: 12.5)).foregroundStyle(Theme.ink2)
+                }
+            }
+            Spacer(minLength: 8)
+            Button(action: renew) {
+                Text(left == nil ? "Install" : "Renew")
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundStyle(left?.urgent == true ? .white : Theme.slate)
+                    .padding(.horizontal, 14).frame(height: 34)
+                    .background(left?.urgent == true ? Theme.slate : Theme.tint, in: Capsule())
+                    .contentShape(Capsule())
+            }
+            .buttonStyle(.plain)
+            .disabled(busy)
+            .opacity(busy ? 0.45 : 1)
+        }
+        .padding(.horizontal, 16).padding(.vertical, 14)
+    }
+
+    // MARK: Actions on home
+
+    private func chooseFile() {
+        if checkAccount() { choosingIPA = true }
+    }
+
+    /// Reads a chosen app file's name, version and icon, keeps it for renewing, and shows it.
+    private func pick(_ file: URL, fallbackName: String) {
+        let info = AppFile.info(file)
+        let name = (info?.name.isEmpty == false ? info?.name : nil) ?? fallbackName
+        let key = AppLibrary.key(for: name)
+        let kept = AppLibrary.keep(file, as: key, icon: info?.iconData) ?? file
+        refreshLibrary()
+        var parts: [String] = []
+        if let v = info?.version, !v.isEmpty { parts.append("Version \(v)") }
+        if let size = info?.size, size > 0 {
+            parts.append(ByteCountFormatter.string(fromByteCount: size, countStyle: .file))
+        }
+        installer.reset()
+        picked = PickedApp(url: kept, key: key, name: name,
+                           subtitle: parts.isEmpty ? "App file" : parts.joined(separator: " · "),
+                           icon: info?.icon)
+    }
+
+    private func renewSideload() {
+        run {
+            if let ipa = SelfPack.ipa() {
+                installing = PickedApp(url: ipa, key: "Sideload", name: "Sideload", subtitle: "", icon: nil)
+                install(ipa, what: "Sideload")
+            } else {
+                installer.phase = .failed("Couldn't prepare Sideload to renew itself. Renew it from Sideload on your Mac this time.")
+            }
         }
     }
 
@@ -484,57 +694,57 @@ struct PhoneView: View {
 
     private var initial: String { appleID.first.map { String($0).uppercased() } ?? "?" }
 
-    /// The Apple ID on the home screen: a drop-down of the Apple IDs saved on this iPhone.
-    /// Picking one switches to it; nothing here can change a saved password by accident.
-    @ViewBuilder private var accountPicker: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text("Apple ID").font(.system(size: 14, weight: .semibold)).foregroundStyle(Theme.ink2)
-            if appleID.contains("@") {
-                Menu {
-                    Section {
-                        ForEach(savedAccounts, id: \.self) { account in
-                            Button { if account != appleID { switchTo(account) } } label: {
-                                if account == appleID { Label(account, systemImage: "checkmark") } else { Text(account) }
-                            }
+    /// Top right: your Apple ID as a round button. It opens a drop-down of the Apple IDs saved
+    /// on this iPhone; picking one switches to it. Nothing here can change a saved password.
+    @ViewBuilder private var accountButton: some View {
+        if appleID.contains("@") {
+            Menu {
+                Section(signedIn ? "Signed in" : "Password needed") {
+                    ForEach(savedAccounts, id: \.self) { account in
+                        Button { if account != appleID { switchTo(account) } } label: {
+                            if account == appleID { Label(account, systemImage: "checkmark") } else { Text(account) }
                         }
                     }
-                    Section {
-                        Button { openAccount(passwordOnly: false) } label: { Label("Add an Apple ID…", systemImage: "plus") }
-                    }
-                    Section {
-                        Button(role: .destructive) { confirmingRemove = true } label: {
-                            Label("Remove this Apple ID…", systemImage: "trash")
-                        }
-                    }
-                } label: {
-                    HStack(spacing: 12) {
-                        avatar(size: 36)
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(appleID).font(.system(size: 16, weight: .semibold)).foregroundStyle(Theme.ink)
-                                .lineLimit(1).truncationMode(.middle)
-                            Text(signedIn ? "Password saved\(paidAccount ? " · Paid developer account" : "")" : "Password needed to install")
-                                .font(.system(size: 13, weight: .medium))
-                                .foregroundStyle(signedIn ? Theme.good : Theme.bad)
-                                .lineLimit(1)
-                        }
-                        Spacer(minLength: 0)
-                        Image(systemName: "chevron.up.chevron.down")
-                            .font(.system(size: 14, weight: .semibold)).foregroundStyle(Theme.ink2)
-                    }
-                    .padding(.horizontal, 14).frame(minHeight: 60)
-                    .background(Color.white, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-                    .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Theme.hairline))
-                    .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Apple ID: \(appleID)")
-                .accessibilityHint("Choose a saved Apple ID or add one")
-                if !signedIn {
-                    SmallButton(title: "Enter password for this Apple ID") { openAccount(passwordOnly: true) }
+                Section {
+                    if !signedIn {
+                        Button { openAccount(passwordOnly: true) } label: { Label("Enter password…", systemImage: "key") }
+                    }
+                    Button { openAccount(passwordOnly: false) } label: { Label("Add an Apple ID…", systemImage: "plus") }
                 }
-            } else {
-                SecondaryButton(title: "Sign in with an Apple ID") { openAccount(passwordOnly: false) }
+                Section {
+                    Button { renewSideload() } label: { Label("Renew Sideload", systemImage: "arrow.clockwise") }
+                    Button {
+                        installer.reset()
+                        step = paired ? afterPairing : .pair
+                        setupDone = false
+                    } label: { Label("Show setup steps again", systemImage: "list.number") }
+                }
+                Section {
+                    Button(role: .destructive) { confirmingRemove = true } label: {
+                        Label("Remove this Apple ID…", systemImage: "trash")
+                    }
+                }
+            } label: {
+                HStack(spacing: 6) {
+                    avatar(size: 32)
+                    Image(systemName: "chevron.up.chevron.down")
+                        .font(.system(size: 11, weight: .bold)).foregroundStyle(Theme.ink2)
+                }
+                .padding(.leading, 4).padding(.trailing, 10)
+                .frame(height: 40)
+                .background(Color.white, in: Capsule())
+                .shadow(color: Theme.ink.opacity(0.08), radius: 2, y: 1)
+                .overlay(alignment: .topTrailing) {
+                    if !signedIn { Circle().fill(Theme.bad).frame(width: 10, height: 10).offset(x: 1, y: -1) }
+                }
+                .contentShape(Capsule())
             }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Apple ID: \(appleID)")
+            .accessibilityHint("Choose a saved Apple ID or add one")
+        } else {
+            SmallButton(title: "Sign in") { openAccount(passwordOnly: false) }
         }
     }
 
@@ -806,12 +1016,12 @@ struct PhoneView: View {
             if setupDone { Task { await installMailbox() } }
         } else if url.pathExtension.lowercased() == "ipa" {
             // An app file shared to Sideload ("Open in Sideload" from Files, Safari or Mail).
-            let name = url.deletingPathExtension().lastPathComponent
             let scoped = url.startAccessingSecurityScopedResource()
-            let kept = AppLibrary.keep(url, as: name) ?? url
+            let copy = FileManager.default.temporaryDirectory.appendingPathComponent(url.lastPathComponent)
+            try? FileManager.default.removeItem(at: copy)
+            try? FileManager.default.copyItem(at: url, to: copy)
             if scoped { url.stopAccessingSecurityScopedResource() }
-            refreshLibrary()
-            run { install(kept, what: name) }
+            pick(copy, fallbackName: url.deletingPathExtension().lastPathComponent)
         }
     }
 
