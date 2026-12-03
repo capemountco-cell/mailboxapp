@@ -91,15 +91,22 @@ private final class CallbackBox {
 }
 
 /// The two things the iPhone needs before Sideload can install: the pairing file the Mac version
-/// placed inside this app, and LocalDevVPN connected.
+/// placed inside this app, and the connection on.
 enum Setup {
     private static var documents: URL { FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0] }
     private static var saved: URL { documents.appendingPathComponent("pairing.plist") }
 
     /// The pairing file: the one imported by hand, else the one the Mac put inside the app.
+    /// The one the Mac placed in the app is copied to Documents the first time, so it survives
+    /// an update of Sideload from an app file (which has no pairing file inside).
     static var pairingURL: URL? {
-        if FileManager.default.fileExists(atPath: saved.path) { return saved }
-        return Bundle.main.url(forResource: "pairing", withExtension: "plist")
+        if let bundled = Bundle.main.url(forResource: "pairing", withExtension: "plist") {
+            // A newer pairing from the Mac (Put Sideload on iPhone again) replaces the kept copy.
+            if let new = try? Data(contentsOf: bundled), (try? Data(contentsOf: saved)) != new {
+                try? new.write(to: saved, options: .atomic)
+            }
+        }
+        return FileManager.default.fileExists(atPath: saved.path) ? saved : nil
     }
 
     /// A pairing file chosen in Files (for people who set up another way).
@@ -111,7 +118,7 @@ enum Setup {
         return (try? data.write(to: saved, options: .atomic)) != nil
     }
 
-    /// Is LocalDevVPN on? Its loopback address answers on the iPhone's lockdown port when it is.
+    /// Is the connection on? Its loopback address answers on the iPhone's lockdown port when it is.
     static func vpnConnected() async -> Bool {
         await withCheckedContinuation { continuation in
             let connection = NWConnection(host: "10.7.0.1", port: 62078, using: .tcp)
@@ -336,7 +343,7 @@ enum SigningProfile {
     }
 }
 
-/// Sideload's own connection to this iPhone, used instead of LocalDevVPN. Apple only allows it
+/// Sideload's own connection to this iPhone, Apple only allows it
 /// when Sideload was signed with a paid developer account; the engine then includes it.
 @MainActor
 final class BuiltInConnection: ObservableObject {
