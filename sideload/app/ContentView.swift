@@ -2,45 +2,57 @@ import AppKit
 import SwiftUI
 import UniformTypeIdentifiers
 
-/// One window: your Apple ID, the Mailbox file, and one button.
+/// One window, in the same look as Sideload for iPhone: your Apple ID as a drop-down, the
+/// chosen app with its own icon, one big Install button, and Sideload for iPhone below.
 struct ContentView: View {
     @StateObject private var installer = Installer()
     @StateObject private var downloader = IPADownloader()
     @AppStorage("appleID") private var appleID = ""
+    /// Every Apple ID saved on this Mac (passwords in the Keychain), one per line.
+    @AppStorage("accounts") private var accountsList = ""
     @State private var password = ""
     @State private var ipa: URL? = IPAFinder.newestInDownloads()
+    @State private var info: MacAppInfo? = nil
     @State private var code = ""
     @State private var dropping = false
+    @State private var addingAccount = false
+    @State private var confirmingRemove = false
+    @State private var draftEmail = ""
+    @State private var draftPassword = ""
+    @State private var accountError: String? = nil
+    /// An Apple ID with its password is saved: the fields give way to the drop-down.
+    @State private var accountSaved = false
 
-    private let ink = Color(red: 0.067, green: 0.086, blue: 0.09)
-    private let muted = Color(red: 0.36, green: 0.40, blue: 0.41)
-
-    private var canInstall: Bool {
-        appleID.contains("@") && !password.isEmpty && ipa != nil && installer.phase != .working
+    private var signedIn: Bool { appleID.contains("@") && !password.isEmpty }
+    private var working: Bool { installer.phase == .working }
+    private var canInstall: Bool { signedIn && ipa != nil && !working }
+    private var appName: String {
+        if let name = info?.name, !name.isEmpty { return name }
+        return ipa?.deletingPathExtension().lastPathComponent ?? "app"
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
             header
-            steps
-            fileRow
-            installButton
-            result
-            phoneAppRow
-            Text("Your Apple ID is only sent to Apple. A free Apple ID works; apps last 7 days, so open Sideload again each week to renew.")
-                .font(.system(size: 11.5))
-                .foregroundStyle(muted)
+            if !accountSaved { signInCard }
+            messages
+            if working { progressCard } else { appCard }
+            phoneAppCard
+            Text("Your Apple ID is only sent to Apple. Plug in your iPhone with a cable the first time; after that Wi-Fi works.")
+                .font(.system(size: 11.5)).foregroundStyle(MacTheme.ink3)
                 .fixedSize(horizontal: false, vertical: true)
         }
-        .padding(.horizontal, 28)
-        .padding(.top, 34)
-        .padding(.bottom, 24)
-        .background(Color(red: 0.965, green: 0.96, blue: 0.95))
+        .padding(.horizontal, 24)
+        .padding(.top, 30)
+        .padding(.bottom, 22)
+        .background(MacTheme.page)
         .onAppear {
-            if !appleID.isEmpty, let saved = PasswordStore.load(appleID) { password = saved }
+            if !appleID.isEmpty, let saved = PasswordStore.load(appleID) { password = saved; remember(appleID); accountSaved = true }
+            readInfo()
             // Opened before from the Mailbox page: fetch the newest iPhone app again.
             if downloader.hasKey { Task { await getLatest() } }
         }
+        .onChange(of: ipa) { _, _ in readInfo() }
         .onOpenURL { url in
             if downloader.handle(url) { Task { await getLatest() } }
         }
@@ -56,170 +68,267 @@ struct ContentView: View {
                                     set: { _ in })) {
             codeSheet
         }
-    }
-
-    private var header: some View {
-        HStack(spacing: 14) {
-            Image(nsImage: NSApp.applicationIconImage)
-                .resizable()
-                .frame(width: 52, height: 52)
-            VStack(alignment: .leading, spacing: 2) {
-                Text("Sideload").font(.system(size: 24, weight: .bold)).foregroundStyle(ink)
-                Text("Put Mailbox on your iPhone").font(.system(size: 14)).foregroundStyle(muted)
-            }
+        .sheet(isPresented: $addingAccount) { accountSheet }
+        .confirmationDialog("Remove \(appleID) from this Mac?", isPresented: $confirmingRemove) {
+            Button("Remove", role: .destructive) { removeAccount() }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("Its saved password is deleted. Apps already installed keep working until they expire.")
         }
     }
 
-    private var steps: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Label("Plug in your iPhone with a cable and unlock it.", systemImage: "cable.connector")
-                .font(.system(size: 13.5))
-                .foregroundStyle(ink)
+    // MARK: Header and Apple ID
+
+    private var header: some View {
+        HStack(spacing: 12) {
+            Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 40, height: 40)
+            VStack(alignment: .leading, spacing: 1) {
+                Text("Sideload").font(.system(size: 24, weight: .bold)).foregroundStyle(MacTheme.ink)
+                Text("Install apps on your iPhone").font(.system(size: 13)).foregroundStyle(MacTheme.ink2)
+            }
+            Spacer()
+            if accountSaved { accountMenu }
+        }
+    }
+
+    private var savedAccounts: [String] {
+        var list = accountsList.split(separator: "\n").map(String.init).filter { $0.contains("@") }
+        if appleID.contains("@") { list.removeAll { $0 == appleID }; list.insert(appleID, at: 0) }
+        return list
+    }
+
+    private func remember(_ account: String) {
+        var list = accountsList.split(separator: "\n").map(String.init)
+        if !list.contains(account) { list.append(account) }
+        accountsList = list.joined(separator: "\n")
+    }
+
+    /// Your Apple ID: a drop-down of the saved ones. Nothing here edits a saved password.
+    private var accountMenu: some View {
+        Menu {
+            Section("Signed in") {
+                ForEach(savedAccounts, id: \.self) { account in
+                    Button {
+                        appleID = account
+                        password = PasswordStore.load(account) ?? ""
+                    } label: {
+                        if account == appleID { Label(account, systemImage: "checkmark") } else { Text(account) }
+                    }
+                }
+            }
+            Button("Add an Apple ID…") { draftEmail = ""; draftPassword = ""; accountError = nil; addingAccount = true }
+            Divider()
+            Button("Remove this Apple ID…", role: .destructive) { confirmingRemove = true }
+        } label: {
+            HStack(spacing: 6) {
+                Text(appleID.first.map { String($0).uppercased() } ?? "?")
+                    .font(.system(size: 13, weight: .semibold)).foregroundStyle(.white)
+                    .frame(width: 26, height: 26).background(MacTheme.slate, in: Circle())
+                Text(appleID).font(.system(size: 12.5, weight: .medium)).foregroundStyle(MacTheme.ink)
+                    .lineLimit(1).truncationMode(.middle).frame(maxWidth: 140)
+            }
+        }
+        .menuStyle(.borderlessButton)
+        .fixedSize()
+        .help("Choose a saved Apple ID or add one")
+    }
+
+    /// The first time (or with no saved password): the Apple ID fields, once.
+    private var signInCard: some View {
+        MacCard {
+            Text("Sign in with an Apple ID").font(.system(size: 15, weight: .semibold)).foregroundStyle(MacTheme.ink)
             VStack(spacing: 8) {
-                TextField("Apple ID email", text: $appleID)
-                    .textContentType(.username)
-                SecureField("Apple ID password", text: $password)
-                    .textContentType(.password)
+                TextField("Apple ID email", text: $appleID).textContentType(.username)
+                SecureField("Apple ID password", text: $password).textContentType(.password)
             }
             .textFieldStyle(.roundedBorder)
             .controlSize(.large)
-            .disabled(installer.phase == .working)
-            Text("Note: any Apple ID works. It doesn't have to be the one you use on your Mac or iPhone.")
-                .font(.system(size: 11.5))
-                .foregroundStyle(muted)
-                .fixedSize(horizontal: false, vertical: true)
+            Text("Any Apple ID works. It's saved on this Mac, so you only enter it once.")
+                .font(.system(size: 11.5)).foregroundStyle(MacTheme.ink2)
         }
     }
 
-    private var fileRow: some View {
-        HStack(spacing: 10) {
-            Image(systemName: "doc.fill").foregroundStyle(muted)
-            if downloader.state == .downloading {
-                ProgressView().controlSize(.small)
-                Text("Getting the newest iPhone app…").font(.system(size: 12.5)).foregroundStyle(muted)
-                Spacer()
-            } else if case .failed(let message) = downloader.state, ipa == nil {
-                Text(message).font(.system(size: 12.5)).foregroundStyle(muted)
-                    .fixedSize(horizontal: false, vertical: true)
-                Spacer()
-                Button("Try again") { Task { await getLatest() } }.font(.system(size: 13))
-            } else if let ipa, downloader.state == .ready {
-                Text("Mailbox for iPhone · newest version").font(.system(size: 13, weight: .medium)).foregroundStyle(ink).lineLimit(1)
-                Spacer()
-                Button("Change…") { chooseFile() }.buttonStyle(.link).font(.system(size: 13))
-                    .help(ipa.path)
-            } else if let ipa {
-                Text(ipa.lastPathComponent).font(.system(size: 13, weight: .medium)).foregroundStyle(ink).lineLimit(1)
-                Spacer()
-                Button("Change…") { chooseFile() }.buttonStyle(.link).font(.system(size: 13))
+    // MARK: The app to install
+
+    private var appCard: some View {
+        MacCard {
+            HStack(spacing: 14) {
+                if ipa != nil {
+                    MacIconTile(image: info?.icon, letter: appName.first.map(String.init), size: 56)
+                        .overlay(alignment: .bottomTrailing) {
+                            Image(systemName: "checkmark")
+                                .font(.system(size: 10, weight: .heavy)).foregroundStyle(.white)
+                                .frame(width: 20, height: 20)
+                                .background(MacTheme.good, in: Circle())
+                                .overlay(Circle().strokeBorder(.white, lineWidth: 2))
+                                .offset(x: 4, y: 4)
+                        }
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(appName).font(.system(size: 16, weight: .semibold)).foregroundStyle(MacTheme.ink).lineLimit(1)
+                        Text(downloader.state == .ready ? "Newest version" : info?.subtitle ?? "App file")
+                            .font(.system(size: 12.5)).foregroundStyle(MacTheme.ink2)
+                    }
+                    Spacer()
+                    Button("Change…") { chooseFile() }.buttonStyle(.link).font(.system(size: 13))
+                } else if downloader.state == .downloading {
+                    MacIconTile(image: nil, letter: nil, size: 56)
+                    ProgressView().controlSize(.small)
+                    Text("Getting the newest app…").font(.system(size: 13)).foregroundStyle(MacTheme.ink2)
+                    Spacer()
+                } else {
+                    MacIconTile(image: nil, letter: nil, size: 56)
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text("Choose an app file").font(.system(size: 15, weight: .semibold)).foregroundStyle(MacTheme.ink)
+                        Text("Drop an .ipa here, or press Choose.").font(.system(size: 12.5)).foregroundStyle(MacTheme.ink2)
+                    }
+                    Spacer()
+                    Button("Choose…") { chooseFile() }
+                }
+            }
+            MacBigButton(title: ipa == nil ? "Install" : "Install \(appName)", enabled: canInstall) {
+                guard let ipa else { return }
+                saveAccount()
+                installer.install(ipa: ipa, appleID: appleID, password: password)
+            }
+            .keyboardShortcut(.defaultAction)
+            HStack(spacing: 6) {
+                Image(systemName: "cable.connector").font(.system(size: 12))
+                Text("Plug in your iPhone and unlock it.").font(.system(size: 12))
+            }
+            .foregroundStyle(MacTheme.ink2)
+        }
+        .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous)
+            .strokeBorder(MacTheme.slate.opacity(dropping ? 0.6 : 0), lineWidth: 2))
+    }
+
+    private var progressCard: some View {
+        MacCard(centered: true) {
+            if installer.installingPhoneApp {
+                MacIconTile(image: nil, letter: nil, size: 60, systemImage: "arrow.down.to.line", filled: true)
             } else {
-                Text("Press Open in Sideload on your Mailbox page, or drop Mailbox.ipa here.")
-                    .font(.system(size: 12.5)).foregroundStyle(muted)
-                    .fixedSize(horizontal: false, vertical: true)
-                Spacer()
-                Button("Choose…") { chooseFile() }.font(.system(size: 13))
+                MacIconTile(image: info?.icon, letter: appName.first.map(String.init), size: 60)
             }
+            VStack(spacing: 3) {
+                Text("Installing \(installer.installingPhoneApp ? "Sideload" : appName)")
+                    .font(.system(size: 16, weight: .bold)).foregroundStyle(MacTheme.ink)
+                Text(installer.status).font(.system(size: 12.5)).foregroundStyle(MacTheme.ink2)
+                    .multilineTextAlignment(.center)
+            }
+            if let p = installer.progress { ProgressView(value: p).tint(MacTheme.slate) }
+            else { ProgressView().progressViewStyle(.linear).tint(MacTheme.slate) }
+            Text("Keep your iPhone connected and unlocked.").font(.system(size: 11.5)).foregroundStyle(MacTheme.ink3)
         }
-        .padding(12)
-        .background(RoundedRectangle(cornerRadius: 9).fill(dropping ? Color.black.opacity(0.06) : Color.white))
-        .overlay(RoundedRectangle(cornerRadius: 9).strokeBorder(Color.black.opacity(0.1)))
     }
 
-    private var installButton: some View {
-        Button {
-            guard let ipa else { return }
-            PasswordStore.save(password, for: appleID)
-            installer.install(ipa: ipa, appleID: appleID, password: password)
-        } label: {
-            HStack(spacing: 10) {
-                if installer.phase == .working { ProgressView().controlSize(.small).tint(.white) }
-                Text(installer.phase == .working ? "Installing…" : "Install Mailbox")
-                    .font(.system(size: 15, weight: .semibold))
-            }
-            .foregroundStyle(.white)
-            .frame(maxWidth: .infinity, minHeight: 46)
-            .background(RoundedRectangle(cornerRadius: 10).fill(ink.opacity(canInstall || installer.phase == .working ? 1 : 0.35)))
-        }
-        .buttonStyle(.plain)
-        .disabled(!canInstall)
-        .keyboardShortcut(.defaultAction)
-    }
+    // MARK: Sideload for iPhone
 
-    /// Sideload for iPhone, bundled inside this app: installs and renews Mailbox from the iPhone.
+    /// Sideload for iPhone, bundled inside this app.
     private var phoneApp: URL? { Bundle.main.url(forResource: "Sideload-iPhone", withExtension: "ipa") }
 
-    @ViewBuilder private var phoneAppRow: some View {
+    @ViewBuilder private var phoneAppCard: some View {
         if let phoneApp {
-            HStack(spacing: 12) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("No Mac next time").font(.system(size: 13.5, weight: .semibold)).foregroundStyle(ink)
-                    Text("Put Sideload on your iPhone to install and renew Mailbox from the phone itself.")
-                        .font(.system(size: 12)).foregroundStyle(muted)
-                        .fixedSize(horizontal: false, vertical: true)
+            MacCard {
+                HStack(spacing: 14) {
+                    MacIconTile(image: nil, letter: nil, size: 44, systemImage: "iphone", filled: true)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Sideload on iPhone").font(.system(size: 14, weight: .semibold)).foregroundStyle(MacTheme.ink)
+                        Text("Install and renew apps from the iPhone itself.")
+                            .font(.system(size: 12)).foregroundStyle(MacTheme.ink2)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    Spacer(minLength: 8)
+                    Button("Put on iPhone") {
+                        saveAccount()
+                        installer.install(ipa: phoneApp, appleID: appleID, password: password, phoneApp: true)
+                    }
+                    .controlSize(.large)
+                    .disabled(!signedIn || working)
                 }
-                Spacer(minLength: 8)
-                Button("Put Sideload on iPhone") {
-                    PasswordStore.save(password, for: appleID)
-                    installer.install(ipa: phoneApp, appleID: appleID, password: password, phoneApp: true)
-                }
-                .font(.system(size: 13, weight: .semibold))
-                .disabled(!appleID.contains("@") || password.isEmpty || installer.phase == .working)
             }
-            .padding(12)
-            .background(RoundedRectangle(cornerRadius: 9).fill(Color.white))
-            .overlay(RoundedRectangle(cornerRadius: 9).strokeBorder(Color.black.opacity(0.1)))
         }
     }
 
-    @ViewBuilder private var result: some View {
+    // MARK: Messages
+
+    @ViewBuilder private var messages: some View {
         switch installer.phase {
-        case .working:
-            VStack(alignment: .leading, spacing: 6) {
-                if let p = installer.progress { ProgressView(value: p) } else { ProgressView().progressViewStyle(.linear) }
-                Text(installer.status).font(.system(size: 12.5)).foregroundStyle(muted)
-            }
         case .done where installer.installingPhoneApp:
-            notice(good: true,
-                   title: "Sideload is on your iPhone",
+            notice(good: true, title: "Sideload is on your iPhone",
                    detail: "On the iPhone: trust your Apple ID in Settings → General → VPN & Device Management, then open Sideload. It walks you through the rest.")
         case .done:
-            notice(good: true,
-                   title: "Mailbox is on your iPhone",
-                   detail: "On the iPhone, open Settings → General → VPN & Device Management, tap your Apple ID and Trust. If it asks, turn on Developer Mode in Settings → Privacy & Security. Next week, renew over Wi-Fi: no cable needed.")
+            notice(good: true, title: "\(appName) is on your iPhone",
+                   detail: "The first time, open Settings → General → VPN & Device Management on the iPhone, tap your Apple ID and Trust.")
         case .failed(let message):
             notice(good: false, title: "Not installed", detail: message)
         default:
-            EmptyView()
+            if case .failed(let message) = downloader.state, ipa == nil {
+                notice(good: false, title: "Couldn't get the app", detail: message)
+            }
         }
     }
 
-    /// The whole block takes the colour, as in Mailbox: green when it worked, red when it didn't.
     private func notice(good: Bool, title: String, detail: String) -> some View {
-        let fill = good ? Color(red: 0.882, green: 0.937, blue: 0.890) : Color(red: 0.976, green: 0.894, blue: 0.882)
-        let edge = good ? Color(red: 0.78, green: 0.871, blue: 0.80) : Color(red: 0.941, green: 0.788, blue: 0.765)
-        let tone = good ? Color(red: 0.18, green: 0.353, blue: 0.204) : Color(red: 0.549, green: 0.165, blue: 0.122)
+        let tone = good ? MacTheme.good : MacTheme.bad
         return HStack(alignment: .top, spacing: 10) {
-            Image(systemName: good ? "checkmark.circle" : "exclamationmark.circle").font(.system(size: 17, weight: .medium))
+            Image(systemName: good ? "checkmark.circle.fill" : "exclamationmark.circle.fill").font(.system(size: 16))
             VStack(alignment: .leading, spacing: 3) {
-                Text(title).font(.system(size: 14, weight: .semibold))
-                Text(detail).font(.system(size: 12.5)).fixedSize(horizontal: false, vertical: true)
+                Text(title).font(.system(size: 13.5, weight: .semibold))
+                Text(detail).font(.system(size: 12.5)).foregroundStyle(MacTheme.ink2)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 0)
             Button { installer.reset() } label: { Image(systemName: "xmark").font(.system(size: 11, weight: .bold)) }
-                .buttonStyle(.plain)
+                .buttonStyle(.plain).foregroundStyle(MacTheme.ink3)
                 .accessibilityLabel("Dismiss")
         }
         .foregroundStyle(tone)
-        .padding(12)
-        .background(RoundedRectangle(cornerRadius: 9).fill(fill))
-        .overlay(RoundedRectangle(cornerRadius: 9).strokeBorder(edge))
+        .padding(14)
+        .background(Color.white, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(tone.opacity(0.3)))
+    }
+
+    // MARK: Sheets
+
+    private var accountSheet: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text("Add an Apple ID").font(.system(size: 18, weight: .bold))
+            Text("You stay signed in as \(appleID) until this one is saved. Both stay saved on this Mac.")
+                .font(.system(size: 12.5)).foregroundStyle(MacTheme.ink2)
+                .fixedSize(horizontal: false, vertical: true)
+            VStack(spacing: 8) {
+                TextField("Apple ID email", text: $draftEmail).textContentType(.username)
+                SecureField("Password", text: $draftPassword).textContentType(.password)
+            }
+            .textFieldStyle(.roundedBorder).controlSize(.large)
+            if let accountError {
+                Text(accountError).font(.system(size: 12.5, weight: .semibold)).foregroundStyle(MacTheme.bad)
+            }
+            HStack {
+                Spacer()
+                Button("Cancel") { addingAccount = false }
+                Button("Sign in and switch") {
+                    let email = draftEmail.trimmingCharacters(in: .whitespaces)
+                    guard email.contains("@") else { accountError = "Enter the Apple ID email."; return }
+                    guard !draftPassword.isEmpty else { accountError = "Enter the password."; return }
+                    PasswordStore.save(draftPassword, for: email)
+                    remember(email)
+                    appleID = email
+                    password = draftPassword
+                    accountSaved = true
+                    addingAccount = false
+                }
+                .keyboardShortcut(.defaultAction)
+            }
+        }
+        .padding(24)
+        .frame(width: 380)
     }
 
     private var codeSheet: some View {
         VStack(alignment: .leading, spacing: 14) {
             Text("Enter the code from Apple").font(.system(size: 18, weight: .bold))
             if case .needsCode(let to) = installer.phase {
-                Text("Apple sent a 6-digit code to \(to).").font(.system(size: 13)).foregroundStyle(muted)
+                Text("Apple sent a 6-digit code to \(to).").font(.system(size: 13)).foregroundStyle(MacTheme.ink2)
             }
             TextField("123456", text: $code)
                 .textFieldStyle(.roundedBorder)
@@ -237,6 +346,36 @@ struct ContentView: View {
         }
         .padding(24)
         .frame(width: 360)
+    }
+
+    // MARK: Doing things
+
+    private func readInfo() {
+        guard let ipa else { info = nil; return }
+        Task.detached(priority: .userInitiated) {
+            let read = MacAppInfo.read(ipa)
+            await MainActor.run { if self.ipa == ipa { info = read } }
+        }
+    }
+
+    private func saveAccount() {
+        PasswordStore.save(password, for: appleID)
+        remember(appleID)
+        accountSaved = true
+    }
+
+    private func removeAccount() {
+        let current = appleID
+        PasswordStore.delete(current)
+        accountsList = accountsList.split(separator: "\n").map(String.init).filter { $0 != current }.joined(separator: "\n")
+        if let next = savedAccounts.first(where: { $0 != current }) {
+            appleID = next
+            password = PasswordStore.load(next) ?? ""
+        } else {
+            appleID = ""
+            password = ""
+            accountSaved = false
+        }
     }
 
     private func submitCode() {
