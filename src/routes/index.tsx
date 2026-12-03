@@ -611,29 +611,18 @@ function PhoneRow({
 /* ---------- sections ---------- */
 
 function Hero() {
-  const deal = useDeal();
   return (
     // The sky runs up under the sticky header so the top of the page is one band of colour.
     <section className={`-mt-[84px] pt-[84px] ${NIGHT}`}>
       <div className="mx-auto flex max-w-[1240px] flex-col px-5 sm:px-6">
         <div className="flex flex-wrap items-end justify-between gap-x-10 gap-y-8 pb-12 pt-10 text-white sm:pb-16 sm:pt-24">
           <div className="flex min-w-0 max-w-[640px] flex-[1_1_440px] flex-col gap-[22px]">
-            {deal ? (
-              <a
-                href="#pricing"
-                className="inline-flex min-h-8 flex-wrap items-center gap-x-2 self-start rounded-[4px] border border-white/30 bg-white/[0.08] px-3 py-1 text-[13.5px] font-medium hover:bg-white/15"
-              >
-                <span className="rounded-[3px] bg-white px-1.5 text-[11.5px] font-bold uppercase tracking-wide text-[#111617]">Cyber deal</span>
-                {deal.percent}% off for the first 10 · code {deal.code} · {deal.left} left →
-              </a>
-            ) : (
-              <a
-                href="#features"
-                className="inline-flex h-8 items-center self-start rounded-[4px] border border-white/20 px-3 text-[13.5px] font-medium hover:bg-white/10"
-              >
-                New · Send later is here →
-              </a>
-            )}
+            <a
+              href="#features"
+              className="inline-flex h-8 items-center self-start rounded-[4px] border border-white/20 px-3 text-[13.5px] font-medium hover:bg-white/10"
+            >
+              New · Send later is here →
+            </a>
             <h1 className="font-display text-[clamp(40px,5vw,66px)] font-medium leading-[1.04] tracking-[-0.035em]">
               Your inbox, sorted before you open it
             </h1>
@@ -645,7 +634,7 @@ function Hero() {
             </p>
             <div className="grid grid-cols-1 gap-2.5 sm:flex sm:flex-wrap">
               <a
-                href="#pricing"
+                href="#download"
                 className="inline-flex h-[52px] items-center justify-center rounded-md bg-white px-6 text-base font-medium text-[#111617] hover:bg-white/90"
               >
                 Get Mailbox free
@@ -793,10 +782,10 @@ function Features() {
             it learns from you.
           </p>
           <a
-            href="#pricing"
+            href="#download"
             className="inline-flex h-12 items-center self-start rounded-md bg-[#111617] px-5 text-[15px] font-medium text-white hover:bg-[#263032]"
           >
-            See plans
+            Download
           </a>
         </div>
       </div>
@@ -1120,14 +1109,14 @@ function PrivacyBand() {
         <path d="M6 18L18 6" />
       </svg>,
       "No ads, no selling",
-      "You pay for the app, so your data isn’t the product.",
+      "Your data is never the product.",
     ],
   ];
   const facts = [
     ["0", "emails stored on our servers"],
-    ["30", "free summaries every month"],
-    ["3 days", "free Premium trial"],
-    ["6", "background themes with Premium"],
+    ["Free", "every feature included"],
+    ["2", "apps, iPhone and Mac"],
+    ["6", "background themes"],
   ];
   return (
     <section id="privacy" className="scroll-mt-6 bg-[#111617] text-white">
@@ -1172,209 +1161,67 @@ function PrivacyBand() {
   );
 }
 
-function PlanCard({
-  name,
-  blurb,
-  price,
-  unit,
+function DownloadOption({
+  title,
+  detail,
+  icon,
   cta,
   href,
-  note,
-  dealLabel,
-  features,
-  featured,
 }: {
-  name: string;
-  blurb: string;
-  price: string;
-  unit: string;
+  title: string;
+  detail: string;
+  icon: string;
   cta: string;
-  /** Free downloads the Mac app; paid plans open Stripe checkout. */
   href: string;
-  /** A small line under the button. */
-  note?: string;
-  /** "50% off" while the launch deal is on. */
-  dealLabel?: string;
-  features: string[];
-  featured?: boolean;
 }) {
   return (
-    <div
-      className={`overflow-hidden rounded-[14px] border ${featured ? "border-[#111617] bg-white shadow-[0_30px_80px_-24px_rgba(10,40,90,0.22)]" : "border-[#E4E6E6] bg-white"}`}
-    >
-      <div
-        className="flex flex-col gap-1 px-[22px] pb-0 pt-5"
+    <div className={`flex flex-col gap-5 rounded-[14px] p-6 sm:p-7 ${GLASS}`}>
+      <div className="flex items-center gap-3">
+        <span className="flex h-11 w-11 items-center justify-center rounded-[10px] bg-[#4A5560]/[0.08] text-[#4A5560]">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+            <path d={icon} />
+          </svg>
+        </span>
+        <span className="text-lg font-medium">{title}</span>
+      </div>
+      <p className="text-[14.5px] leading-snug text-[#4A5557]">{detail}</p>
+      <a
+        href={href}
+        className="mt-auto flex h-11 items-center justify-center rounded-[10px] bg-[#111617] text-[14.5px] font-medium text-white hover:bg-[#263032]"
       >
-        <span className="text-lg font-medium">{name}</span>
-        <p className="text-[14.5px] leading-snug text-[#4A5557] md:min-h-[2.75em]">{blurb}</p>
-      </div>
-      <div className="flex flex-col gap-4 px-[22px] pb-6 pt-4">
-        <div className="flex flex-col gap-3">
-          <span className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
-            <span className="font-display text-[34px] font-medium leading-none">
-              {price}
-              <span className="text-sm font-normal text-[#4A5557]"> {unit}</span>
-            </span>
-            {dealLabel && (
-              <span className="rounded-full bg-[#111617] px-2 py-0.5 text-[11.5px] font-semibold text-white">{dealLabel}</span>
-            )}
-          </span>
-          <a
-            href={href}
-            className="flex h-11 items-center justify-center rounded-[10px] bg-[#111617] text-[14.5px] font-medium text-white hover:bg-[#263032]"
-          >
-            {cta}
-          </a>
-          {note && <p className="text-center text-[12px] leading-snug text-[#4A5557]">{note}</p>}
-        </div>
-        <ul className="flex flex-col gap-2.5 border-t border-[#111617]/[0.06] pt-4 text-[14.5px]">
-          {features.map((f) => (
-            <li key={f} className="flex gap-2.5">
-              <svg
-                aria-hidden
-                width="18"
-                height="18"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="#2E6B6A"
-                strokeWidth="2.6"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                className="mt-0.5 shrink-0"
-              >
-                <path d="M5 12l5 5L20 7" />
-              </svg>
-              {f}
-            </li>
-          ))}
-        </ul>
-      </div>
+        {cta}
+      </a>
     </div>
   );
 }
 
-function Pricing() {
-  const [yearly, setYearly] = useState(true);
-  const deal = useDeal();
-  const dealLabel = deal ? `${deal.percent}% off first payment` : undefined;
+function GetMailbox() {
   return (
     <section
-      id="pricing"
+      id="download"
       className="mx-auto flex max-w-[1280px] scroll-mt-6 flex-col gap-8 px-5 py-20 sm:px-6 sm:py-24"
     >
-      <div className="flex flex-wrap items-end justify-between gap-6">
-        <div className="flex max-w-[620px] flex-col gap-3">
-          <h2 className={H2}>A plan for every inbox</h2>
-          <p className="text-[16px] leading-relaxed text-[#4A5557]">
-            Start free, forever. Premium unlocks everything — on every iPhone and Mac you own.
-          </p>
-        </div>
-      <div
-        role="tablist"
-        aria-label="Billing"
-        className="relative flex rounded-xl border border-[#D5DCDC] bg-white/60 p-1"
-      >
-        {(
-          [
-            ["Monthly", false],
-            ["Yearly", true],
-          ] as const
-        ).map(([label, y]) => (
-          <button
-            key={label}
-            role="tab"
-            aria-selected={yearly === y}
-            onClick={() => setYearly(y)}
-            className={`h-10 rounded-[9px] px-[18px] text-sm font-medium ${yearly === y ? "bg-[#111617] text-white" : "text-[#4A5557]"}`}
-          >
-            {label}
-          </button>
-        ))}
-        <span className="absolute -right-3.5 -top-3 flex h-[22px] items-center rounded-full bg-[#111617] px-2 text-[11px] font-semibold text-white">
-          Save 16%
-        </span>
+      <div className="flex max-w-[620px] flex-col gap-3">
+        <h2 className={H2}>Free on iPhone and Mac</h2>
+        <p className="text-[16px] leading-relaxed text-[#4A5557]">
+          No plans, no trial, no card. Everything is included.
+        </p>
       </div>
-      </div>
-      {deal && (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-[14px] bg-[#111617] px-5 py-4 text-white sm:px-6">
-          <p className="text-[15px] leading-snug">
-            <b className="font-semibold">Cyber deal:</b> {deal.percent}% off your first payment for the first 10 customers. Code{" "}
-            <b className="rounded-[4px] bg-white/15 px-1.5 py-0.5 font-mono text-[14px] font-semibold tracking-wide">{deal.code}</b>{" "}
-            is added for you at checkout.
-          </p>
-          <span className="rounded-full bg-white px-3 py-1 text-[13px] font-semibold text-[#111617]">
-            {deal.left} of 10 left
-          </span>
-        </div>
-      )}
-      <div className="grid items-start gap-5 md:grid-cols-3">
-        <PlanCard
-          name="Free"
-          blurb="For anyone who wants a clean inbox without paying a thing."
-          price="$0"
-          unit="/ forever"
+      <div className="grid items-stretch gap-5 md:grid-cols-2">
+        <DownloadOption
+          title="Mac"
+          detail="macOS 14 or later"
+          icon="M3 5h18v11H3zM8 20h8M12 16v4"
           cta="Download for Mac"
           href="/download"
-          note="First launch: System Settings → Privacy & Security → Open Anyway."
-          features={[
-            "Mac and iPhone app downloads",
-            "Spam and Noise filtering",
-            "One email account",
-            "30 on-device summaries a month",
-            "Later, swipes and screener",
-          ]}
         />
-        <PlanCard
-          featured
-          name="Premium"
-          blurb="For busy inboxes and more than one account."
-          price={yearly ? "$9.99" : "$0.99"}
-          unit={yearly ? "/ year" : "/ month"}
-          cta="Start 3-day free trial"
-          href={`/api/checkout?plan=${yearly ? "yearly" : "monthly"}`}
-          dealLabel={dealLabel}
-          features={[
-            "Everything in Free",
-            "Unlimited accounts and summaries",
-            "Server summaries and quick replies",
-            "Describe-it search and file finder",
-            "Send later",
-            "Six background themes",
-          ]}
+        <DownloadOption
+          title="iPhone"
+          detail="iOS 17 or later · installs with Sideload, our free Mac app"
+          icon="M7 2h10v20H7zM11 18h2"
+          cta="Get it on iPhone"
+          href="/get"
         />
-        <PlanCard
-          name="Lifetime"
-          blurb="Pay once and keep Premium forever, on every device."
-          price="$19.99"
-          unit="/ once"
-          cta="Buy Lifetime"
-          href="/api/checkout?plan=lifetime"
-          dealLabel={dealLabel}
-          features={["Everything in Premium", "No subscription", "All future updates"]}
-        />
-      </div>
-      <div className="flex flex-wrap items-center justify-between gap-4 rounded-[14px] border border-[#111617]/[0.08] bg-white/70 px-5 py-4 sm:px-6">
-        <div className="flex items-center gap-3.5">
-          <img src="/sideload-icon.png" alt="" width={40} height={40} className="h-10 w-10 rounded-[10px]" />
-          <p className="text-[15px] leading-snug text-[#2A3335]">
-            <b className="font-semibold text-[#111617]">The iPhone app is free.</b> Sideload, our free Mac app,
-            puts it on your phone in one click.
-          </p>
-        </div>
-        <div className="flex flex-wrap gap-2.5">
-          <a
-            href="/api/ipa"
-            className="inline-flex h-11 items-center justify-center rounded-[10px] border border-[#D5DCDC] bg-white px-5 text-[14.5px] font-medium hover:bg-[#F6F7F7]"
-          >
-            iPhone app (.ipa)
-          </a>
-          <a
-            href="/sideload"
-            className="inline-flex h-11 items-center justify-center rounded-[10px] bg-[#111617] px-5 text-[14.5px] font-medium text-white hover:bg-[#263032]"
-          >
-            Download Sideload
-          </a>
-        </div>
       </div>
     </section>
   );
@@ -1387,7 +1234,7 @@ const FAQS: [string, string][] = [
   ],
   [
     "How do I get the iPhone app?",
-    "It's free. The easiest way to install it is Sideload, our free one-button Mac app: plug in your iPhone, enter your Apple ID and press Install. After that, Sideload on your iPhone keeps it up to date. You can also download the iPhone app file (.ipa) from this page and use AltStore or SideStore.",
+    "It's free. The easiest way to install it is Sideload, our free one-button Mac app: plug in your iPhone, enter your Apple ID and press Install. After that, Sideload on your iPhone keeps it up to date. You can also download the iPhone app file (.ipa) from the downloads page and use AltStore or SideStore.",
   ],
   [
     "Why does my Mac say Mailbox can't be opened?",
@@ -1401,15 +1248,8 @@ const FAQS: [string, string][] = [
     "Will I miss important emails?",
     "Bank, security and account alerts always reach your Inbox. Anything you move teaches Mailbox, and your rules for a sender always win.",
   ],
-  [
-    "What does Premium add?",
-    "Unlimited accounts and summaries, server summaries and quick replies, describe-it search, the file finder, Send later and five extra background themes. Free stays free forever.",
-  ],
-  ["Can I use it on my iPhone and my Mac?", "Yes. One plan covers every iPhone and Mac you own."],
-  [
-    "How do I cancel?",
-    "Monthly and yearly plans can be cancelled any time from Plans in the app. Lifetime is a single payment with nothing to cancel.",
-  ],
+  ["Is it really free?", "Yes. Every feature, on every iPhone and Mac. No plans, no trial, no card."],
+  ["Can I use it on my iPhone and my Mac?", "Yes, on every iPhone and Mac you own."],
 ];
 
 function Faq() {
@@ -1437,10 +1277,10 @@ function Faq() {
               Read the privacy policy
             </a>
             <a
-              href="#pricing"
+              href="#download"
               className="inline-flex h-10 items-center rounded-md px-3 text-[14px] font-medium text-[#4A5557] hover:text-[#111617]"
             >
-              See plans →
+              Get Mailbox →
             </a>
           </div>
         </div>
@@ -1500,11 +1340,11 @@ function CtaAndFooter() {
           Your inbox is waiting to be quiet
         </h2>
         <p className="relative text-lg leading-relaxed text-white/80">
-          Free to start on iPhone and Mac. Premium free for 3 days.
+          Free on iPhone and Mac.
         </p>
         <div className="relative mt-2 grid w-full grid-cols-1 gap-2.5 sm:flex sm:w-auto">
           <a
-            href="#pricing"
+            href="#download"
             className="inline-flex h-[52px] items-center justify-center rounded-md bg-white px-7 text-base font-medium text-[#111617] hover:bg-white/90"
           >
             Get Mailbox free
@@ -1538,8 +1378,8 @@ function CtaAndFooter() {
               <a href="#features" className="text-white/80 hover:text-white">
                 Features
               </a>
-              <a href="#pricing" className="text-white/80 hover:text-white">
-                Pricing
+              <a href="#download" className="text-white/80 hover:text-white">
+                Download
               </a>
               <a href="#iphone" className="text-white/80 hover:text-white">
                 iPhone
@@ -1578,13 +1418,13 @@ function CtaAndFooter() {
   );
 }
 
-const THEMES: [string, string, string, boolean][] = [
-  ["Porcelain", "#E9ECEE", "#C9CFD3", false],
-  ["Sage", "#EDF3EC", "#D5E3D5", true],
-  ["Sky", "#EFF6F8", "#D3E8E8", true],
-  ["Slate", "#F1F3F5", "#DCE1E5", true],
-  ["Amber", "#FBF4E9", "#F1DDBD", true],
-  ["Crimson", "#FBF0EF", "#EBC7C3", true],
+const THEMES: [string, string, string][] = [
+  ["Porcelain", "#E9ECEE", "#C9CFD3"],
+  ["Sage", "#EDF3EC", "#D5E3D5"],
+  ["Sky", "#EFF6F8", "#D3E8E8"],
+  ["Slate", "#F1F3F5", "#DCE1E5"],
+  ["Amber", "#FBF4E9", "#F1DDBD"],
+  ["Crimson", "#FBF0EF", "#EBC7C3"],
 ];
 
 const MORE: [string, string][] = [
@@ -1690,17 +1530,14 @@ function MoreFeatures() {
       </div>
       <div className={`flex flex-wrap items-center gap-6 rounded-[14px] px-5 py-5 sm:px-6 lg:flex-nowrap lg:gap-10 ${GLASS}`}>
         <div className="flex max-w-[380px] flex-col gap-1.5 lg:shrink-0">
-          <span className="self-start rounded-full bg-[#111617] px-2.5 py-0.5 text-[11.5px] font-semibold text-white">
-            Premium
-          </span>
           <h3 className="text-[19px] font-medium tracking-[-0.01em]">Six soft backgrounds</h3>
           <p className="text-[14.5px] leading-relaxed text-[#4A5557]">
-            Porcelain comes free. Premium adds Sage, Sky, Slate, Amber and Crimson — the same calm
-            light from the corner, in your colour.
+            Porcelain, Sage, Sky, Slate, Amber and Crimson — the same calm light from the corner,
+            in your colour.
           </p>
         </div>
         <ul className="grid flex-1 grid-cols-3 gap-3 sm:grid-cols-6">
-          {THEMES.map(([name, from, to, paid]) => (
+          {THEMES.map(([name, from, to]) => (
             <li key={name} className="flex flex-col items-center gap-2">
               <span
                 className="h-12 w-full rounded-[10px] border border-[#C9D2D1]"
@@ -1709,7 +1546,6 @@ function MoreFeatures() {
               />
               <span className="text-[13px] text-[#3C4749]">
                 {name}
-                {paid ? "" : " · free"}
               </span>
             </li>
           ))}
@@ -1719,20 +1555,7 @@ function MoreFeatures() {
   );
 }
 
-type Deal = { active: boolean; left: number; code: string; percent: number };
-/** The launch deal, live from Stripe (via /api/deal). Hidden until it answers, and once it's over. */
-function useDeal(): Deal | null {
-  const [deal, setDeal] = useState<Deal | null>(null);
-  useEffect(() => {
-    fetch("/api/deal")
-      .then((r) => r.json())
-      .then((d: Deal) => setDeal(d.active ? d : null))
-      .catch(() => setDeal(null));
-  }, []);
-  return deal;
-}
-
-/** In-page links (Features, Pricing, Get Mailbox…) glide so the section sits in the
+/** In-page links (Features, Download, Get Mailbox…) glide so the section sits in the
  *  middle of the screen; a section taller than the screen lines up with the top instead. */
 function useCentredSectionLinks() {
   useEffect(() => {
@@ -1821,9 +1644,9 @@ const PROVIDERS: [string, string][] = [
 ];
 
 const TRUST: [string, string, string][] = [
-  ["Free to start", "No card needed", "M20 12v9H4v-9M2 7h20v5H2zM12 21V7M12 7H7.5a2.5 2.5 0 1 1 0-5C11 2 12 7 12 7zM12 7h4.5a2.5 2.5 0 1 0 0-5C13 2 12 7 12 7z"],
+  ["Free", "Every feature included", "M20 12v9H4v-9M2 7h20v5H2zM12 21V7M12 7H7.5a2.5 2.5 0 1 1 0-5C11 2 12 7 12 7zM12 7h4.5a2.5 2.5 0 1 0 0-5C13 2 12 7 12 7z"],
   ["Private by design", "Mail kept on your device, not ours", "M5 11h14v10H5zM8 11V7a4 4 0 0 1 8 0v4"],
-  ["iPhone + Mac", "One plan, every device", "M2 6h14v10H2zM5 20h8M9 16v4M18 8h4v12h-4z"],
+  ["iPhone + Mac", "Works on every device you own", "M2 6h14v10H2zM5 20h8M9 16v4M18 8h4v12h-4z"],
 ];
 
 /** One calm band under the hero: three promises, then the email services it works with. */
@@ -1883,7 +1706,7 @@ function Index() {
         <IphoneSection />
         <MoreFeatures />
         <PrivacyBand />
-        <Pricing />
+        <GetMailbox />
         <Faq />
         <CtaAndFooter />
       </main>

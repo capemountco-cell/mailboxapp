@@ -736,8 +736,6 @@ struct SettingsView: View {
     @AppStorage(SpamWholeSender.key) private var spamWholeSender = true
     @AppStorage(LearnHabits.key) private var learnHabits = true
     @AppStorage(OnDeviceWriter.key) private var onDeviceSummaries = true
-    @State private var showPlans = false
-    @State private var plansPreview: BackgroundTheme?
     @State private var showAdd = false
     @State private var confirmRemove: MailAccount?
 
@@ -779,22 +777,16 @@ struct SettingsView: View {
                                 .frame(minHeight: 44).buttonStyle(.plain)
                             Button("Add") {
                                 model.addAccountPrefill = account
-                                if model.canAddAccount { showAdd = true } else { showPlans = true }
+                                showAdd = true
                             }
                             .font(.system(.subheadline, weight: .semibold)).foregroundStyle(Palette.blue)
                             .frame(minWidth: 44, minHeight: 44).buttonStyle(.plain)
                         }
                     }
-                    // Free includes one account; another one opens the plans.
-                    Button { if model.canAddAccount { showAdd = true } else { showPlans = true } } label: {
+                    Button { showAdd = true } label: {
                         Label("Add another account", systemImage: "plus")
                     }
                     .buttonStyle(PillButtonStyle(kind: .secondary))
-                    if !model.canAddAccount {
-                        Text("Free includes one email account. Premium adds as many as you like.")
-                            .font(.system(.footnote)).foregroundStyle(Palette.ink2)
-                            .frame(maxWidth: .infinity, alignment: .center)
-                    }
                 }
 
                 section("Smart sorting") {
@@ -823,28 +815,15 @@ struct SettingsView: View {
                         .tint(Palette.blue)
                     }
                     Divider().overlay(Palette.hairline).padding(.vertical, 6)
-                    Toggle(isOn: Binding(get: { model.serverAssistOn }, set: { on in
-                        if on && !model.isPremium { showPlans = true } else { model.smartSorting = on }
-                    })) {
+                    Toggle(isOn: Binding(get: { model.serverAssistOn }, set: { model.smartSorting = $0 })) {
                         VStack(alignment: .leading, spacing: 4) {
-                            HStack(spacing: 8) {
-                                Text("Server summaries & quick replies").font(.system(.body, weight: .semibold)).foregroundStyle(Palette.ink)
-                                PremiumBadge()
-                            }
+                            Text("Server summaries & quick replies").font(.system(.body, weight: .semibold)).foregroundStyle(Palette.ink)
                             Text("Off by default. Turn on for one-line summaries, quick replies, describe-it search and a second check on uncertain spam. When on, the sender, subject and a short preview of new emails go to Mailbox’s server; nothing is stored there.")
                                 .font(.system(.footnote)).foregroundStyle(Palette.ink2)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
                     }
                     .tint(Palette.blue)
-                    if !model.isPremium {
-                        Button { showPlans = true } label: {
-                            Label("On the Free plan — see plans", systemImage: "lock")
-                                .font(.system(size: 13.5, weight: .medium))
-                                .foregroundStyle(Palette.ink)
-                        }
-                        .buttonStyle(.plain)
-                    }
                     Divider().overlay(Palette.hairline).padding(.vertical, 6)
                     VStack(alignment: .leading, spacing: 4) {
                         Text("Open summaries automatically").font(.system(.body, weight: .semibold)).foregroundStyle(Palette.ink)
@@ -930,28 +909,15 @@ struct SettingsView: View {
                     }
                     Divider().overlay(Palette.hairline).padding(.vertical, 6)
                     VStack(alignment: .leading, spacing: 10) {
-                        Toggle(isOn: Binding(get: { sendLaterEnabled && model.isPremium }, set: { on in
-                            if on && !model.isPremium { showPlans = true } else { sendLaterEnabled = on }
-                        })) {
+                        Toggle(isOn: $sendLaterEnabled) {
                             VStack(alignment: .leading, spacing: 4) {
-                                HStack(spacing: 8) {
-                                    Text("Send later").font(.system(.body, weight: .semibold)).foregroundStyle(Palette.ink)
-                                    PremiumBadge()
-                                }
+                                Text("Send later").font(.system(.body, weight: .semibold)).foregroundStyle(Palette.ink)
                                 Text("Adds “Send later” to the compose menu. Emails wait on your device and go out at the time you pick.")
                                     .font(.system(.footnote)).foregroundStyle(Palette.ink2)
                                     .fixedSize(horizontal: false, vertical: true)
                             }
                         }
                         .tint(Palette.blue)
-                        if !model.isPremium {
-                            Button { showPlans = true } label: {
-                                Label("On the Free plan — see plans", systemImage: "lock")
-                                    .font(.system(size: 13.5, weight: .medium))
-                                    .foregroundStyle(Palette.ink)
-                            }
-                            .buttonStyle(.plain)
-                        }
                     }
                 }
 
@@ -1045,9 +1011,9 @@ struct SettingsView: View {
 
                 section("Theme") {
                     VStack(alignment: .leading, spacing: 10) {
-                        Text(model.isPremium ? "Pick the colour behind your mail." : "Porcelain is included. The other five come with Premium.")
+                        Text("Pick the colour behind your mail.")
                             .font(.system(.footnote)).foregroundStyle(Palette.ink2)
-                        ThemePicker(onLocked: { plansPreview = $0; showPlans = true })
+                        ThemePicker()
                     }
                 }
 
@@ -1090,9 +1056,6 @@ struct SettingsView: View {
         }
         .background(Palette.chrome)
         .navigationTitle("Settings")
-        .sheet(isPresented: $showPlans, onDismiss: { plansPreview = nil }) {
-            PlansSheet(previewTheme: plansPreview).environment(model).dismissOnOutsideClick()
-        }
         .sheet(isPresented: $showAdd) { AddAccountView().dismissOnOutsideClick() }
         .confirmationDialog("Remove this account from Mailbox?", isPresented: Binding(
             get: { confirmRemove != nil }, set: { if !$0 { confirmRemove = nil } }), titleVisibility: .visible) {
@@ -1175,18 +1138,6 @@ struct PrivacyView: View {
         }
     }
 }
-
-/// The small "Premium" tag beside a paid setting.
-struct PremiumBadge: View {
-    var body: some View {
-        Text("Premium")
-            .font(.system(size: 11.5, weight: .semibold))
-            .foregroundStyle(Palette.snoozeInk)
-            .padding(.horizontal, 8).padding(.vertical, 2)
-            .background(Palette.snoozeTint, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-    }
-}
-
 
 /// "Mailbox 1.0 · build 245": the version and the build number the release pipeline stamps on every copy.
 enum AppVersion {

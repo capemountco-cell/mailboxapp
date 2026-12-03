@@ -46,8 +46,6 @@ struct PhoneView: View {
     /// The last install, so it can carry on after a rejected password is replaced.
     @State private var lastInstall: (ipa: URL, what: String)? = nil
     @State private var accountError: String? = nil
-    @State private var linkText = ""
-    @State private var linkError: String? = nil
     /// Something the person needs to do first, shown on the home screen.
     @State private var hint: String? = nil
     /// The action to run if they choose "Try anyway" while the connection looks off.
@@ -55,7 +53,7 @@ struct PhoneView: View {
     @FocusState private var focus: Field?
     @Environment(\.openURL) private var openURL
 
-    private enum Field { case email, password, link }
+    private enum Field { case email, password }
 
     private var signedIn: Bool { appleID.contains("@") && !password.isEmpty }
     private var busy: Bool { installer.phase == .working || downloader.state == .downloading }
@@ -257,46 +255,10 @@ struct PhoneView: View {
 
     private var mailboxStep: some View {
         VStack(alignment: .leading, spacing: 22) {
-            StepHeader(icon: "envelope", title: "Link your Mailbox purchase",
-                       why: "Sideload downloads Mailbox for you from your personal downloads page, and gets the newest version each time you renew.")
-            if downloader.hasKey {
-                StatusLine(kind: .good, text: "Mailbox is linked.")
-                PrimaryButton(title: "Continue") { go(.install) }
-            } else {
-                Card {
-                    NumberedSteps(items: [
-                        "On this iPhone, open your personal Mailbox downloads link. It's on your thank-you page and in your purchase email.",
-                        "Tap Open in Sideload.",
-                        "You'll come straight back here.",
-                    ])
-                }
-                VStack(alignment: .leading, spacing: 8) {
-                    Text("Or paste the link here").font(.system(size: 14, weight: .semibold)).foregroundStyle(Theme.ink2)
-                    HStack(spacing: 10) {
-                        TextField("Downloads link", text: $linkText,
-                                  prompt: Text("https://mailbox.omniiii.com/get?k=…").foregroundStyle(Theme.ink2.opacity(0.6)))
-                            .textInputAutocapitalization(.never).autocorrectionDisabled()
-                            .keyboardType(.URL)
-                            .focused($focus, equals: .link)
-                            .onSubmit(useLink)
-                            .font(.system(size: 15))
-                            .foregroundStyle(Theme.ink)
-                            .padding(.horizontal, 12).frame(height: 46)
-                            .background(Color.white, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-                            .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Theme.hairline))
-                        SmallButton(title: linkText.isEmpty ? "Paste" : "Use") {
-                            if linkText.isEmpty { linkText = UIPasteboard.general.string ?? "" }
-                            useLink()
-                        }
-                    }
-                    if let linkError {
-                        Text(linkError).font(.system(size: 13.5, weight: .semibold)).foregroundStyle(Theme.bad)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                }
-                StatusLine(kind: .waiting, text: "Waiting for your Mailbox link…")
-                TextLink(title: "Skip, I'll install another app file") { finishSetup() }
-            }
+            StepHeader(icon: "envelope", title: "Get Mailbox",
+                       why: "Mailbox is free. Sideload downloads it for you and gets the newest version each time you renew.")
+            PrimaryButton(title: "Continue") { go(.install) }
+            TextLink(title: "Skip, I'll install another app file") { finishSetup() }
         }
     }
 
@@ -1007,9 +969,8 @@ struct PhoneView: View {
             // The link from the Mailbox downloads page.
             if setupDone {
                 Task { await installMailbox() }
-            } else if step.rawValue <= Step.mailbox.rawValue {
-                linkError = nil
-                if step == .mailbox { go(.install) }
+            } else if step == .mailbox {
+                go(.install)
             }
         } else if url.scheme == "sideload" && url.host == "update" {
             // Mailbox's "A newer Mailbox is ready" line.
@@ -1023,22 +984,6 @@ struct PhoneView: View {
             if scoped { url.stopAccessingSecurityScopedResource() }
             pick(copy, fallbackName: url.deletingPathExtension().lastPathComponent)
         }
-    }
-
-    /// Reads the key from a pasted downloads link (…/get?k=…).
-    private func useLink() {
-        let text = linkText.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard let comps = URLComponents(string: text),
-              let k = comps.queryItems?.first(where: { $0.name == "k" })?.value, !k.isEmpty,
-              let url = URL(string: "sideload://open?k=\(k.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? k)"),
-              downloader.handle(url)
-        else {
-            linkError = "That doesn't look like your downloads link. It starts with https://mailbox.omniiii.com/get?k="
-            return
-        }
-        linkError = nil
-        focus = nil
-        go(.install)
     }
 
     @discardableResult
@@ -1100,13 +1045,6 @@ struct PhoneView: View {
     }
 
     private func installMailbox() async {
-        guard downloader.hasKey else {
-            // Straight to the step that links it, rather than a message about where to find it.
-            hint = nil
-            step = .mailbox
-            setupDone = false
-            return
-        }
         run {
             Task {
                 guard let ipa = await downloader.fetch() else { return }

@@ -15,7 +15,6 @@ struct RootView: View {
     @State private var showSettings = false
     @State private var showDrafts = false
     @State private var showMore = false
-    @State private var showPlans = false
     @State private var searching = false
     @State private var showAddAccount = false
     /// The account menu, opened from the title: a panel that grows down out of the header.
@@ -52,9 +51,6 @@ struct RootView: View {
                                       dismiss: { withAnimation(.snappy) { model.syncProblem = nil } })
                             .padding(.top, 12)
                     }
-                    UsageBanner(onUpgrade: { showPlans = true })
-                        .padding(.horizontal, 12)
-                        .padding(.top, 12)
                     if folder == .inbox && search.isEmpty && !searching {
                         ScreenerStrip(onOpen: { path.append($0.id) }).padding(.top, 12)
                     }
@@ -136,7 +132,6 @@ struct RootView: View {
             if let id = note.object as? String, model.message(id: id) != nil { path = [id] }
         }
         .sheet(isPresented: $model.showNotificationPrimer) { NotificationPrimer().dismissOnOutsideClick() }
-        .sheet(isPresented: $showPlans) { PlansSheet().dismissOnOutsideClick() }
         .sheet(isPresented: $showAddAccount) { AddAccountView().dismissOnOutsideClick() }
         .sheet(isPresented: $showMore) {
             MoreSheet(current: folder, onPick: { f in
@@ -179,7 +174,7 @@ struct RootView: View {
         ToolbarItem(placement: .confirmationAction) { Button("Done") { showSettings = false } }
     }
 
-    /// Full-width page header: your initial (folders, plan, settings) top left, compose top right,
+    /// Full-width page header: your initial (folders, settings) top left, compose top right,
     /// then the date and a large title.
     private var header: some View {
         VStack(alignment: .leading, spacing: 2) {
@@ -214,7 +209,7 @@ struct RootView: View {
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel(model.drafts.isEmpty ? "Folders, plan and settings" : "Folders, plan and settings, \(model.drafts.count) drafts")
+                .accessibilityLabel(model.drafts.isEmpty ? "Folders and settings" : "Folders and settings, \(model.drafts.count) drafts")
                 }
                 Spacer()
                 // BlackBerry-style centred title band: place, then account · how many new.
@@ -250,7 +245,7 @@ struct RootView: View {
                                   addAccount: { account in
                                       closeAccounts()
                                       model.addAccountPrefill = account
-                                      if model.canAddAccount { showAddAccount = true } else { showPlans = true }
+                                      showAddAccount = true
                                   })
                 }
                 .transition(.opacity)
@@ -478,10 +473,9 @@ struct MoreSheet: View {
     let onPick: (MailFolder) -> Void
     let onDrafts: () -> Void
     let onSettings: () -> Void
-    @State private var showPlans = false
 
-    /// Header + plan card + six rows + divider, with room for the grabber and the home bar.
-    static let fittedHeight: CGFloat = 560
+    /// Header + six rows + divider, with room for the grabber and the home bar.
+    static let fittedHeight: CGFloat = 480
 
     var body: some View {
         ScrollView {
@@ -492,27 +486,6 @@ struct MoreSheet: View {
                 .foregroundStyle(Palette.ink)
                 .padding(.horizontal, 12)
                 .padding(.bottom, 8)
-            Button { showPlans = true } label: {
-                VStack(alignment: .leading, spacing: 8) {
-                    HStack {
-                        Text(model.isPremium ? "Premium" : "Free plan").font(.system(size: 15, weight: .semibold))
-                        Spacer()
-                        Text(model.isPremium ? "Your plan" : "\(min(model.summariesThisMonth, model.freeSummaryLimit)) of \(model.freeSummaryLimit) summaries · Upgrade")
-                            .font(.system(size: 13, weight: .medium))
-                            .foregroundStyle(Palette.ink2)
-                    }
-                    if !model.isPremium {
-                        UsageBar(fraction: Double(model.summariesThisMonth) / Double(model.freeSummaryLimit))
-                    }
-                }
-                .foregroundStyle(Palette.ink)
-                .padding(14)
-                .background(Palette.raised, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(PressableStyle(scale: 0.98))
-            .padding(.bottom, 8)
-            .staggered(0)
             row("Archive", symbol: MailFolder.archive.symbolOutline, count: 0, selected: current == .archive) { onPick(.archive) }
                 .staggered(1)
             row("Sent", symbol: MailFolder.sent.symbolOutline, count: 0, selected: current == .sent) { onPick(.sent) }
@@ -533,7 +506,6 @@ struct MoreSheet: View {
         }
         .scrollBounceBehavior(.basedOnSize)
         .background(AppBackground())
-        .sheet(isPresented: $showPlans) { PlansSheet().dismissOnOutsideClick() }
     }
 
     private func row(_ title: String, symbol: String, count: Int, selected: Bool, action: @escaping () -> Void) -> some View {
@@ -643,7 +615,7 @@ struct AccountFlyout: View {
                 ForEach(model.accountsElsewhere) { a in
                     plainRow(symbol: "arrow.triangle.2.circlepath", title: "Add \(a.email) from your other device") { addAccount(a) }
                 }
-                plainRow(symbol: "plus", title: model.canAddAccount ? "Add an account" : "Add an account · Premium") { addAccount(nil) }
+                plainRow(symbol: "plus", title: "Add an account") { addAccount(nil) }
             }
             .padding(.horizontal, Metrics.gutter - 8)
             .padding(.bottom, 14)

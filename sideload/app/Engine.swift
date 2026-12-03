@@ -60,8 +60,8 @@ final class Installer: ObservableObject {
         do {
             try p.run()
             var login: [String: Any] = ["apple_id": appleID, "password": password]
-            // Sideload for iPhone gets the Mailbox download key too, so it can fetch Mailbox
-            // without asking for the purchase link again.
+            // An old Mailbox download key, if one was saved, is passed along to Sideload for
+            // iPhone. It isn't needed any more: Mailbox downloads for everyone.
             if phoneApp, let key = UserDefaults.standard.string(forKey: "mailboxKey"), !key.isEmpty {
                 login["mailbox_key"] = key
             }
@@ -158,9 +158,9 @@ enum IPAFinder {
     }
 }
 
-/// Gets the newest iPhone app from the buyer's Mailbox page. The website opens
-/// `sideload://open?k=<download key>`; the key is kept so each later visit (a weekly renew)
-/// fetches the latest version again, with nothing to download by hand.
+/// Gets the newest iPhone app from mailbox.omniiii.com. Mailbox is free, so no key or link is
+/// needed; each visit (a weekly renew) fetches the latest version, with nothing to download by hand.
+/// Older links still carry `?k=`; it's kept and passed along harmlessly.
 @MainActor
 final class IPADownloader: ObservableObject {
     enum State: Equatable { case idle, downloading, ready, failed(String) }
@@ -174,13 +174,14 @@ final class IPADownloader: ObservableObject {
     /// The iPhone app is free now, so no download key is needed (an old one is still sent, harmlessly).
     var hasKey: Bool { true }
 
-    /// Handles a link from the website. Returns true when it was ours.
+    /// Handles a link from the website (`sideload://open`) or from Mailbox (`sideload://update`),
+    /// with or without an old `k`. Returns true when it was ours.
     func handle(_ url: URL) -> Bool {
-        guard url.scheme == "sideload",
-              let k = URLComponents(url: url, resolvingAgainstBaseURL: false)?
-                .queryItems?.first(where: { $0.name == "k" })?.value,
-              !k.isEmpty else { return false }
-        key = k
+        guard url.scheme == "sideload", url.host == "open" || url.host == "update" else { return false }
+        if let k = URLComponents(url: url, resolvingAgainstBaseURL: false)?
+            .queryItems?.first(where: { $0.name == "k" })?.value, !k.isEmpty {
+            key = k
+        }
         return true
     }
 
@@ -194,7 +195,7 @@ final class IPADownloader: ObservableObject {
             let http = response as? HTTPURLResponse
             let type = http?.value(forHTTPHeaderField: "content-type") ?? ""
             guard http?.statusCode == 200, !type.contains("text/html") else {
-                state = .failed("Couldn't get the iPhone app. Open Sideload again from your Mailbox downloads page.")
+                state = .failed("Couldn't get the iPhone app. Try again in a moment.")
                 return nil
             }
             let dir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]

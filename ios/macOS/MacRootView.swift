@@ -72,7 +72,6 @@ struct MacRootView: View {
     /// The More menu opens and closes on one smooth ease, like apple.com — no spring, no bounce.
     static let menuMotion = Animation.timingCurve(0.32, 0.72, 0, 1, duration: 0.34)
     @State private var showAddAccount = false
-    @State private var showPlans = false
     @State private var showAccountPanel = false
     @FocusState private var searchFocused: Bool
 
@@ -119,7 +118,6 @@ struct MacRootView: View {
         .modifier(ClickAwayUnfocus())
         .background { blackBerryKeys }
         .onExitCommand { if showMore { withAnimation(Self.menuMotion) { showMore = false } } }
-        .sheet(isPresented: $showPlans) { PlansSheet().environment(model).dismissOnOutsideClick() }
         .background(WindowDragEnabler())
         .ignoresSafeArea()
         .overlay(alignment: .bottom) {
@@ -356,7 +354,7 @@ struct MacRootView: View {
     /// Like apple.com's menu: the page blurs away and plain words arrive one after another.
     /// Big links for places, a quieter column for the sorted views. No boxes or icons.
     private var morePanel: some View {
-        // Three columns spread across the width: places · sorted views · your plan.
+        // Three columns spread across the width: places · sorted views · settings.
         HStack(alignment: .top, spacing: 48) {
             VStack(alignment: .leading, spacing: 14) {
                 Text("Folders").font(.system(size: 12, weight: .medium)).foregroundStyle(Palette.ink2)
@@ -377,14 +375,13 @@ struct MacRootView: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             VStack(alignment: .leading, spacing: 14) {
-                Text("Your plan").font(.system(size: 12, weight: .medium)).foregroundStyle(Palette.ink2)
+                Text("Mailbox").font(.system(size: 12, weight: .medium)).foregroundStyle(Palette.ink2)
                     .padding(.bottom, 2).staggered(2)
-                planCard.staggered(3)
                 HStack(spacing: 28) {
                     SettingsLink { Text("Settings").font(.system(size: 14, weight: .medium)).foregroundStyle(Palette.ink) }
                         .simultaneousGesture(TapGesture().onEnded { showMore = false })
                         .buttonStyle(.plain)
-                    Button { showMore = false; if model.canAddAccount { showAddAccount = true } else { showPlans = true } } label: {
+                    Button { showMore = false; showAddAccount = true } label: {
                         Text("Add account").font(.system(size: 14, weight: .medium)).foregroundStyle(Palette.ink)
                     }
                     .buttonStyle(.plain)
@@ -428,34 +425,6 @@ struct MacRootView: View {
         .buttonStyle(.plain)
     }
 
-    private var planCard: some View {
-        let used = min(model.summariesThisMonth, model.freeSummaryLimit)
-        return VStack(alignment: .leading, spacing: 12) {
-            HStack(spacing: 10) {
-                if !model.isPremium { UsageRing(fraction: usageFraction, size: 20) }
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(model.isPremium ? "Premium" : "Free plan").font(.system(size: 15, weight: .semibold)).foregroundStyle(Palette.ink)
-                    Text(model.isPremium ? "Unlimited summaries" : "\(used) of \(model.freeSummaryLimit) summaries this month")
-                        .font(.system(size: 12.5)).foregroundStyle(Palette.ink2)
-                }
-            }
-            Button { showMore = false; showPlans = true } label: {
-                Text(model.isPremium ? "Manage plan" : "Upgrade — from $0.99/month")
-                    .font(.system(size: 14, weight: .semibold))
-                    .foregroundStyle(.white)
-                    .frame(maxWidth: .infinity)
-                    .frame(height: 38)
-                    .background(AccentFill(radius: 6))
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(PressableStyle(scale: 0.98))
-        }
-        .padding(14)
-        .frame(maxWidth: 320, alignment: .leading)
-        .background(Color.white, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 7, style: .continuous).strokeBorder(Palette.hairline))
-    }
-
     private func panelHeader(_ text: String) -> some View {
         Text(text)
             .font(.system(size: 12, weight: .semibold))
@@ -489,10 +458,7 @@ struct MacRootView: View {
     private var accountMenu: some View {
         Button { showAccountPanel.toggle() } label: {
             HStack(spacing: 8) {
-                // Usage ring first, then the account initial and the arrow.
-                if !model.isPremium {
-                    UsageRing(fraction: usageFraction)
-                }
+                // The account initial and the arrow.
                 AccountAvatar(account: model.shownAccount ?? (model.accounts.count == 1 ? model.accounts.first : nil),
                               size: 26, fallbackInitial: accountInitial)
                 Image(systemName: "chevron.down").font(.system(size: 10, weight: .bold)).foregroundStyle(Palette.ink2)
@@ -502,12 +468,12 @@ struct MacRootView: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(PressableStyle(scale: 0.96))
-        .help(model.isPremium ? "\(accountTitle) · Accounts and plan" : "\(accountTitle) · \(usedSummaries) of \(model.freeSummaryLimit) free summaries used")
-        .accessibilityLabel("\(accountTitle). Accounts and plan")
+        .help("\(accountTitle) · Accounts")
+        .accessibilityLabel("\(accountTitle). Accounts")
         .popover(isPresented: $showAccountPanel, arrowEdge: .bottom) { accountPanel }
     }
 
-    /// Accounts, plan usage, add an account and settings — one small panel.
+    /// Accounts, add an account and settings — one small panel.
     private var accountPanel: some View {
         VStack(alignment: .leading, spacing: 2) {
             if model.accounts.count > 1 {
@@ -515,39 +481,16 @@ struct MacRootView: View {
             }
             ForEach(model.accounts) { a in accountChoice(a.id, title: a.email) }
             Rectangle().fill(Palette.hairline).frame(height: 1).padding(.vertical, 6)
-            Button { showAccountPanel = false; showPlans = true } label: {
-                HStack(spacing: 10) {
-                    if model.isPremium {
-                        Image(systemName: "checkmark.seal").foregroundStyle(Palette.blue).frame(width: 18)
-                        Text("Premium").foregroundStyle(Palette.ink)
-                    } else {
-                        UsageRing(fraction: usageFraction, size: 18)
-                        VStack(alignment: .leading, spacing: 1) {
-                            Text("Free plan").foregroundStyle(Palette.ink)
-                            Text("\(usedSummaries) of \(model.freeSummaryLimit) summaries this month")
-                                .font(.system(size: 11.5)).foregroundStyle(Palette.ink2)
-                        }
-                        Spacer(minLength: 8)
-                        Text("Upgrade").font(.system(size: 12.5, weight: .semibold)).foregroundStyle(Palette.blue)
-                    }
-                }
-                .font(.system(size: 13.5, weight: .medium))
-                .padding(.horizontal, 10)
-                .frame(minHeight: 40)
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            Rectangle().fill(Palette.hairline).frame(height: 1).padding(.vertical, 6)
             ForEach(model.accountsElsewhere) { account in
                 panelLink("Add \(account.email) from your other device", symbol: "arrow.triangle.2.circlepath") {
                     showAccountPanel = false
                     model.addAccountPrefill = account
-                    if model.canAddAccount { showAddAccount = true } else { showPlans = true }
+                    showAddAccount = true
                 }
             }
-            panelLink(model.canAddAccount ? "Add an account…" : "Add an account… · Premium", symbol: "plus") {
+            panelLink("Add an account…", symbol: "plus") {
                 showAccountPanel = false
-                if model.canAddAccount { showAddAccount = true } else { showPlans = true }
+                showAddAccount = true
             }
             SettingsLink {
                 HStack(spacing: 10) {
@@ -612,11 +555,6 @@ struct MacRootView: View {
         .buttonStyle(.plain)
     }
 
-    private var usedSummaries: Int { min(model.summariesThisMonth, model.freeSummaryLimit) }
-    private var usageFraction: CGFloat {
-        model.freeSummaryLimit > 0 ? CGFloat(usedSummaries) / CGFloat(model.freeSummaryLimit) : 0
-    }
-
     private var accountTitle: String {
         if let a = model.shownAccount { return a.email }
         return model.accounts.count > 1 ? "All accounts" : (model.accounts.first?.email ?? "Account")
@@ -669,9 +607,6 @@ struct MacRootView: View {
                 ProblemBanner(problem: problem, fix: { model.syncProblem = nil; openSettings() },
                               dismiss: { withAnimation(.snappy) { model.syncProblem = nil } })
             }
-            UsageBanner(onUpgrade: { showPlans = true })
-                .padding(.horizontal, 16)
-                .padding(.bottom, 6)
             if place == .folder(.inbox) && search.isEmpty && filter == .all {
                 ScreenerStrip(onOpen: { selection = $0.id })
             }
@@ -752,8 +687,6 @@ struct MacRootView: View {
         }
     }
 
-    /// Like Claude's account row: initial, name · plan, a thin usage bar on Free.
-    /// The whole row opens the plans. No spam / kept-out counts here.
 
     /// After Archive (or Trash), open the next email so the pointer never has to go back to the list.
     private func advance() {

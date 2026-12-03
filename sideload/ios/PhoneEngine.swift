@@ -302,15 +302,15 @@ enum PasswordStore {
     }
 }
 
-/// Gets the newest Mailbox for iPhone from the buyer's Mailbox page. The website opens
-/// `sideload://open?k=<download key>`; the key is kept so renewing fetches the latest again.
+/// Gets the newest Mailbox for iPhone from mailbox.omniiii.com. Mailbox is free, so no key or
+/// link is needed; renewing fetches the latest again. An old `?k=` is kept and passed along harmlessly.
 @MainActor
 final class IPADownloader: ObservableObject {
     enum State: Equatable { case idle, downloading, ready, failed(String) }
 
     @Published var state: State = .idle
-    /// The download key: from the Mailbox page (sideload://open), else the one the Mac placed
-    /// inside this app when it put Sideload on the iPhone.
+    /// An old download key, if any: from a `sideload://open?k=` link, else the one the Mac placed
+    /// inside this app. Not needed any more.
     private var key: String {
         get {
             if let saved = UserDefaults.standard.string(forKey: "mailboxKey"), !saved.isEmpty { return saved }
@@ -324,12 +324,13 @@ final class IPADownloader: ObservableObject {
     /// The iPhone app is free now, so no download key is needed (an old one is still sent, harmlessly).
     var hasKey: Bool { true }
 
+    /// The website's `sideload://open` link, with or without an old `k`. Returns true when it was ours.
     func handle(_ url: URL) -> Bool {
-        guard url.scheme == "sideload",
-              let k = URLComponents(url: url, resolvingAgainstBaseURL: false)?
-                .queryItems?.first(where: { $0.name == "k" })?.value,
-              !k.isEmpty else { return false }
-        key = k
+        guard url.scheme == "sideload", url.host == "open" else { return false }
+        if let k = URLComponents(url: url, resolvingAgainstBaseURL: false)?
+            .queryItems?.first(where: { $0.name == "k" })?.value, !k.isEmpty {
+            key = k
+        }
         return true
     }
 
@@ -342,7 +343,7 @@ final class IPADownloader: ObservableObject {
             let http = response as? HTTPURLResponse
             let type = http?.value(forHTTPHeaderField: "content-type") ?? ""
             guard http?.statusCode == 200, !type.contains("text/html") else {
-                state = .failed("Couldn't get Mailbox. Open your Mailbox downloads page and tap Open in Sideload.")
+                state = .failed("Couldn't get Mailbox. Try again in a moment.")
                 return nil
             }
             let dest = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]

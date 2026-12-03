@@ -49,7 +49,7 @@ struct ContentView: View {
         .onAppear {
             if !appleID.isEmpty, let saved = PasswordStore.load(appleID) { password = saved; remember(appleID); accountSaved = true }
             readInfo()
-            // Opened before from the Mailbox page: fetch the newest iPhone app again.
+            // Fetch the newest iPhone app, ready to install.
             if downloader.hasKey { Task { await getLatest() } }
         }
         .onChange(of: ipa) { _, _ in readInfo() }

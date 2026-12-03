@@ -83,7 +83,6 @@ private struct ToneBlock: ViewModifier {
     let tone: Tone
     let radius: CGFloat
     @AppStorage(BackgroundTheme.storageKey) private var themeRaw = BackgroundTheme.porcelain.rawValue
-    @AppStorage("mailboxPremium") private var premium = false
 
     func body(content: Content) -> some View {
         // Meaning is carried by the words and icon in the tone's colour; the block itself stays white.
@@ -172,14 +171,13 @@ enum Palette {
 }
 
 /// Soft teal light coming in from the top right, at an angle, over a pale grey-white base.
-/// Background themes. Porcelain is free; the rest come with Premium.
+/// Background themes. All six are included.
 enum BackgroundTheme: String, CaseIterable, Identifiable {
     case porcelain, sage, sky, slate, amber, crimson
 
     static let storageKey = "mailboxTheme"
     var id: String { rawValue }
     var title: String { rawValue.capitalized }
-    var isPremium: Bool { self != .porcelain }
 
     /// The theme's two gradient stops (first → second).
     var stops: (UInt32, UInt32) {
@@ -251,10 +249,9 @@ enum BackgroundTheme: String, CaseIterable, Identifiable {
         }
     }
 
-    /// What actually shows: a paid theme falls back to Porcelain without Premium (the choice is kept for when it returns).
-    static func effective(_ raw: String, premium: Bool) -> BackgroundTheme {
-        let chosen = BackgroundTheme(rawValue: raw) ?? .porcelain
-        return chosen.isPremium && !premium ? .porcelain : chosen
+    /// The chosen theme (Porcelain when nothing valid is saved).
+    static func effective(_ raw: String) -> BackgroundTheme {
+        BackgroundTheme(rawValue: raw) ?? .porcelain
     }
 }
 
@@ -266,12 +263,11 @@ struct SendButton: View {
     var title: String = "Send"
     let action: () -> Void
     @AppStorage(BackgroundTheme.storageKey) private var themeRaw = BackgroundTheme.porcelain.rawValue
-    @AppStorage("mailboxPremium") private var premium = false
 
     var body: some View {
         let live = enabled || sending
         // The theme's own deep colour (slate on Porcelain, deep green on Sage…), not black.
-        let accent = Color(hex: BackgroundTheme.effective(themeRaw, premium: premium).focus)
+        let accent = Color(hex: BackgroundTheme.effective(themeRaw).focus)
         Button(action: action) {
             HStack(spacing: 7) {
                 if sending {
@@ -329,18 +325,16 @@ struct QuietIconButton: View {
 struct AccentFill: View {
     var radius: CGFloat = 8
     @AppStorage(BackgroundTheme.storageKey) private var themeRaw = BackgroundTheme.porcelain.rawValue
-    @AppStorage("mailboxPremium") private var premium = false
     var body: some View {
         RoundedRectangle(cornerRadius: radius, style: .continuous)
-            .fill(Color(hex: BackgroundTheme.effective(themeRaw, premium: premium).focus))
+            .fill(Color(hex: BackgroundTheme.effective(themeRaw).focus))
     }
 }
 
 struct AccentCircle: View {
     @AppStorage(BackgroundTheme.storageKey) private var themeRaw = BackgroundTheme.porcelain.rawValue
-    @AppStorage("mailboxPremium") private var premium = false
     var body: some View {
-        Circle().fill(Color(hex: BackgroundTheme.effective(themeRaw, premium: premium).focus))
+        Circle().fill(Color(hex: BackgroundTheme.effective(themeRaw).focus))
     }
 }
 
@@ -373,13 +367,12 @@ struct KeyCap: View {
 /// Every input box: a hairline at rest, and a thin (1pt) outline in the theme's colour while it's being typed in.
 struct FocusOutline: ViewModifier {
     @AppStorage(BackgroundTheme.storageKey) private var themeRaw = BackgroundTheme.porcelain.rawValue
-    @AppStorage("mailboxPremium") private var premium = false
     let focused: Bool
     var radius: CGFloat = 8
     var rest: Color = Palette.hairline
 
     func body(content: Content) -> some View {
-        let theme = BackgroundTheme.effective(themeRaw, premium: premium)
+        let theme = BackgroundTheme.effective(themeRaw)
         content.overlay(
             RoundedRectangle(cornerRadius: radius, style: .continuous)
                 .strokeBorder(focused ? Color(hex: theme.focus) : rest, lineWidth: 1)
@@ -396,12 +389,9 @@ extension View {
 
 struct AppBackground: View {
     @AppStorage(BackgroundTheme.storageKey) private var themeRaw = BackgroundTheme.porcelain.rawValue
-    @AppStorage("mailboxPremium") private var premium = false
-    /// Shows this theme instead of the saved one (the Premium sheet previews the colour you tapped).
-    var preview: BackgroundTheme? = nil
 
     var body: some View {
-        let theme = preview ?? BackgroundTheme.effective(themeRaw, premium: premium)
+        let theme = BackgroundTheme.effective(themeRaw)
         ZStack {
             // Almost white everywhere…
             Color(hex: theme.base)
@@ -419,21 +409,18 @@ struct AppBackground: View {
     }
 }
 
-/// Settings › Appearance: six swatches; the five paid ones show a lock and open Plans without Premium.
+/// Settings › Appearance: six swatches, tap one to use it.
 struct ThemePicker: View {
-    @Environment(MailboxModel.self) private var model
     @AppStorage(BackgroundTheme.storageKey) private var themeRaw = BackgroundTheme.porcelain.rawValue
-    var onLocked: (BackgroundTheme) -> Void
 
     private let columns = [GridItem(.adaptive(minimum: 92), spacing: 10)]
 
     var body: some View {
-        let current = BackgroundTheme.effective(themeRaw, premium: model.isPremium)
+        let current = BackgroundTheme.effective(themeRaw)
         LazyVGrid(columns: columns, spacing: 10) {
             ForEach(BackgroundTheme.allCases) { t in
-                let locked = t.isPremium && !model.isPremium
                 Button {
-                    if locked { onLocked(t) } else { themeRaw = t.rawValue }
+                    themeRaw = t.rawValue
                 } label: {
                     VStack(spacing: 6) {
                         ZStack(alignment: .topTrailing) {
@@ -446,12 +433,7 @@ struct ThemePicker: View {
                                 .overlay(RoundedRectangle(cornerRadius: 6, style: .continuous)
                                     .strokeBorder(current == t ? Palette.ink : Palette.hairline, lineWidth: current == t ? 2 : 1))
                                 .frame(height: 64)
-                            if locked {
-                                Image(systemName: "lock.fill")
-                                    .font(.system(size: 10, weight: .bold))
-                                    .foregroundStyle(Palette.ink2)
-                                    .padding(6)
-                            } else if current == t {
+                            if current == t {
                                 Image(systemName: "checkmark.circle.fill")
                                     .font(.system(size: 14))
                                     .foregroundStyle(Palette.ink)
@@ -460,12 +442,12 @@ struct ThemePicker: View {
                         }
                         Text(t.title)
                             .font(.system(size: 13, weight: current == t ? .semibold : .regular))
-                            .foregroundStyle(locked ? Palette.ink2 : Palette.ink)
+                            .foregroundStyle(Palette.ink)
                     }
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel(locked ? "\(t.title), Premium" : t.title)
+                .accessibilityLabel(t.title)
                 .accessibilityAddTraits(current == t ? .isSelected : [])
             }
         }
@@ -715,30 +697,6 @@ struct WindowReader: NSViewRepresentable {
 
 extension View {
     func dismissOnOutsideClick() -> some View { modifier(DismissOnOutsideClick()) }
-}
-
-/// A small ring that fills as this month's free summaries are used (grey track, blue fill).
-struct UsageRing: View {
-    let fraction: CGFloat
-    var size: CGFloat = 16
-    @AppStorage(BackgroundTheme.storageKey) private var themeRaw = BackgroundTheme.porcelain.rawValue
-    @AppStorage("mailboxPremium") private var premium = false
-
-    var body: some View {
-        // Blends with the theme: a soft track and a fill in the theme's own deep colour.
-        let theme = BackgroundTheme.effective(themeRaw, premium: premium)
-        ZStack {
-            Circle().stroke(Color(hex: theme.focus).opacity(0.18), lineWidth: 2.5)
-            Circle().trim(from: 0, to: max(0.02, min(1, fraction)))
-                .stroke(fraction >= 0.9 ? Palette.snoozeInk : Color(hex: theme.focus),
-                        style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
-                .rotationEffect(.degrees(-90))
-        }
-        .frame(width: size, height: size)
-        .animation(.snappy, value: fraction)
-        .accessibilityElement()
-        .accessibilityLabel("\(Int(fraction * 100)) percent of free summaries used")
-    }
 }
 
 /// One look for every bottom sheet and settings form.

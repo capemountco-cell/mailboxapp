@@ -11,7 +11,7 @@ export const Route = createFileRoute("/download")({
   server: {
     handlers: {
       GET: async ({ request }) => {
-        const back = new URL("/#pricing", request.url).toString();
+        const back = new URL("/#download", request.url).toString();
         try {
           const owner = /(?:^|;\s*)mb_owner=1(?:;|$)/.test(request.headers.get("cookie") ?? "");
           let res = await fetchReleaseFile(owner ? "Mailbox-owner.dmg" : "Mailbox.dmg");
