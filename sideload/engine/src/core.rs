@@ -84,13 +84,16 @@ pub async fn install(
             let mut usbmuxd = UsbmuxdConnection::default()
                 .await
                 .map_err(|_| "Couldn't talk to your iPhone. Connect it with a cable and unlock it.".to_string())?;
-            let devices = usbmuxd.get_devices().await.unwrap_or_default();
+            let devices = usbmuxd
+                .get_devices()
+                .await
+                .map_err(|e| format!("Couldn't ask this Mac which iPhones are connected. Unplug the iPhone, plug it back in and try again. ({})", plain(&e)))?;
             // A cable connection is faster and more reliable; use Wi-Fi when that's all there is.
             let device = devices
                 .iter()
                 .find(|d| matches!(d.connection_type, Connection::Usb))
                 .or_else(|| devices.first())
-                .ok_or("No iPhone found. The first time, connect it with a cable, unlock it and tap Trust.")?;
+                .ok_or("This Mac can't see your iPhone. Plug it in with a cable that carries data (some cables only charge) and unlock it. Tap Trust if the iPhone asks. When it shows in the Finder sidebar, try again.")?;
             let over_usb = matches!(device.connection_type, Connection::Usb);
             let addr = UsbmuxdAddr::from_env_var().map_err(|e| format!("Couldn't reach your iPhone: {e}"))?;
             let provider = device.to_provider(addr, "Sideload");
