@@ -425,6 +425,49 @@ public actor IMAPClient {
         }
     }
 
+    /// IMAP IDLE on the selected folder: the server tells us the moment new mail arrives, instead of us asking
+    /// every minute. Returns true as soon as the server reports new mail (EXISTS), false when `maxWait` passes
+    /// with nothing new. Either way the IDLE is ended (DONE) and the connection can be used again.
+    public func idle(maxWait: TimeInterval) async throws -> Bool {
+        tagCounter += 1
+        let tag = String(format: "M%03d", tagCounter)
+        try await transport.send(Data("\(tag) IDLE\r\n".utf8))
+        let done = IdleDone(transport: transport)
+        let timer = Task {
+            try? await Task.sleep(nanoseconds: UInt64(max(0, maxWait) * 1_000_000_000))
+            guard !Task.isCancelled else { return }
+            await done.send()
+        }
+        defer { timer.cancel() }
+        var newMail = false
+        while true {
+            let unit = try await readResponse()
+            if unit.first == UInt8(ascii: "+") { continue }
+            let text = String(decoding: unit, as: UTF8.self)
+            if text.hasPrefix(tag + " ") {
+                let status = text.dropFirst(tag.count + 1)
+                guard status.uppercased().hasPrefix("OK") else {
+                    throw MailError.commandFailed(status.trimmingCharacters(in: .whitespacesAndNewlines))
+                }
+                return newMail
+            }
+            if text.hasPrefix("* BYE") { throw MailError.connectionClosed }
+            if Self.reportsNewMail(text) && !newMail {
+                newMail = true
+                timer.cancel()
+                await done.send()
+            }
+        }
+    }
+
+    /// "* 12 EXISTS" (and "* 3 RECENT" with a count above zero) mean new mail in the folder.
+    static func reportsNewMail(_ line: String) -> Bool {
+        let parts = line.trimmingCharacters(in: .whitespacesAndNewlines).split(separator: " ")
+        guard parts.count >= 3, parts[0] == "*", let n = Int(parts[1]) else { return false }
+        let kind = parts[2].uppercased()
+        return kind == "EXISTS" || (kind == "RECENT" && n > 0)
+    }
+
     public func login(username: String, password: String) async throws {
         if capabilities.isEmpty { try await run("CAPABILITY") }
         if let google = OAuthCredential.parse(password) {
@@ -577,5 +620,18 @@ public actor IMAPClient {
     public func logout() async {
         _ = try? await run("LOGOUT")
         transport.close()
+    }
+}
+
+/// Ends an IDLE exactly once, whether new mail or the time limit gets there first: a second DONE would
+/// confuse the server.
+actor IdleDone {
+    private let transport: MailTransport
+    private var sent = false
+    init(transport: MailTransport) { self.transport = transport }
+    func send() async {
+        guard !sent else { return }
+        sent = true
+        try? await transport.send(Data("DONE\r\n".utf8))
     }
 }

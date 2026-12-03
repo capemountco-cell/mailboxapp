@@ -19,15 +19,20 @@ public struct SyncResult: Sendable {
 /// Stateless helpers that open a connection, do one job and log out.
 public struct MailEngine: Sendable {
     public let makeTransport: TransportFactory
+    /// The long-lived connection that waits for new mail (IDLE) needs a read timeout longer than the wait.
+    public let makeWatchTransport: TransportFactory?
 
-    public init(makeTransport: @escaping TransportFactory) {
+    public init(makeTransport: @escaping TransportFactory, makeWatchTransport: TransportFactory? = nil) {
         self.makeTransport = makeTransport
+        self.makeWatchTransport = makeWatchTransport
     }
 
     #if canImport(Darwin)
-    public static let live = MailEngine { settings in
+    public static let live = MailEngine(makeTransport: { settings in
         StreamTaskTransport(host: settings.host, port: settings.port, useTLS: settings.security == .tls)
-    }
+    }, makeWatchTransport: { settings in
+        StreamTaskTransport(host: settings.host, port: settings.port, useTLS: settings.security == .tls, timeout: 20 * 60)
+    })
     #endif
 
     func session<T>(_ account: MailAccount, password: String, _ body: (IMAPClient) async throws -> T) async throws -> T {
@@ -38,6 +43,27 @@ public struct MailEngine: Sendable {
             let result = try await body(client)
             await client.logout()
             return result
+        } catch {
+            await client.logout()
+            throw error
+        }
+    }
+
+    /// Keeps a connection open on the Inbox and returns when new mail lands there (true), or when `maxWait`
+    /// passes with nothing new (false). Returns nil when the server can't do this (no IDLE): check on a timer.
+    public func waitForNewMail(_ account: MailAccount, password: String, inbox: String = "INBOX",
+                               maxWait: TimeInterval) async throws -> Bool? {
+        let client = IMAPClient(transport: (makeWatchTransport ?? makeTransport)(account.imap))
+        do {
+            try await client.connect()
+            try await client.login(username: account.username, password: password)
+            // Some servers list everything they can do only after signing in.
+            if await !client.capabilities.contains("IDLE") { try await client.run("CAPABILITY") }
+            guard await client.capabilities.contains("IDLE") else { await client.logout(); return nil }
+            _ = try await client.select(inbox, readOnly: true)
+            let arrived = try await client.idle(maxWait: maxWait)
+            await client.logout()
+            return arrived
         } catch {
             await client.logout()
             throw error

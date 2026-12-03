@@ -29,8 +29,10 @@ struct MailboxApp: App {
                 switch phase {
                 case .active:
                     model.startAutoRefresh()
+                    model.startWatching()
                     if model.hasAccounts { model.requestNotificationsIfNeeded() }
                 case .background:
+                    model.stopWatching()
                     Self.scheduleBackgroundRefresh()
                 default:
                     break
