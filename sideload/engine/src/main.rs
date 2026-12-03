@@ -10,6 +10,7 @@
 //!   stdin, after "code": {"code":"123456"}  or  {"resend":true}  or  {"devices":true}
 //!
 //! Usage: sideload-engine <path to .ipa> [--with-pairing]
+//!        sideload-engine --info <path to .ipa> <icon.png>   (name, version, size; icon saved)
 //!   --with-pairing  places this iPhone's pairing file inside the app (for Sideload for iPhone)
 
 use std::io::{BufRead, Write};
@@ -55,6 +56,16 @@ async fn main() {
     );
 
     let args: Vec<String> = std::env::args().skip(1).collect();
+    // sideload-engine --info <app.ipa> <icon.png>: the app's name, version and size as one
+    // JSON line, its icon written to <icon.png>. Used by the Mac app to show a chosen file.
+    if args.first().map(String::as_str) == Some("--info") {
+        let (Some(ipa), Some(icon)) = (args.get(1), args.get(2)) else { fail("Usage: --info <ipa> <icon>") };
+        match core::app_info(&PathBuf::from(ipa), &PathBuf::from(icon)) {
+            Ok(v) => emit(v),
+            Err(e) => fail(e),
+        }
+        return;
+    }
     let ipa = PathBuf::from(args.iter().find(|a| !a.starts_with("--")).unwrap_or_else(|| fail("No app file given.")));
     let pairing_into_app = args.iter().any(|a| a == "--with-pairing");
     if !ipa.exists() {
