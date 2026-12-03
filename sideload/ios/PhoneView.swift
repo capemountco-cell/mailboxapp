@@ -180,7 +180,7 @@ struct PhoneView: View {
                     NumberedSteps(items: [
                         "On your Mac, open Sideload.",
                         "Connect this iPhone to the Mac with a cable and unlock it.",
-                        "Click Put Sideload on iPhone. It replaces this copy with one that's already paired.",
+                        "Click Put on iPhone. It replaces this copy with one that's already paired.",
                     ])
                 }
                 StatusLine(kind: .bad, text: "Not paired yet")

@@ -116,7 +116,7 @@ pub async fn install(
                 })?;
                 // Still paired with the Mac too? (An older Sideload could replace the Mac's pairing.)
                 if provider.get_pairing_file().await.is_err() {
-                    return Err("This Mac is no longer paired with your iPhone. Unplug the iPhone, plug it back in, unlock it and tap Trust, then click Put Sideload on iPhone again.".into());
+                    return Err("This Mac is no longer paired with your iPhone. Unplug the iPhone, plug it back in, unlock it and tap Trust, then click Put on iPhone again.".into());
                 }
                 status("Paired. Preparing Sideload for iPhone…");
                 with_pairing_file(&ipa, &pairing, mailbox_key.as_deref()).map_err(|e| format!("Couldn't prepare Sideload for iPhone: {e}"))?
@@ -142,7 +142,7 @@ pub async fn install(
             })?;
             lockdown.start_session(&provider.pairing_file).await.map_err(|e| {
                 format!(
-                    "This iPhone didn't accept Sideload's pairing. On your Mac, open the newest Sideload, connect this iPhone with a cable, unlock it, and click Put Sideload on iPhone again (tap Trust on the iPhone when it asks). Then try here once more. ({})",
+                    "This iPhone didn't accept Sideload's pairing. On your Mac, open the newest Sideload, connect this iPhone with a cable, unlock it, and click Put on iPhone again (tap Trust on the iPhone when it asks). Then try here once more. ({})",
                     plain(&e)
                 )
             })?;
@@ -254,7 +254,7 @@ fn install_error(detail: &str) -> String {
     if d.contains("does not have pairing file") {
         format!("This Mac is no longer paired with your iPhone. Unplug the iPhone, plug it back in, unlock it and tap Trust (Finder may ask too), then try again. ({detail})")
     } else if d.contains("lockdown session") || d.contains("socket") {
-        format!("The iPhone stopped the connection. On your Mac, open Sideload, connect this iPhone with a cable and click Put Sideload on iPhone again, then try once more. ({detail})")
+        format!("The iPhone stopped the connection. On your Mac, open Sideload, connect this iPhone with a cable and click Put on iPhone again, then try once more. ({detail})")
     } else if d.contains("app id") {
         format!("Apple's limit on apps for this Apple ID was reached. With a free Apple ID you can have 3 apps and register 10 a week. Remove an app you installed this way, or wait a few days. ({detail})")
     } else {
@@ -377,11 +377,17 @@ async fn new_pairing(
     // Check it before using it, and turn on Wi-Fi connections with it.
     let mut lockdown = LockdownClient::connect(provider).await.map_err(|e| e.to_string())?;
     lockdown.start_session(&pairing).await.map_err(|e| e.to_string())?;
-    if let Err(e) = lockdown
+    // Without these the iPhone refuses this pairing over its connection (it drops the
+    // secure session), so a failure here stops the setup instead of failing later on the iPhone.
+    lockdown
         .set_value("EnableWifiConnections", true.into(), Some("com.apple.mobile.wireless_lockdown"))
         .await
+        .map_err(|e| format!("Couldn't allow Sideload to connect without the cable: {e}"))?;
+    if let Err(e) = lockdown
+        .set_value("EnableWifiDebugging", true.into(), Some("com.apple.mobile.wireless_lockdown"))
+        .await
     {
-        tracing::warn!("Couldn't turn on Wi-Fi connections: {e}");
+        tracing::warn!("Couldn't turn on Wi-Fi debugging: {e}");
     }
     pairing.serialize().map_err(|e| e.to_string())
 }
