@@ -1,6 +1,11 @@
 import Foundation
 import Observation
 import SwiftUI
+#if os(iOS)
+import UIKit
+#else
+import AppKit
+#endif
 import UserNotifications
 import MailboxCore
 
@@ -103,6 +108,22 @@ final class MailboxModel {
         }
         refreshShipments()
         MailboxModel.current = self
+        // Saves run in the background; when the app is put away or quits, the latest is written at once.
+        #if os(iOS)
+        let leaving = UIApplication.didEnterBackgroundNotification
+        #else
+        let leaving = NSApplication.willTerminateNotification
+        #endif
+        leaveObserver = NotificationCenter.default.addObserver(forName: leaving, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.saveNow() }
+        }
+    }
+    private var leaveObserver: NSObjectProtocol?
+
+    /// Writes the mailbox right now, on this thread (used when the app is put away or quits).
+    func saveNow() {
+        saveSequence += 1
+        SnapshotWriter.gate.write(snapshot, sequence: saveSequence, to: store)
     }
 
     // MARK: Derived
@@ -255,7 +276,13 @@ final class MailboxModel {
     // MARK: Persistence
 
     private func persist() {
-        try? store.save(snapshot)
+        // Saved in the background: with the whole Inbox kept, writing every email out on each tap or check
+        // took long enough to freeze scrolling and taps. Writes stay in order and only the newest is written.
+        let snap = snapshot
+        let store = store
+        saveSequence += 1
+        let seq = saveSequence
+        Task.detached(priority: .utility) { await SnapshotWriter.shared.save(snap, sequence: seq, to: store) }
         refreshShipments()
         noteSettingsChange()
     }
@@ -400,9 +427,20 @@ final class MailboxModel {
     private(set) var shipments: [Shipment] = []
 
     func refreshShipments() {
-        let fresh = PackageTracker.shipments(in: snapshot.messages)
-        if fresh != shipments { shipments = fresh }
+        // Read in the background too, so the list never waits on it; only the newest result is kept.
+        let messages = snapshot.messages
+        shipmentsTask?.cancel()
+        shipmentsTask = Task.detached(priority: .utility) { [weak self] in
+            let fresh = PackageTracker.shipments(in: messages)
+            guard !Task.isCancelled else { return }
+            await MainActor.run {
+                guard let self else { return }
+                if fresh != self.shipments { self.shipments = fresh }
+            }
+        }
     }
+    private var shipmentsTask: Task<Void, Never>?
+    private var saveSequence = 0
 
     private static let deliveredKey = "notifiedDeliveredPackages"
 
@@ -601,6 +639,8 @@ final class MailboxModel {
         InboxGuard.releaseNumbers(&snapshot.messages, renumbered: result.renumberedIDs)
         snapshot.messages.removeAll { result.removedIDs.contains($0.id) && $0.folder != .later }
         for id in result.removedIDs { shadowCopies[id] = nil }
+        // Only look for a copy without a server number when there is one (rare): saves a scan per new email.
+        let hasUnnumbered = snapshot.messages.contains { $0.uid == 0 && $0.accountID == account.id }
         var index: [String: Int] = [:]
         for (i, m) in snapshot.messages.enumerated() { index[m.id] = i }
         for incoming in result.messages {
@@ -614,8 +654,9 @@ final class MailboxModel {
                 existing.isRead = incoming.isRead
                 if existing.isFlagged && !incoming.isFlagged { existing.unstarred(isKnownContact: isContact(existing)) }
                 existing.isFlagged = incoming.isFlagged
-                snapshot.messages[i] = existing
-            } else if let i = InboxGuard.adoptNumber(from: incoming, into: &snapshot.messages) {
+                // Only when something changed: rewriting unchanged emails redrew the whole list on every check.
+                if existing != snapshot.messages[i] { snapshot.messages[i] = existing }
+            } else if hasUnnumbered, let i = InboxGuard.adoptNumber(from: incoming, into: &snapshot.messages) {
                 // Our copy had lost its server number (moved without one being reported, or renumbered):
                 // it takes this one and stays where it was, rather than showing twice.
                 index[snapshot.messages[i].id] = i
@@ -1758,4 +1799,40 @@ extension MailboxModel {
 enum LearnHabits {
     static let key = "learnHabits"
     static var isOn: Bool { UserDefaults.standard.object(forKey: key) as? Bool ?? true }
+}
+
+/// Writes the saved mailbox off the main thread, one write at a time. While a write is running, further
+/// saves only replace the waiting copy, so a burst of changes costs one or two writes, never a queue.
+actor SnapshotWriter {
+    static let shared = SnapshotWriter()
+    /// Every write, background or immediate, goes through here: never an older copy over a newer one.
+    nonisolated static let gate = SaveGate()
+    private var pending: (MailboxSnapshot, Int)?
+    private var writing = false
+
+    func save(_ snapshot: MailboxSnapshot, sequence: Int, to store: SnapshotStore) async {
+        if let p = pending, p.1 > sequence { return }
+        pending = (snapshot, sequence)
+        guard !writing else { return }
+        writing = true
+        while let next = pending {
+            pending = nil
+            Self.gate.write(next.0, sequence: next.1, to: store)
+            await Task.yield()
+        }
+        writing = false
+    }
+}
+
+final class SaveGate: @unchecked Sendable {
+    private let lock = NSLock()
+    private var lastWritten = 0
+
+    func write(_ snapshot: MailboxSnapshot, sequence: Int, to store: SnapshotStore) {
+        lock.lock()
+        defer { lock.unlock() }
+        guard sequence > lastWritten else { return }
+        try? store.save(snapshot)
+        lastWritten = sequence
+    }
 }
