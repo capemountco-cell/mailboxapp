@@ -31,6 +31,7 @@ struct PhoneView: View {
     /// Apps installed from a file, kept so they can be renewed.
     @State private var library: [String] = AppLibrary.names
     @State private var accountMenuOpen = false
+    @State private var confirmingRemove = false
     /// Which way the account sheet opened: changing the Apple ID, or only its password.
     @State private var passwordOnly = false
     /// What's typed in the account sheet. Nothing saved changes until Save.
@@ -361,16 +362,13 @@ struct PhoneView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 22) {
                 VStack(alignment: .leading, spacing: 4) {
-                    HStack(alignment: .center, spacing: 12) {
-                        Text("Sideload").font(.system(size: 32, weight: .bold)).foregroundStyle(Theme.ink)
-                        Spacer(minLength: 0)
-                        accountChip
-                    }
+                    Text("Sideload").font(.system(size: 32, weight: .bold)).foregroundStyle(Theme.ink)
                     Text("Install apps on this iPhone, and keep them working.")
                         .font(.system(size: 15.5)).foregroundStyle(Theme.ink2)
                 }
                 .padding(.top, 8)
 
+                accountPicker
                 vpnCard
                 activity
                 if let hint {
@@ -433,8 +431,19 @@ struct PhoneView: View {
                 Text("With a free Apple ID, apps last 7 days and you can have 3 at once, Sideload included. Sideload reminds you the day before one stops opening.")
                     .font(.system(size: 13)).foregroundStyle(Theme.ink2)
                     .fixedSize(horizontal: false, vertical: true)
+                TextLink(title: "Show the setup steps again") {
+                    installer.reset()
+                    step = paired ? afterPairing : .pair
+                    setupDone = false
+                }
             }
             .padding(20)
+            .confirmationDialog("Remove \(appleID) from this iPhone?", isPresented: $confirmingRemove, titleVisibility: .visible) {
+                Button("Remove", role: .destructive) { signOut() }
+                Button("Cancel", role: .cancel) {}
+            } message: {
+                Text("Its saved password is deleted. Apps already installed keep working until they expire.")
+            }
         }
     }
 
@@ -497,41 +506,57 @@ struct PhoneView: View {
 
     private var initial: String { appleID.first.map { String($0).uppercased() } ?? "?" }
 
-    /// Top right of the home screen: who's signed in. Tap for the menu.
-    @ViewBuilder private var accountChip: some View {
-        if appleID.contains("@") {
-            Button { accountMenuOpen = true } label: {
-                HStack(spacing: 8) {
-                    avatar(size: 32)
-                    Text(appleID)
-                        .font(.system(size: 14, weight: .semibold))
-                        .foregroundStyle(Theme.ink)
-                        .lineLimit(1).truncationMode(.middle)
-                        .frame(maxWidth: 150)
-                    Image(systemName: "chevron.down")
-                        .font(.system(size: 12, weight: .bold))
-                        .foregroundStyle(Theme.ink2)
-                        .rotationEffect(.degrees(accountMenuOpen ? 180 : 0))
-                }
-                .padding(.leading, 6).padding(.trailing, 12)
-                .frame(minHeight: 44)
-                .background(Color.white, in: Capsule())
-                .overlay(Capsule().strokeBorder(accountMenuOpen ? Theme.slate : Theme.hairline))
-                .overlay(alignment: .topTrailing) {
-                    if !signedIn {
-                        Circle().fill(Theme.bad).frame(width: 10, height: 10).offset(x: -2, y: 2)
+    /// The Apple ID on the home screen: a drop-down of the Apple IDs saved on this iPhone.
+    /// Picking one switches to it; nothing here can change a saved password by accident.
+    @ViewBuilder private var accountPicker: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("Apple ID").font(.system(size: 14, weight: .semibold)).foregroundStyle(Theme.ink2)
+            if appleID.contains("@") {
+                Menu {
+                    Section {
+                        ForEach(savedAccounts, id: \.self) { account in
+                            Button { if account != appleID { switchTo(account) } } label: {
+                                if account == appleID { Label(account, systemImage: "checkmark") } else { Text(account) }
+                            }
+                        }
                     }
+                    Section {
+                        Button { openAccount(passwordOnly: false) } label: { Label("Add an Apple ID…", systemImage: "plus") }
+                    }
+                    Section {
+                        Button(role: .destructive) { confirmingRemove = true } label: {
+                            Label("Remove this Apple ID…", systemImage: "trash")
+                        }
+                    }
+                } label: {
+                    HStack(spacing: 12) {
+                        avatar(size: 36)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(appleID).font(.system(size: 16, weight: .semibold)).foregroundStyle(Theme.ink)
+                                .lineLimit(1).truncationMode(.middle)
+                            Text(signedIn ? "Password saved\(paidAccount ? " · Paid developer account" : "")" : "Password needed to install")
+                                .font(.system(size: 13, weight: .medium))
+                                .foregroundStyle(signedIn ? Theme.good : Theme.bad)
+                                .lineLimit(1)
+                        }
+                        Spacer(minLength: 0)
+                        Image(systemName: "chevron.up.chevron.down")
+                            .font(.system(size: 14, weight: .semibold)).foregroundStyle(Theme.ink2)
+                    }
+                    .padding(.horizontal, 14).frame(minHeight: 60)
+                    .background(Color.white, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Theme.hairline))
+                    .contentShape(Rectangle())
                 }
-                .contentShape(Capsule())
+                .buttonStyle(.plain)
+                .accessibilityLabel("Apple ID: \(appleID)")
+                .accessibilityHint("Choose a saved Apple ID or add one")
+                if !signedIn {
+                    SmallButton(title: "Enter password for this Apple ID") { openAccount(passwordOnly: true) }
+                }
+            } else {
+                SecondaryButton(title: "Sign in with an Apple ID") { openAccount(passwordOnly: false) }
             }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Apple ID: \(appleID)")
-            .accessibilityHint("Opens the Apple ID menu")
-            .popover(isPresented: $accountMenuOpen, attachmentAnchor: .rect(.bounds), arrowEdge: .top) {
-                accountMenu.presentationCompactAdaptation(.popover)
-            }
-        } else {
-            SmallButton(title: "Sign in") { openAccount(passwordOnly: false) }
         }
     }
 
@@ -559,89 +584,6 @@ struct PhoneView: View {
 
     private func forget(_ account: String) {
         accountsList = accountsList.split(separator: "\n").map(String.init).filter { $0 != account }.joined(separator: "\n")
-    }
-
-    private var accountMenu: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Text("SIGNED IN AS")
-                .font(.system(size: 12.5, weight: .semibold)).foregroundStyle(Theme.ink2)
-                .padding(.horizontal, 16).padding(.top, 14).padding(.bottom, 6)
-            HStack(spacing: 12) {
-                avatar(size: 40)
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(appleID).font(.system(size: 15.5, weight: .semibold)).foregroundStyle(Theme.ink)
-                        .lineLimit(1).truncationMode(.middle)
-                    Text(signedIn
-                         ? "Password saved · \(paidAccount ? "Paid developer account" : "Free Apple ID")"
-                         : "Password needed to install")
-                        .font(.system(size: 13, weight: .medium))
-                        .foregroundStyle(signedIn ? Theme.good : Theme.bad)
-                        .lineLimit(2)
-                }
-                Spacer(minLength: 0)
-                Image(systemName: signedIn ? "checkmark" : "exclamationmark.circle")
-                    .font(.system(size: 15, weight: .bold))
-                    .foregroundStyle(signedIn ? Theme.good : Theme.bad)
-            }
-            .padding(.horizontal, 16).padding(.bottom, 12)
-            .contentShape(Rectangle())
-            .onTapGesture { if !signedIn { openAccount(passwordOnly: true) } else { accountMenuOpen = false } }
-
-            ForEach(savedAccounts.dropFirst(), id: \.self) { other in
-                Button { switchTo(other) } label: {
-                    HStack(spacing: 12) {
-                        Text(other.first.map { String($0).uppercased() } ?? "?")
-                            .font(.system(size: 15, weight: .semibold)).foregroundStyle(Theme.slate)
-                            .frame(width: 40, height: 40)
-                            .background(Theme.page, in: Circle())
-                        Text(other).font(.system(size: 15, weight: .medium)).foregroundStyle(Theme.ink)
-                            .lineLimit(1).truncationMode(.middle)
-                        Spacer(minLength: 0)
-                    }
-                    .padding(.horizontal, 16).frame(minHeight: 52)
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityHint("Switch to this Apple ID")
-            }
-
-            Divider().overlay(Theme.hairline)
-            menuRow("Use another Apple ID…", icon: "person.crop.circle.badge.plus") { openAccount(passwordOnly: false) }
-            menuRow("Show setup steps again", icon: "list.number") {
-                accountMenuOpen = false
-                installer.reset()
-                step = paired ? afterPairing : .pair
-                setupDone = false
-            }
-            Divider().overlay(Theme.hairline)
-            menuRow("Sign out", icon: "rectangle.portrait.and.arrow.right", destructive: true) { signOut() }
-        }
-        .frame(width: 318)
-        .background(Color.white)
-    }
-
-    private func tag(_ text: String) -> some View {
-        Text(text)
-            .font(.system(size: 12.5, weight: .semibold))
-            .foregroundStyle(Theme.ink2)
-            .padding(.horizontal, 8).padding(.vertical, 5)
-            .background(Theme.page, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
-    }
-
-    private func menuRow(_ title: String, icon: String, destructive: Bool = false, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            HStack(spacing: 12) {
-                Image(systemName: icon).font(.system(size: 16)).frame(width: 22)
-                    .foregroundStyle(destructive ? Theme.bad : Theme.slate)
-                Text(title).font(.system(size: 15.5, weight: destructive ? .semibold : .medium))
-                    .foregroundStyle(destructive ? Theme.bad : Theme.ink)
-                Spacer(minLength: 0)
-            }
-            .padding(.horizontal, 16)
-            .frame(minHeight: 50)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
     }
 
     /// Closes the menu, then opens the account sheet once the menu is gone. The saved Apple ID
