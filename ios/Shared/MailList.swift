@@ -12,8 +12,7 @@ struct MailList: View {
     var onArchived: () -> Void = {}
     @AppStorage(CompactList.key) private var compactSetting = true
     @AppStorage(BackgroundTheme.storageKey) private var themeRaw = BackgroundTheme.porcelain.rawValue
-    @AppStorage("mailboxPremium") private var premium = false
-    private var selectionAccent: Color { Color(hex: BackgroundTheme.effective(themeRaw, premium: premium).selection) }
+    private var selectionAccent: Color { Color(hex: BackgroundTheme.effective(themeRaw).selection) }
     /// Search for this text (BlackBerry's "Search sender / subject").
     var onSearch: (String) -> Void = { _ in }
     @State private var makeRule: MailMessage?

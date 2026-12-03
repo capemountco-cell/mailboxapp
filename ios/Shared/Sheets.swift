@@ -472,7 +472,7 @@ struct ComposeView: View {
     }
 
     @ViewBuilder private var sendControls: some View {
-                        if sendLaterEnabled && model.isPremium {
+                        if sendLaterEnabled {
                             if draft.sendAt != nil {
                                 // A time is set: a small dashed clock to change it.
                                 Button { showSendLater = true } label: {
@@ -509,7 +509,7 @@ struct ComposeView: View {
                                 .padding(.leading, 4)
                                 // Like iMessage: press and hold Send (right-click on Mac) to send it later instead.
                                 .contextMenu {
-                                    if sendLaterEnabled && model.isPremium {
+                                    if sendLaterEnabled {
                                         Button { showSendLater = true } label: { Label("Send Later…", systemImage: "clock") }
                                     }
                                 }
@@ -1030,11 +1030,6 @@ struct SendLaterPicker: View {
             HStack {
                 Text("Send later").font(.system(size: 20, weight: .bold)).foregroundStyle(Palette.ink)
                 Spacer()
-                Text("Premium")
-                    .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(Palette.snoozeInk)
-                    .padding(.horizontal, 9).padding(.vertical, 3)
-                    .background(Palette.snoozeTint, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
             }
             if picking {
                 DatePicker("Send at", selection: $custom, in: Date()..., displayedComponents: [.date, .hourAndMinute])

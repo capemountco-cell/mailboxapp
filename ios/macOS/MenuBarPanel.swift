@@ -7,9 +7,8 @@ struct MenuBarPanel: View {
     @Environment(MailboxModel.self) private var model
     @Environment(\.openWindow) private var openWindow
     @AppStorage(BackgroundTheme.storageKey) private var themeRaw = BackgroundTheme.porcelain.rawValue
-    @AppStorage("mailboxPremium") private var premium = false
     /// Follows the theme chosen in the app, like every other screen.
-    private var theme: BackgroundTheme { BackgroundTheme.effective(themeRaw, premium: premium) }
+    private var theme: BackgroundTheme { BackgroundTheme.effective(themeRaw) }
 
     var body: some View {
         let summary = model.summary

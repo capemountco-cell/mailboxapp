@@ -147,9 +147,8 @@ final class MailboxModel {
         return m.accountID == a.id
     }
     var summary: InboxSummary { InboxSummary.make(from: snapshot.messages) }
-    /// Server summaries, quick replies and describe-it search: a Premium feature. The switch is kept
-    /// when Premium lapses, so it comes back on by itself if they subscribe again.
-    var serverAssistOn: Bool { snapshot.smartSorting && isPremium }
+    /// Server summaries, quick replies and describe-it search (Settings › Smart sorting).
+    var serverAssistOn: Bool { snapshot.smartSorting }
 
     var smartSorting: Bool {
         get { snapshot.smartSorting }
@@ -203,46 +202,6 @@ final class MailboxModel {
         .sorted { ($0.count, $0.latest.date) > ($1.count, $1.latest.date) }
     }
     var lastSync: Date? { snapshot.lastSync }
-
-    /// Free plan: smart summaries per calendar month.
-    let freeSummaryLimit = 30
-
-    /// Free plan nudge: 80 when 80%+ of this month's summaries are used, 100 when all are used.
-    /// Hidden once dismissed, until the next level or next month.
-    var usageBannerLevel: Int? {
-        guard !isPremium else { return nil }
-        let used = summariesThisMonth
-        let level = used >= freeSummaryLimit ? 100 : (Double(used) >= Double(freeSummaryLimit) * 0.8 ? 80 : 0)
-        guard level > 0 else { return nil }
-        return UserDefaults.standard.string(forKey: "usageBannerDismissed") == usageBannerKey(level) ? nil : level
-    }
-
-    func dismissUsageBanner() {
-        if let level = usageBannerLevel { UserDefaults.standard.set(usageBannerKey(level), forKey: "usageBannerDismissed") }
-        bannerTick += 1
-    }
-
-    /// Bumped so views refresh after a dismissal (UserDefaults isn't observed).
-    var bannerTick = 0
-
-    private func usageBannerKey(_ level: Int) -> String {
-        let c = Calendar.current.dateComponents([.year, .month], from: Date())
-        return "\(c.year ?? 0)-\(c.month ?? 0)-\(level)"
-    }
-
-    /// First day of next month, when free summaries reset.
-    var summariesResetDate: Date {
-        let cal = Calendar.current
-        let start = cal.date(from: cal.dateComponents([.year, .month], from: Date())) ?? Date()
-        return cal.date(byAdding: .month, value: 1, to: start) ?? Date()
-    }
-
-    /// Smart summaries made this month (emails that got a one-line summary).
-    var summariesThisMonth: Int {
-        let cal = Calendar.current
-        let now = Date()
-        return snapshot.messages.filter { $0.gist != nil && cal.isDate($0.date, equalTo: now, toGranularity: .month) }.count
-    }
 
     func messages(in folder: MailFolder, category: MailCategory? = nil, search: String = "") -> [MailMessage] {
         var list = snapshot.messages.filter { $0.folder == folder && inShownAccount($0) }
@@ -506,7 +465,6 @@ final class MailboxModel {
     }
 
     func refresh() async {
-        await checkBilling()
         await sendDueScheduled()
         guard !isSyncing else { return }
         wakeSnoozed()
@@ -761,10 +719,7 @@ final class MailboxModel {
         let fresh = snapshot.messages.filter { $0.gist == nil }.sorted { $0.date > $1.date }
         let inbox = fresh.filter { $0.folder == .inbox }
         let noise = fresh.filter { $0.folder == .noise && !$0.isBulk }
-        // Free plan: summaries stop at the monthly limit (sorting on the device carries on).
-        let allowance = isPremium ? 25 : min(25, max(0, freeSummaryLimit - summariesThisMonth))
-        guard allowance > 0 else { return }
-        let candidates = Array((inbox + noise).prefix(allowance))
+        let candidates = Array((inbox + noise).prefix(25))
         guard !candidates.isEmpty, let results = await assist.triage(candidates) else { return }
         withAnimation(.easeInOut) {
             AssistClient.apply(results, to: &snapshot.messages, lists: snapshot.senderLists, rules: rules)
@@ -773,11 +728,10 @@ final class MailboxModel {
     }
 
     /// Summaries written on the device by Apple's own model (newer iPhones and Macs), when Server
-    /// summaries are off. Same monthly allowance as server summaries on the free plan.
+    /// summaries are off.
     private func onDeviceSummaries() async {
         guard !serverAssistOn, OnDeviceWriter.isOn, OnDeviceWriter.isAvailable else { return }
-        let allowance = isPremium ? 10 : min(10, max(0, freeSummaryLimit - summariesThisMonth))
-        guard allowance > 0 else { return }
+        let allowance = 10
         let candidates = snapshot.messages
             .filter { $0.gist == nil && $0.folder == .inbox && !$0.isBulk && $0.category.belongsInInbox }
             .sorted { $0.date > $1.date }
@@ -1320,82 +1274,7 @@ final class MailboxModel {
         loadDrafts()
     }
 
-    // MARK: Send later (Premium, off by default)
-
-    // MARK: Premium (paid on Mailbox's website through Stripe)
-
-    /// Premium unlocks paid features. Set after checkout and re-checked with the website.
-    var isPremium: Bool = UserDefaults.standard.bool(forKey: "mailboxPremium") {
-        didSet { UserDefaults.standard.set(isPremium, forKey: "mailboxPremium") }
-    }
-    var premiumPlan: PremiumPlan? = UserDefaults.standard.string(forKey: "mailboxPlan").flatMap(PremiumPlan.init(rawValue:)) {
-        didSet { UserDefaults.standard.set(premiumPlan?.rawValue, forKey: "mailboxPlan") }
-    }
-    /// The Stripe customer id (not a secret on its own; it lets this device re-check its plan).
-    private var billingCustomer: String? = UserDefaults.standard.string(forKey: "mailboxCustomer") {
-        didSet { UserDefaults.standard.set(billingCustomer, forKey: "mailboxCustomer") }
-    }
-    /// A checkout opened in the browser that hasn't finished yet.
-    private(set) var pendingCheckout: String? = UserDefaults.standard.string(forKey: "mailboxPendingCheckout") {
-        didSet { UserDefaults.standard.set(pendingCheckout, forKey: "mailboxPendingCheckout") }
-    }
-    private let billing = BillingClient()
-    private var lastPlanCheck = Date.distantPast
-
-    private func apply(_ e: Entitlement) {
-        if let c = e.customer { billingCustomer = c }
-        isPremium = e.premium
-        premiumPlan = e.premium ? e.plan : nil
-    }
-
-    /// Creates a payment page for the plan. Open the returned link in the browser.
-    func startCheckout(_ plan: PremiumPlan) async -> URL? {
-        guard let made = await billing.checkout(plan, email: accounts.first?.email) else { return nil }
-        pendingCheckout = made.session
-        return made.url
-    }
-
-    /// Called whenever the app comes back to the front (and from the Plans sheet while waiting).
-    /// Returns true once Premium is unlocked.
-    @discardableResult
-    func checkBilling(force: Bool = false) async -> Bool {
-        if let session = pendingCheckout, let e = await billing.status(session: session) {
-            switch e.state {
-            case .active:
-                apply(e)
-                pendingCheckout = nil
-                lastPlanCheck = Date()
-                return true
-            case .pending:
-                return false
-            case .none:
-                pendingCheckout = nil
-            }
-        }
-        // Re-check an existing plan now and then, so a cancelled subscription ends.
-        guard let customer = billingCustomer, force || Date().timeIntervalSince(lastPlanCheck) > 6 * 3600 else { return isPremium }
-        lastPlanCheck = Date()
-        if let e = await billing.status(customer: customer), e.state != .pending { apply(e) }
-        return isPremium
-    }
-
-    /// Finds an earlier purchase made with the email of any connected account.
-    func restorePurchase() async -> Bool {
-        for account in accounts {
-            if let e = await billing.restore(email: account.email), e.premium {
-                apply(e)
-                lastPlanCheck = Date()
-                return true
-            }
-        }
-        return false
-    }
-
-    /// Stripe's page to change or cancel the subscription.
-    func manageSubscriptionLink() async -> URL? {
-        guard let customer = billingCustomer else { return nil }
-        return await billing.portal(customer: customer)
-    }
+    // MARK: Send later (off by default)
 
     /// Saves the draft with a send time; it goes out from this device when that time comes.
     func scheduleSend(_ c: ComposeDraft, at date: Date) {
@@ -1820,8 +1699,7 @@ enum SpamWholeSender {
 }
 
 extension MailboxModel {
-    /// Free includes one email account; adding another opens the plans instead.
-    var canAddAccount: Bool { isPremium || accounts.isEmpty }
+
 }
 
 

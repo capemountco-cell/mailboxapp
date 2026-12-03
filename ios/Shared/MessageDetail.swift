@@ -181,7 +181,7 @@ struct MessageDetail: View {
                                                sending: inlineSending) { Task { await sendInline(m) } }
                                         // Press and hold Send (right-click on Mac) to send the reply later.
                                         .contextMenu {
-                                            if sendLaterEnabled && model.isPremium
+                                            if sendLaterEnabled
                                                 && !inlineReply.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                                                 Button { inlineSendLater = true } label: { Label("Send Later…", systemImage: "clock") }
                                             }
