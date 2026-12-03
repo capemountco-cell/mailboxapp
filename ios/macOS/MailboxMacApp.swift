@@ -20,6 +20,7 @@ struct MailboxMacApp: App {
             .frame(minWidth: 900, minHeight: 600)
             .onAppear {
                 model.startAutoRefresh(every: 60)
+                model.startWatching()
                 AppUpdater.shared.start()
             }
         }
@@ -40,7 +41,7 @@ struct MailboxMacApp: App {
             MenuBarPanel()
                 .environment(model)
                 .preferredColorScheme(.light)
-                .onAppear { model.startAutoRefresh(every: 60) }
+                .onAppear { model.startAutoRefresh(every: 60); model.startWatching() }
         } label: {
             MenuBarLabel(summary: model.summary)
         }
@@ -60,7 +61,15 @@ final class MailboxAppDelegate: NSObject, NSApplicationDelegate {
     /// Updates start checking the moment Mailbox launches, even when it opens straight into the menu bar
     /// (launch at login) and the main window never appears.
     func applicationDidFinishLaunching(_ notification: Notification) {
-        MainActor.assumeIsolated { AppUpdater.shared.start() }
+        MainActor.assumeIsolated {
+            AppUpdater.shared.start()
+            // Mail is checked and watched from launch, even when Mailbox opens straight into the menu bar
+            // (launch at login) and neither the window nor the menu bar panel has been opened yet.
+            if let model = MailboxModel.current {
+                model.startAutoRefresh(every: 60)
+                model.startWatching()
+            }
+        }
     }
 
     func applicationWillTerminate(_ notification: Notification) {

@@ -117,8 +117,15 @@ final class MailboxModel {
         leaveObserver = NotificationCenter.default.addObserver(forName: leaving, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.saveNow() }
         }
+        #if os(macOS)
+        // macOS slows down ("App Nap") apps that sit in the background, which held new-mail checks and
+        // notifications back by minutes. Mailbox is a mail app: keep it awake (the Mac can still sleep).
+        appNapGuard = ProcessInfo.processInfo.beginActivity(options: [.userInitiatedAllowingIdleSystemSleep],
+                                                            reason: "Watching for new mail")
+        #endif
     }
     private var leaveObserver: NSObjectProtocol?
+    private var appNapGuard: NSObjectProtocol?
 
     /// Writes the mailbox right now, on this thread (used when the app is put away or quits).
     func saveNow() {
@@ -464,11 +471,77 @@ final class MailboxModel {
         }
     }
 
+    // MARK: Live new mail (IMAP IDLE)
+
+    /// One open connection per account waiting on the Inbox: the server says the moment mail lands and a
+    /// check starts straight away, instead of waiting up to a minute for the next timer check.
+    private var watchers: [String: (token: UUID, task: Task<Void, Never>)] = [:]
+    private var watching = false
+    /// Accounts whose server can't hold a connection open for new mail: the timer check covers them.
+    private var cannotWatch: Set<String> = []
+    /// New mail was reported while a check was already running: check again as soon as it's done.
+    private var refreshQueued = false
+
+    /// While the app is open (iPhone) or running (Mac).
+    func startWatching() {
+        watching = true
+        launchWatchers()
+    }
+
+    /// iPhone: iOS suspends the app in the background, so the connections are let go.
+    func stopWatching() {
+        watching = false
+        watchers.values.forEach { $0.task.cancel() }
+        watchers = [:]
+    }
+
+    private func launchWatchers() {
+        guard watching else { return }
+        for account in snapshot.accounts where watchers[account.id] == nil && !cannotWatch.contains(account.id) {
+            let id = account.id
+            let token = UUID()
+            let task = Task { [weak self] in
+                var failures = 0
+                while !Task.isCancelled {
+                    guard let self, let account = self.snapshot.accounts.first(where: { $0.id == id }),
+                          let password = Keychain.read(id) else { break }
+                    do {
+                        // Servers drop a quiet connection after about ten minutes: start a fresh wait before then.
+                        guard let arrived = try await self.engine.waitForNewMail(account, password: password,
+                                                                                 maxWait: 9 * 60) else {
+                            self.cannotWatch.insert(id)
+                            break // The server can't do this; the regular check every minute carries on.
+                        }
+                        failures = 0
+                        if arrived && !Task.isCancelled { self.refreshSoon() }
+                    } catch {
+                        // No signal or a server hiccup: wait a little longer each time, up to five minutes.
+                        failures += 1
+                        try? await Task.sleep(nanoseconds: UInt64(min(300, 10 * failures)) * 1_000_000_000)
+                    }
+                }
+                self?.watcherEnded(id, token: token)
+            }
+            watchers[id] = (token, task)
+        }
+    }
+
+    /// Forgets a watcher that stopped by itself (account removed, signed out), so a later check can start it again.
+    private func watcherEnded(_ id: String, token: UUID) {
+        if watchers[id]?.token == token { watchers[id] = nil }
+    }
+
+    /// Checks now, or right after the check that's running.
+    func refreshSoon() {
+        if isSyncing { refreshQueued = true } else { Task { await refresh() } }
+    }
+
     func refresh() async {
         await sendDueScheduled()
         guard !isSyncing else { return }
         wakeSnoozed()
         guard hasAccounts else { return }
+        launchWatchers()
         isSyncing = true
         var problems: [SyncProblem] = []
         var unreachable = false
@@ -558,9 +631,15 @@ final class MailboxModel {
         persist()
         // Mail is in: let the next check start even while summaries are still being written.
         isSyncing = false
+        if refreshQueued {
+            refreshQueued = false
+            Task { await refresh() }
+        }
         await smartSort()
-        await onDeviceSummaries()
+        // Notify before the summaries written on the device: those take a few seconds per email and held
+        // every notification back until all were done.
         notifyNewMail(previousSync: previousSync)
+        await onDeviceSummaries()
         // Fetch the newest emails' text in the background so they open instantly.
         Task { await prefetchBodies() }
     }
