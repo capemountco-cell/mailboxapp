@@ -493,10 +493,12 @@ final class MailboxModel {
                 guard let box = roles.serverName(for: folder) else { continue }
                 let filter = SpamFilter(model: snapshot.spamModel, lists: snapshot.senderLists)
                 var known: [UInt32: MailMessage] = [:]
-                for m in snapshot.messages where m.accountID == account.id && m.serverMailbox == box { known[m.uid] = m }
+                // An email held without a server number (uid 0) isn't known by number: several would collapse
+                // into one entry. It takes its new number when it is downloaded again (see merge).
+                for m in snapshot.messages where m.accountID == account.id && m.serverMailbox == box && m.uid != 0 { known[m.uid] = m }
                 // Hidden second copies (an email Gmail has in both Inbox and Noise) count as known, so they
                 // aren't downloaded again on every check.
-                for m in shadowCopies.values where m.accountID == account.id && m.serverMailbox == box && known[m.uid] == nil {
+                for m in shadowCopies.values where m.accountID == account.id && m.serverMailbox == box && m.uid != 0 && known[m.uid] == nil {
                     known[m.uid] = m
                 }
                 let validityKey = "\(account.id)|\(box)"
@@ -594,6 +596,9 @@ final class MailboxModel {
     }
 
     private func merge(_ result: SyncResult, folder: MailFolder, account: MailAccount) {
+        // The server renumbered the folder: emails waiting in Later give up their old numbers, so they can't
+        // hide the different email that has that number now (they take their own new one when it comes down).
+        InboxGuard.releaseNumbers(&snapshot.messages, renumbered: result.renumberedIDs)
         snapshot.messages.removeAll { result.removedIDs.contains($0.id) && $0.folder != .later }
         for id in result.removedIDs { shadowCopies[id] = nil }
         var index: [String: Int] = [:]
@@ -610,6 +615,10 @@ final class MailboxModel {
                 if existing.isFlagged && !incoming.isFlagged { existing.unstarred(isKnownContact: isContact(existing)) }
                 existing.isFlagged = incoming.isFlagged
                 snapshot.messages[i] = existing
+            } else if let i = InboxGuard.adoptNumber(from: incoming, into: &snapshot.messages) {
+                // Our copy had lost its server number (moved without one being reported, or renumbered):
+                // it takes this one and stays where it was, rather than showing twice.
+                index[snapshot.messages[i].id] = i
             } else {
                 snapshot.messages.append(incoming)
                 index[incoming.id] = snapshot.messages.count - 1
@@ -647,7 +656,11 @@ final class MailboxModel {
     /// so the inbox stays clean on your other devices too (when "Tidy my server inbox" is on).
     private func fileFiltered(account: MailAccount, password: String, roles: MailboxRoles) async {
         guard tidyServer else { return }
-        let mine = snapshot.messages.filter { $0.accountID == account.id && $0.serverMailbox == roles.inbox }
+        // An email you just moved to Spam or Noise (and the sender's others) is still within its few seconds
+        // of Undo: leave it to that action. Filed now, it would get a new id and Undo would leave it in Spam.
+        var waiting = Set(pendingSiblings.map(\.id))
+        if pendingRevert != nil, let t = toast { waiting.insert(t.messageID) }
+        let mine = snapshot.messages.filter { $0.accountID == account.id && $0.serverMailbox == roles.inbox && !waiting.contains($0.id) }
         let spam = mine.filter { $0.folder == .spam }
         let noise = mine.filter { $0.folder == .noise }
         if !spam.isEmpty, roles.spam != nil,

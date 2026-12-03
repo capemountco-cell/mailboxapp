@@ -11,6 +11,9 @@ public struct SyncResult: Sendable {
     public var removedIDs: Set<String>
     /// The folder's UIDVALIDITY now (0 if the server didn't say). Pass it back as `knownValidity` next time.
     public var uidValidity: UInt32 = 0
+    /// Ids of cached emails whose numbers no longer mean anything because the server renumbered the
+    /// folder (UIDVALIDITY changed). Also listed in `removedIDs`.
+    public var renumberedIDs: Set<String> = []
 }
 
 /// Stateless helpers that open a connection, do one job and log out.
@@ -111,7 +114,8 @@ public struct MailEngine: Sendable {
                 }
             }
             let removed = Set(known.filter { !present.contains($0.key) && (wholeFolder || $0.value.date >= since) }.map(\.value.id))
-            return SyncResult(messages: out, removedIDs: removed.union(renumbered), uidValidity: info.uidValidity)
+            return SyncResult(messages: out, removedIDs: removed.union(renumbered), uidValidity: info.uidValidity,
+                              renumberedIDs: renumbered)
         }
     }
 
