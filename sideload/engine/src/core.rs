@@ -2,7 +2,7 @@
 //! Apple ID and install it on an iPhone.
 //!
 //! On the Mac the iPhone is reached through the cable (or Wi-Fi) with usbmuxd. On the iPhone
-//! itself, Sideload reaches its own phone through LocalDevVPN, which loops 10.7.0.1 back to the
+//! itself, Sideload reaches its own phone through its own connection (a VPN), which loops 10.7.0.1 back to the
 //! device, using the pairing file the Mac version placed in the app.
 
 use std::io::{Read, Write};
@@ -34,7 +34,7 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 use tokio::sync::{Mutex, mpsc};
 
-/// The address LocalDevVPN gives the iPhone's own services.
+/// The address the connection gives the iPhone's own services.
 pub const LOOPBACK_DEVICE: &str = "10.7.0.1";
 
 /// Where the iPhone is.
@@ -45,7 +45,7 @@ pub enum Target {
     /// `mailbox_key` (the buyer's Mailbox download key) is placed beside it, so the iPhone
     /// version can fetch Mailbox without asking for the purchase link again.
     Usbmuxd { pairing_into_app: bool, mailbox_key: Option<String> },
-    /// The iPhone version: its own phone, through LocalDevVPN, with the given pairing file.
+    /// The iPhone version: its own phone, through its connection, with the given pairing file.
     Network { ip: IpAddr, pairing: Vec<u8> },
 }
 
@@ -102,8 +102,8 @@ pub async fn install(
                     tracing::warn!("Couldn't turn on Wi-Fi connections: {e}");
                     status("Couldn't change a setting on your iPhone. Keep it unlocked and try again if Sideload on the iPhone can't connect.");
                 }
-                // A pairing of its own, made now over the cable (the way pairing tools for
-                // LocalDevVPN make theirs): the Mac's own pairing isn't accepted over the network.
+                // A pairing of its own, made now over the cable (the way on-device
+                // pairing tools make theirs): the Mac's own pairing isn't accepted over the network.
                 if !over_usb {
                     return Err("Connect your iPhone to this Mac with a cable for this step.".into());
                 }
@@ -114,6 +114,10 @@ pub async fn install(
                         plain(&e)
                     )
                 })?;
+                // Still paired with the Mac too? (An older Sideload could replace the Mac's pairing.)
+                if provider.get_pairing_file().await.is_err() {
+                    return Err("This Mac is no longer paired with your iPhone. Unplug the iPhone, plug it back in, unlock it and tap Trust, then click Put Sideload on iPhone again.".into());
+                }
                 status("Paired. Preparing Sideload for iPhone…");
                 with_pairing_file(&ipa, &pairing, mailbox_key.as_deref()).map_err(|e| format!("Couldn't prepare Sideload for iPhone: {e}"))?
             } else {
@@ -134,7 +138,7 @@ pub async fn install(
             // Check before signing in, so nobody types a code only to fail afterwards:
             // is the connection on, and does the iPhone accept this pairing?
             let mut lockdown = LockdownClient::connect(&provider).await.map_err(|_| {
-                "Couldn't reach this iPhone. Turn on the connection (LocalDevVPN: open it and tap Connect), then try again.".to_string()
+                "Couldn't reach this iPhone through the connection. Turn Sideload's connection on and try again. If it stays like this, turn the connection off and on again.".to_string()
             })?;
             lockdown.start_session(&provider.pairing_file).await.map_err(|e| {
                 format!(
@@ -247,7 +251,9 @@ pub fn plain(e: &impl std::fmt::Display) -> String {
 /// What an install failure means, in words a person can act on.
 fn install_error(detail: &str) -> String {
     let d = detail.to_lowercase();
-    if d.contains("lockdown session") || d.contains("socket") {
+    if d.contains("does not have pairing file") {
+        format!("This Mac is no longer paired with your iPhone. Unplug the iPhone, plug it back in, unlock it and tap Trust (Finder may ask too), then try again. ({detail})")
+    } else if d.contains("lockdown session") || d.contains("socket") {
         format!("The iPhone stopped the connection. On your Mac, open Sideload, connect this iPhone with a cable and click Put Sideload on iPhone again, then try once more. ({detail})")
     } else if d.contains("app id") {
         format!("Apple's limit on apps for this Apple ID was reached. With a free Apple ID you can have 3 apps and register 10 a week. Remove an app you installed this way, or wait a few days. ({detail})")
@@ -264,7 +270,7 @@ const NETWORK_EXTENSIONS: &str = "NWEXT04537";
 /// For an app that carries Sideload's own connection: on a paid developer account, registers
 /// the app and the connection and switches the VPN capability on for both (returns true). On a
 /// free account, or if anything fails, returns a copy without the connection (and false), so
-/// the app still installs and uses LocalDevVPN instead.
+/// the app still installs, without it.
 async fn prepare_connection(dev: &mut DeveloperSession, ipa: PathBuf) -> (PathBuf, bool) {
     let Some(main_id) = connection_app_id(&ipa) else { return (ipa, false) };
     match enable_vpn_capability(dev, &main_id).await {
@@ -353,7 +359,10 @@ async fn new_pairing(
     usbmuxd: &mut UsbmuxdConnection,
     udid: &str,
 ) -> Result<Vec<u8>, String> {
-    let buid = usbmuxd.get_buid().await.map_err(|e| e.to_string())?;
+    // Its own identity, not the Mac's: the iPhone keeps one pairing per computer identity, so
+    // reusing the Mac's (from usbmuxd) replaced the Mac's own pairing and cut the Mac off.
+    let _ = usbmuxd;
+    let buid = uuid::Uuid::new_v4().to_string().to_uppercase();
     let host_id = uuid::Uuid::new_v4().to_string().to_uppercase();
     let mut lockdown = LockdownClient::connect(provider).await.map_err(|e| e.to_string())?;
     let mut pairing = tokio::time::timeout(

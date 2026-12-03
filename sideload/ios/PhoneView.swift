@@ -8,13 +8,13 @@ struct PhoneView: View {
     enum Step: Int, CaseIterable {
         case pair, getVPN, connectVPN, appleID, mailbox, install
         /// First-time setup. Linking Mailbox and installing it are optional, reached from the home screen.
-        static let setup: [Step] = [.pair, .getVPN, .connectVPN, .appleID]
+        static let setup: [Step] = [.pair, .connectVPN, .appleID]
     }
 
     @StateObject private var installer = PhoneInstaller()
     @StateObject private var downloader = IPADownloader()
     @StateObject private var connection = BuiltInConnection()
-    /// Signed with a paid developer account: Sideload has its own connection, no LocalDevVPN.
+    /// Signed with a paid developer account: Sideload has its own connection, no other app needed.
     private let builtIn = BuiltInConnection.available
     @State private var connectionError: String? = nil
     @State private var turningOn = false
@@ -31,14 +31,22 @@ struct PhoneView: View {
     /// Apps installed from a file, kept so they can be renewed.
     @State private var library: [String] = AppLibrary.names
     @State private var accountMenuOpen = false
+    @State private var confirmingRemove = false
     /// Which way the account sheet opened: changing the Apple ID, or only its password.
     @State private var passwordOnly = false
+    /// What's typed in the account sheet. Nothing saved changes until Save.
+    @State private var draftEmail = ""
+    @State private var draftPassword = ""
+    /// Every Apple ID signed in on this iPhone (passwords in the Keychain), one per line.
+    @AppStorage("accounts") private var accountsList = ""
+    /// The last install, so it can carry on after a rejected password is replaced.
+    @State private var lastInstall: (ipa: URL, what: String)? = nil
     @State private var accountError: String? = nil
     @State private var linkText = ""
     @State private var linkError: String? = nil
     /// Something the person needs to do first, shown on the home screen.
     @State private var hint: String? = nil
-    /// The action to run if they choose "Try anyway" while LocalDevVPN looks off.
+    /// The action to run if they choose "Try anyway" while the connection looks off.
     @State private var pending: (() -> Void)? = nil
     @FocusState private var focus: Field?
     @Environment(\.openURL) private var openURL
@@ -47,7 +55,6 @@ struct PhoneView: View {
 
     private var signedIn: Bool { appleID.contains("@") && !password.isEmpty }
     private var busy: Bool { installer.phase == .working || downloader.state == .downloading }
-    private let appStore = URL(string: "https://apps.apple.com/search?term=LocalDevVPN")!
 
     var body: some View {
         Group {
@@ -61,7 +68,7 @@ struct PhoneView: View {
             if !setupDone { step = paired ? afterPairing : .pair }
             Task { await connection.load() }
         }
-        // Keeps the LocalDevVPN status current, so the screen updates by itself when it connects.
+        // Keeps the connection status current, so the screen updates by itself when it connects.
         .task {
             while !Task.isCancelled {
                 paired = Setup.pairingURL != nil
@@ -91,6 +98,12 @@ struct PhoneView: View {
             codeSheet.presentationDetents([.medium])
         }
         .sheet(isPresented: $editingAccount) { accountSheet }
+        // Apple refused the saved password: ask for the new one, for this Apple ID only.
+        .onChange(of: installer.phase) { _, phase in
+            if case .failed(let message) = phase, message.hasPrefix("Apple ID sign-in failed"), appleID.contains("@") {
+                openAccount(passwordOnly: true)
+            }
+        }
     }
 
     // MARK: - Setup, one step at a time
@@ -116,7 +129,7 @@ struct PhoneView: View {
                 if step != .pair && !(step == .install && installer.phase == .working) {
                     Button {
                         if !Step.setup.contains(step) { finishSetup() }  // Mailbox steps: back home
-                        else { go(step == .connectVPN && builtIn ? .pair : Step(rawValue: step.rawValue - 1) ?? .pair) }
+                        else { go(step == .connectVPN ? .pair : Step(rawValue: step.rawValue - 1) ?? .pair) }
                     } label: {
                         Label("Back", systemImage: "chevron.left").font(.system(size: 16, weight: .semibold))
                     }
@@ -177,22 +190,10 @@ struct PhoneView: View {
         }
     }
 
-    private var getVPNStep: some View {
-        VStack(alignment: .leading, spacing: 22) {
-            StepHeader(icon: "network", title: "Get LocalDevVPN",
-                       why: "iPhone only lets an app install other apps through a connection to the iPhone itself. The free LocalDevVPN app makes that connection. It stays on this iPhone: nothing goes out to the internet.")
-            if vpnOn == true {
-                StatusLine(kind: .good, text: "LocalDevVPN is installed and connected.")
-                PrimaryButton(title: "Continue") { go(.appleID) }
-            } else {
-                PrimaryButton(title: "Get LocalDevVPN (free)") { openURL(appStore) }
-                SecondaryButton(title: "I have it, next") { go(.connectVPN) }
-            }
-        }
-    }
+    private var getVPNStep: some View { connectVPNStep }
 
     @ViewBuilder private var connectVPNStep: some View {
-        if builtIn { builtInConnectionStep } else { localDevVPNStep }
+        if builtIn { builtInConnectionStep } else { connectionNotAllowedStep }
     }
 
     /// With a paid developer account: one button, no other app.
@@ -223,23 +224,15 @@ struct PhoneView: View {
         }
     }
 
-    private var localDevVPNStep: some View {
+    /// This copy wasn't signed with a paid developer account, so it has no connection of its own.
+    private var connectionNotAllowedStep: some View {
         VStack(alignment: .leading, spacing: 22) {
-            StepHeader(icon: "power", title: "Turn on LocalDevVPN",
-                       why: "Sideload can only install while LocalDevVPN is connected. You'll turn it on like this whenever you install or renew an app.")
-            Card {
-                NumberedSteps(items: [
-                    "Open the LocalDevVPN app.",
-                    "Tap Connect. The first time, tap Allow when iPhone asks to add a VPN configuration.",
-                    "Come back to Sideload. This page notices by itself.",
-                ])
-            }
+            StepHeader(icon: "exclamationmark.triangle", title: "Sideload's connection isn't available",
+                       why: "This copy of Sideload can't use its own connection: Apple only allows it with a paid developer account. On your Mac, put Sideload on this iPhone again, signed in with that Apple ID.")
             if vpnOn == true {
                 StatusLine(kind: .good, text: "Connected. You're ready.")
                 PrimaryButton(title: "Continue") { go(.appleID) }
             } else {
-                StatusLine(kind: .waiting, text: "Waiting for LocalDevVPN to connect…")
-                SecondaryButton(title: "Get LocalDevVPN") { openURL(appStore) }
                 TextLink(title: "Skip for now") { go(.appleID) }
             }
         }
@@ -329,7 +322,7 @@ struct PhoneView: View {
                 } else if builtIn {
                     StatusLine(kind: .good, text: "Sideload turns its connection on by itself when you tap Install.")
                 } else {
-                    StatusLine(kind: .bad, text: "LocalDevVPN is off. Open it and tap Connect, then come back.")
+                    StatusLine(kind: .bad, text: "Sideload's connection isn't available on this copy. Put Sideload on this iPhone again from your Mac.")
                 }
                 activity
                 PrimaryButton(title: installer.phase == .working ? "Installing…"
@@ -348,16 +341,13 @@ struct PhoneView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 22) {
                 VStack(alignment: .leading, spacing: 4) {
-                    HStack(alignment: .center, spacing: 12) {
-                        Text("Sideload").font(.system(size: 32, weight: .bold)).foregroundStyle(Theme.ink)
-                        Spacer(minLength: 0)
-                        accountChip
-                    }
+                    Text("Sideload").font(.system(size: 32, weight: .bold)).foregroundStyle(Theme.ink)
                     Text("Install apps on this iPhone, and keep them working.")
                         .font(.system(size: 15.5)).foregroundStyle(Theme.ink2)
                 }
                 .padding(.top, 8)
 
+                accountPicker
                 vpnCard
                 activity
                 if let hint {
@@ -420,8 +410,19 @@ struct PhoneView: View {
                 Text("With a free Apple ID, apps last 7 days and you can have 3 at once, Sideload included. Sideload reminds you the day before one stops opening.")
                     .font(.system(size: 13)).foregroundStyle(Theme.ink2)
                     .fixedSize(horizontal: false, vertical: true)
+                TextLink(title: "Show the setup steps again") {
+                    installer.reset()
+                    step = paired ? afterPairing : .pair
+                    setupDone = false
+                }
             }
             .padding(20)
+            .confirmationDialog("Remove \(appleID) from this iPhone?", isPresented: $confirmingRemove, titleVisibility: .visible) {
+                Button("Remove", role: .destructive) { signOut() }
+                Button("Cancel", role: .cancel) {}
+            } message: {
+                Text("Its saved password is deleted. Apps already installed keep working until they expire.")
+            }
         }
     }
 
@@ -443,11 +444,10 @@ struct PhoneView: View {
             }
         } else {
             Card {
-                StatusLine(kind: .bad, text: "LocalDevVPN is off")
-                Text("Sideload needs it to install and renew. Open LocalDevVPN and tap Connect, then come back. This updates by itself.")
+                StatusLine(kind: .bad, text: "Sideload's connection isn't available")
+                Text("This copy of Sideload can't use its own connection: Apple only allows it with a paid developer account. On your Mac, put Sideload on this iPhone again, signed in with that Apple ID.")
                     .font(.system(size: 14.5)).foregroundStyle(Theme.ink2)
                     .fixedSize(horizontal: false, vertical: true)
-                SmallButton(title: "Get LocalDevVPN") { openURL(appStore) }
             }
         }
     }
@@ -484,41 +484,57 @@ struct PhoneView: View {
 
     private var initial: String { appleID.first.map { String($0).uppercased() } ?? "?" }
 
-    /// Top right of the home screen: who's signed in. Tap for the menu.
-    @ViewBuilder private var accountChip: some View {
-        if appleID.contains("@") {
-            Button { accountMenuOpen = true } label: {
-                HStack(spacing: 8) {
-                    avatar(size: 32)
-                    Text(appleID)
-                        .font(.system(size: 14, weight: .semibold))
-                        .foregroundStyle(Theme.ink)
-                        .lineLimit(1).truncationMode(.middle)
-                        .frame(maxWidth: 150)
-                    Image(systemName: "chevron.down")
-                        .font(.system(size: 12, weight: .bold))
-                        .foregroundStyle(Theme.ink2)
-                        .rotationEffect(.degrees(accountMenuOpen ? 180 : 0))
-                }
-                .padding(.leading, 6).padding(.trailing, 12)
-                .frame(minHeight: 44)
-                .background(Color.white, in: Capsule())
-                .overlay(Capsule().strokeBorder(accountMenuOpen ? Theme.slate : Theme.hairline))
-                .overlay(alignment: .topTrailing) {
-                    if !signedIn {
-                        Circle().fill(Theme.bad).frame(width: 10, height: 10).offset(x: -2, y: 2)
+    /// The Apple ID on the home screen: a drop-down of the Apple IDs saved on this iPhone.
+    /// Picking one switches to it; nothing here can change a saved password by accident.
+    @ViewBuilder private var accountPicker: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("Apple ID").font(.system(size: 14, weight: .semibold)).foregroundStyle(Theme.ink2)
+            if appleID.contains("@") {
+                Menu {
+                    Section {
+                        ForEach(savedAccounts, id: \.self) { account in
+                            Button { if account != appleID { switchTo(account) } } label: {
+                                if account == appleID { Label(account, systemImage: "checkmark") } else { Text(account) }
+                            }
+                        }
                     }
+                    Section {
+                        Button { openAccount(passwordOnly: false) } label: { Label("Add an Apple ID…", systemImage: "plus") }
+                    }
+                    Section {
+                        Button(role: .destructive) { confirmingRemove = true } label: {
+                            Label("Remove this Apple ID…", systemImage: "trash")
+                        }
+                    }
+                } label: {
+                    HStack(spacing: 12) {
+                        avatar(size: 36)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(appleID).font(.system(size: 16, weight: .semibold)).foregroundStyle(Theme.ink)
+                                .lineLimit(1).truncationMode(.middle)
+                            Text(signedIn ? "Password saved\(paidAccount ? " · Paid developer account" : "")" : "Password needed to install")
+                                .font(.system(size: 13, weight: .medium))
+                                .foregroundStyle(signedIn ? Theme.good : Theme.bad)
+                                .lineLimit(1)
+                        }
+                        Spacer(minLength: 0)
+                        Image(systemName: "chevron.up.chevron.down")
+                            .font(.system(size: 14, weight: .semibold)).foregroundStyle(Theme.ink2)
+                    }
+                    .padding(.horizontal, 14).frame(minHeight: 60)
+                    .background(Color.white, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Theme.hairline))
+                    .contentShape(Rectangle())
                 }
-                .contentShape(Capsule())
+                .buttonStyle(.plain)
+                .accessibilityLabel("Apple ID: \(appleID)")
+                .accessibilityHint("Choose a saved Apple ID or add one")
+                if !signedIn {
+                    SmallButton(title: "Enter password for this Apple ID") { openAccount(passwordOnly: true) }
+                }
+            } else {
+                SecondaryButton(title: "Sign in with an Apple ID") { openAccount(passwordOnly: false) }
             }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Apple ID: \(appleID)")
-            .accessibilityHint("Opens the Apple ID menu")
-            .popover(isPresented: $accountMenuOpen, attachmentAnchor: .rect(.bounds), arrowEdge: .top) {
-                accountMenu.presentationCompactAdaptation(.popover)
-            }
-        } else {
-            SmallButton(title: "Sign in") { passwordOnly = false; editingAccount = true }
         }
     }
 
@@ -531,83 +547,57 @@ struct PhoneView: View {
             .accessibilityHidden(true)
     }
 
-    private var accountMenu: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            HStack(spacing: 12) {
-                avatar(size: 44)
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(appleID).font(.system(size: 15.5, weight: .semibold)).foregroundStyle(Theme.ink)
-                        .lineLimit(1).truncationMode(.middle)
-                    Label(signedIn ? "Signed in · password saved on this iPhone" : "Password needed to install",
-                          systemImage: signedIn ? "checkmark" : "exclamationmark.circle")
-                        .font(.system(size: 13, weight: .medium))
-                        .foregroundStyle(signedIn ? Theme.good : Theme.bad)
-                        .labelStyle(.titleAndIcon)
-                }
-            }
-            .padding(16)
-            HStack(spacing: 8) {
-                tag(paidAccount ? "Paid developer account" : "Free Apple ID")
-                tag(paidAccount ? "Apps last 1 year" : "Apps last 7 days")
-            }
-            .padding(.horizontal, 16).padding(.bottom, 14)
-            Divider().overlay(Theme.hairline)
-            menuRow("Change Apple ID", icon: "person.crop.circle") { openAccount(passwordOnly: false) }
-            menuRow(signedIn ? "Update password" : "Add password", icon: "lock") { openAccount(passwordOnly: true) }
-            menuRow("Show setup steps again", icon: "list.number") {
-                accountMenuOpen = false
-                installer.reset()
-                step = paired ? afterPairing : .pair
-                setupDone = false
-            }
-            Divider().overlay(Theme.hairline)
-            menuRow("Sign out", icon: "rectangle.portrait.and.arrow.right", destructive: true) { signOut() }
-        }
-        .frame(width: 304)
-        .background(Color.white)
+    /// Apple IDs saved on this iPhone, the signed-in one first.
+    private var savedAccounts: [String] {
+        var list = accountsList.split(separator: "\n").map(String.init).filter { $0.contains("@") }
+        if appleID.contains("@") { list.removeAll { $0 == appleID }; list.insert(appleID, at: 0) }
+        return list
     }
 
-    private func tag(_ text: String) -> some View {
-        Text(text)
-            .font(.system(size: 12.5, weight: .semibold))
-            .foregroundStyle(Theme.ink2)
-            .padding(.horizontal, 8).padding(.vertical, 5)
-            .background(Theme.page, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+    private func remember(_ account: String) {
+        var list = accountsList.split(separator: "\n").map(String.init)
+        if !list.contains(account) { list.append(account) }
+        accountsList = list.joined(separator: "\n")
     }
 
-    private func menuRow(_ title: String, icon: String, destructive: Bool = false, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            HStack(spacing: 12) {
-                Image(systemName: icon).font(.system(size: 16)).frame(width: 22)
-                    .foregroundStyle(destructive ? Theme.bad : Theme.slate)
-                Text(title).font(.system(size: 15.5, weight: destructive ? .semibold : .medium))
-                    .foregroundStyle(destructive ? Theme.bad : Theme.ink)
-                Spacer(minLength: 0)
-            }
-            .padding(.horizontal, 16)
-            .frame(minHeight: 50)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
+    private func forget(_ account: String) {
+        accountsList = accountsList.split(separator: "\n").map(String.init).filter { $0 != account }.joined(separator: "\n")
     }
 
-    /// Closes the menu, then opens the account sheet once the menu is gone.
+    /// Closes the menu, then opens the account sheet once the menu is gone. The saved Apple ID
+    /// and password stay as they are: the sheet works on its own copy until Save.
     private func openAccount(passwordOnly: Bool) {
         accountMenuOpen = false
         self.passwordOnly = passwordOnly
         accountError = nil
-        if passwordOnly { password = "" }
+        draftEmail = passwordOnly ? appleID : ""
+        draftPassword = ""
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
             editingAccount = true
             focus = passwordOnly ? .password : .email
         }
     }
 
+    private func switchTo(_ account: String) {
+        accountMenuOpen = false
+        appleID = account
+        password = PasswordStore.load(account) ?? ""
+        hint = nil
+    }
+
+    /// Signs out of the current Apple ID (its password is removed from this iPhone) and
+    /// switches to another saved one, if there is one.
     private func signOut() {
         accountMenuOpen = false
-        if !appleID.isEmpty { PasswordStore.delete(appleID) }
-        appleID = ""
-        password = ""
+        let current = appleID
+        if !current.isEmpty { PasswordStore.delete(current); forget(current) }
+        if let next = savedAccounts.first(where: { $0 != current }) {
+            appleID = next
+            password = PasswordStore.load(next) ?? ""
+        } else {
+            appleID = ""
+            password = ""
+        }
         hint = nil
     }
 
@@ -663,24 +653,77 @@ struct PhoneView: View {
 
     private var accountSheet: some View {
         VStack(alignment: .leading, spacing: 18) {
-            Text(passwordOnly ? "Update password" : signedIn ? "Change Apple ID" : "Sign in with an Apple ID")
+            Text(passwordOnly ? "Apple didn't accept the saved password" : signedIn ? "Use another Apple ID" : "Sign in with an Apple ID")
                 .font(.system(size: 24, weight: .bold)).foregroundStyle(Theme.ink)
+                .fixedSize(horizontal: false, vertical: true)
             Text(passwordOnly
-                 ? "Changed your Apple ID password? Enter the new one so Sideload can keep signing apps."
-                 : "Sideload signs apps with this Apple ID. The password stays in this iPhone's Keychain and is only sent to Apple. Apps you already installed keep working until they expire.")
+                 ? "Enter the new password for this Apple ID. The install carries on after you save."
+                 : signedIn
+                    ? "You stay signed in as \(appleID) until this one is saved. Nothing changes if you cancel. Both stay saved, so you can switch back from the menu."
+                    : "Sideload signs apps with this Apple ID. The password stays in this iPhone's Keychain and is only sent to Apple.")
                 .font(.system(size: 15)).foregroundStyle(Theme.ink2)
                 .fixedSize(horizontal: false, vertical: true)
-            accountFields
+            VStack(spacing: 0) {
+                if passwordOnly {
+                    HStack(spacing: 12) {
+                        avatar(size: 32)
+                        Text(appleID).font(.system(size: 16, weight: .semibold)).foregroundStyle(Theme.ink)
+                            .lineLimit(1).truncationMode(.middle)
+                        Spacer(minLength: 0)
+                    }
+                    .padding(.horizontal, 14).frame(height: 52)
+                } else {
+                    TextField("Email", text: $draftEmail, prompt: Text("Apple ID email").foregroundStyle(Theme.ink2.opacity(0.6)))
+                        .textContentType(.username).keyboardType(.emailAddress)
+                        .textInputAutocapitalization(.never).autocorrectionDisabled()
+                        .submitLabel(.next)
+                        .focused($focus, equals: .email)
+                        .onSubmit { focus = .password }
+                        .padding(.horizontal, 14).frame(height: 52)
+                }
+                Divider().overlay(Theme.hairline)
+                SecureField("Password", text: $draftPassword,
+                            prompt: Text(passwordOnly ? "New password" : "Apple ID password").foregroundStyle(Theme.ink2.opacity(0.6)))
+                    .textContentType(.password)
+                    .submitLabel(.done)
+                    .focused($focus, equals: .password)
+                    .onSubmit(saveDraft)
+                    .padding(.horizontal, 14).frame(height: 52)
+            }
+            .font(.system(size: 17))
+            .foregroundStyle(Theme.ink)
+            .background(Color.white, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Theme.hairline))
             if let accountError {
                 Text(accountError).font(.system(size: 14, weight: .semibold)).foregroundStyle(Theme.bad)
             }
-            PrimaryButton(title: "Save") { if saveAppleID() { editingAccount = false } }
+            PrimaryButton(title: passwordOnly ? "Save and try again" : signedIn ? "Sign in and switch" : "Save") { saveDraft() }
             TextLink(title: "Cancel") { editingAccount = false }
             Spacer(minLength: 0)
         }
         .padding(24)
         .background(Theme.page.ignoresSafeArea())
         .presentationDetents([.medium, .large])
+    }
+
+    /// Saves what's typed in the account sheet: a new password for the signed-in Apple ID, or
+    /// another Apple ID to switch to.
+    private func saveDraft() {
+        let email = (passwordOnly ? appleID : draftEmail).trimmingCharacters(in: .whitespaces)
+        guard email.contains("@") else { accountError = "Enter the Apple ID email."; focus = .email; return }
+        guard !draftPassword.isEmpty else { accountError = "Enter the password."; focus = .password; return }
+        PasswordStore.save(draftPassword, for: email)
+        remember(email)
+        appleID = email
+        password = draftPassword
+        draftPassword = ""
+        accountError = nil
+        focus = nil
+        editingAccount = false
+        if passwordOnly, let last = lastInstall {
+            installer.reset()
+            run { install(last.ipa, what: last.what) }
+        }
     }
 
     private var codeSheet: some View {
@@ -711,9 +754,9 @@ struct PhoneView: View {
 
     // MARK: - Doing things
 
-    /// The step after pairing: getting LocalDevVPN, or straight to the built-in connection.
-    private var afterPairing: Step { builtIn ? .connectVPN : .getVPN }
-    private var connectionName: String { builtIn ? "Sideload's connection" : "LocalDevVPN" }
+    /// The step after pairing: the connection.
+    private var afterPairing: Step { .connectVPN }
+    private var connectionName: String { "Sideload's connection" }
 
     @discardableResult
     private func turnOnConnection() async -> Bool {
@@ -794,6 +837,7 @@ struct PhoneView: View {
         guard appleID.contains("@") else { accountError = "Enter your Apple ID email."; focus = .email; return false }
         guard !password.isEmpty else { accountError = "Enter your Apple ID password."; focus = .password; return false }
         PasswordStore.save(password, for: appleID)
+        remember(appleID)
         accountError = nil
         focus = nil
         return true
@@ -807,16 +851,15 @@ struct PhoneView: View {
         }
         if !signedIn {
             hint = nil
+            openAccount(passwordOnly: appleID.contains("@"))
             accountError = "Add your Apple ID password to install."
-            passwordOnly = appleID.contains("@")
-            editingAccount = true
             return false
         }
         return true
     }
 
-    /// Runs an install action, first making sure the account is there and LocalDevVPN is on.
-    /// If LocalDevVPN looks off, it explains, and offers "Try anyway" in case the check is wrong.
+    /// Runs an install action, first making sure the account is there and the connection is on.
+    /// If the connection looks off, it explains, and offers "Try anyway" in case the check is wrong.
     private func run(_ action: @escaping () -> Void) {
         guard checkAccount() else { return }
         if vpnOn == true || !setupDone && !builtIn {
@@ -834,7 +877,7 @@ struct PhoneView: View {
                 }
             }
         } else {
-            hint = "LocalDevVPN looks off. Open LocalDevVPN, tap Connect, then come back and tap the button again."
+            hint = "Sideload's connection isn't available on this copy. On your Mac, put Sideload on this iPhone again, signed in with your paid developer Apple ID."
             pending = action
         }
     }
@@ -863,9 +906,11 @@ struct PhoneView: View {
     }
 
     private func install(_ ipa: URL, what: String) {
-        guard signedIn else { editingAccount = true; return }
+        guard signedIn else { openAccount(passwordOnly: appleID.contains("@")); return }
         focus = nil
+        lastInstall = (ipa, what)
         PasswordStore.save(password, for: appleID)
+        remember(appleID)
         installer.install(ipa: ipa, what: what, appleID: appleID, password: password)
     }
 }
