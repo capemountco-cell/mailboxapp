@@ -122,6 +122,17 @@ pub extern "C" fn sideload_pack_app(app_dir: *const c_char, out_ipa: *const c_ch
     }
 }
 
+/// An app file's name, version, bundle ID and size as JSON (free with `sideload_free`); its
+/// icon is written to `icon_out`. On failure: {"error": "..."}.
+#[unsafe(no_mangle)]
+pub extern "C" fn sideload_app_info(ipa: *const c_char, icon_out: *const c_char) -> *mut c_char {
+    let value = match core::app_info(&PathBuf::from(text(ipa)), &PathBuf::from(text(icon_out))) {
+        Ok(v) => v,
+        Err(e) => json!({ "error": e }),
+    };
+    CString::new(value.to_string()).map(CString::into_raw).unwrap_or(std::ptr::null_mut())
+}
+
 #[unsafe(no_mangle)]
 pub extern "C" fn sideload_free(text: *mut c_char) {
     if !text.is_null() {

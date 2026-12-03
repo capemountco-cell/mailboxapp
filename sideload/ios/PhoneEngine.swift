@@ -1,4 +1,5 @@
 import Foundation
+import UIKit
 import Network
 import NetworkExtension
 import Security
@@ -163,7 +164,18 @@ enum Renewal {
     static func expiry(_ what: String) -> Date? {
         if what == "Sideload", let date = ownExpiry { return date }
         guard let date = UserDefaults.standard.object(forKey: "installed.\(what)") as? Date else { return nil }
-        return date.addingTimeInterval(7 * 24 * 3600)
+        return date.addingTimeInterval(Double(lifetimeDays(what)) * 24 * 3600)
+    }
+
+    /// How long an app lasts: 7 days with a free Apple ID, a year with a paid developer account
+    /// (read from Sideload's own signing profile, which was made the same way).
+    static func lifetimeDays(_ what: String) -> Int {
+        guard let profile = SigningProfile.own,
+              let created = profile["CreationDate"] as? Date,
+              let expires = profile["ExpirationDate"] as? Date else { return 7 }
+        let days = Int(expires.timeIntervalSince(created) / 86400)
+        if what == "Sideload" { return max(days, 1) }
+        return days > 30 ? 365 : 7
     }
 
     /// When this copy of Sideload stops opening, from its own signing profile.
@@ -214,14 +226,29 @@ enum AppLibrary {
             .filter { $0 != "Mailbox" && $0 != "Sideload" }
     }
 
+    /// A file-safe name for an app, from its display name.
+    static func key(for name: String) -> String {
+        let cleaned = name.replacingOccurrences(of: "/", with: "-").replacingOccurrences(of: ":", with: "-")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        return cleaned.isEmpty ? "App" : cleaned
+    }
+
+    static func displayName(_ key: String) -> String { key }
+
+    /// The app's icon, kept beside its file when it was chosen.
+    static func icon(_ key: String) -> UIImage? {
+        UIImage(contentsOfFile: folder.appendingPathComponent("\(key).png").path)
+    }
+
     static func url(_ name: String) -> URL? {
         let url = folder.appendingPathComponent("\(name).ipa")
         return FileManager.default.fileExists(atPath: url.path) ? url : nil
     }
 
     /// Copies an app file into the folder (replacing an older one of the same name).
-    static func keep(_ ipa: URL, as name: String) -> URL? {
+    static func keep(_ ipa: URL, as name: String, icon: Data? = nil) -> URL? {
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        if let icon { try? icon.write(to: folder.appendingPathComponent("\(name).png"), options: .atomic) }
         let dest = folder.appendingPathComponent("\(name).ipa")
         try? FileManager.default.removeItem(at: dest)
         do { try FileManager.default.copyItem(at: ipa, to: dest) } catch { return nil }
@@ -230,6 +257,7 @@ enum AppLibrary {
 
     static func remove(_ name: String) {
         if let url = url(name) { try? FileManager.default.removeItem(at: url) }
+        try? FileManager.default.removeItem(at: folder.appendingPathComponent("\(name).png"))
     }
 }
 
@@ -397,5 +425,39 @@ final class BuiltInConnection: ObservableObject {
 
     private func update() {
         isOn = manager?.connection.status == .connected
+    }
+}
+
+/// An app file chosen in Files or shared to Sideload, ready to install.
+struct PickedApp {
+    let url: URL
+    let key: String
+    let name: String
+    let subtitle: String
+    let icon: UIImage?
+}
+
+/// What an app file says about itself, read by the engine: name, version, size and icon.
+struct AppFileInfo {
+    let name: String
+    let version: String
+    let size: Int64
+    let iconData: Data?
+    var icon: UIImage? { iconData.flatMap(UIImage.init(data:)) }
+}
+
+enum AppFile {
+    static func info(_ ipa: URL) -> AppFileInfo? {
+        let iconURL = FileManager.default.temporaryDirectory.appendingPathComponent("picked-icon.png")
+        try? FileManager.default.removeItem(at: iconURL)
+        guard let raw = ipa.path.withCString({ i in iconURL.path.withCString { o in sideload_app_info(i, o) } }) else { return nil }
+        defer { sideload_free(raw) }
+        guard let obj = try? JSONSerialization.jsonObject(with: Data(String(cString: raw).utf8)) as? [String: Any],
+              obj["error"] == nil else { return nil }
+        let hasIcon = obj["icon"] as? Bool ?? false
+        return AppFileInfo(name: obj["name"] as? String ?? "",
+                           version: obj["version"] as? String ?? "",
+                           size: (obj["size"] as? NSNumber)?.int64Value ?? 0,
+                           iconData: hasIcon ? try? Data(contentsOf: iconURL) : nil)
     }
 }
