@@ -467,7 +467,7 @@ struct PhoneView: View {
     /// Install progress: the app's icon, a bar and the four steps.
     private var installingCard: some View {
         let name = installing?.name ?? installerName
-        let step = installStep
+        let step = installProgressStep
         return VStack(alignment: .leading, spacing: 20) {
             HomeCard(centered: true) {
                 IconTile(image: installing?.icon ?? AppLibrary.icon(installerName),
@@ -503,7 +503,7 @@ struct PhoneView: View {
     }
 
     /// Which of the four steps is under way, from the engine's status.
-    private var installStep: Int {
+    private var installProgressStep: Int {
         let s = installer.status.lowercased()
         if (installer.progress ?? 0) > 0.55 { return 3 }
         if s.contains("certificate") || s.contains("signing the app") { return 2 }
