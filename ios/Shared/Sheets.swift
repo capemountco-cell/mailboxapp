@@ -933,6 +933,8 @@ struct DraftsListView: View {
                         .listRowInsets(EdgeInsets())
                         .textCase(nil)
                 }
+                // The band draws its own lines; the system's line under a section header would double them.
+                .listSectionSeparator(.hidden)
             }
         }
         .listStyle(.plain)

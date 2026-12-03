@@ -96,6 +96,8 @@ struct MailList: View {
         #else
         List { rows }
             .environment(\.defaultMinListRowHeight, compact ? 26 : 44)
+            // The day band is the whole header: no taller system header with a gap under it.
+            .environment(\.defaultMinListHeaderHeight, 24)
             // No blue system focus ring around the list or a row; the selected email has its own outline.
             .focusEffectDisabled()
         #endif
@@ -144,6 +146,8 @@ struct MailList: View {
                 .contentShape(Rectangle())
                 .contextMenu { priorMenu(group.items.first?.date) }
             }
+            // The band draws its own lines; the system's line under a section header would double them.
+            .listSectionSeparator(.hidden)
         }
     }
 
