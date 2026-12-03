@@ -509,6 +509,15 @@ public enum SnoozeEngine {
         }
         return woken
     }
+
+    /// The read state to keep when a sync reports the server's flags for an email. An email that woke from
+    /// Later is unread on this device before the server has heard (`wokenUnread`): the server's older
+    /// "read" must not flip it back. Once the server reports it unread too, it's settled and leaves the set.
+    public static func syncedIsRead(id: String, local: Bool, server: Bool, wokenUnread: inout Set<String>) -> Bool {
+        guard wokenUnread.contains(id) else { return server }
+        if !server { wokenUnread.remove(id); return false }
+        return local
+    }
 }
 
 // MARK: - Notifications

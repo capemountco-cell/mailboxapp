@@ -11,6 +11,13 @@ public enum MailError: Error, LocalizedError, Equatable, Sendable {
     /// The connection dropped after the whole email was handed over: it may have gone out.
     case maybeSent
 
+    /// The mail server refused the email for good (a 5xx reply, e.g. an address that doesn't exist).
+    /// Nothing was sent, and trying again unchanged will be refused the same way.
+    public var isPermanentRejection: Bool {
+        guard case .commandFailed(let why) = self else { return false }
+        return why.trimmingCharacters(in: .whitespaces).first == "5"
+    }
+
     public var errorDescription: String? {
         switch self {
         case .connectionFailed: return "Couldn’t reach the mail server. Check your connection and try again."

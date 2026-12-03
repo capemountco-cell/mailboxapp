@@ -65,6 +65,31 @@ final class SMTPTests: XCTestCase {
         } catch { XCTFail("\(error)") }
     }
 
+    /// A recipient the server refuses for good (550) is a permanent rejection: a scheduled send stops retrying.
+    func testRejectedRecipientIsPermanent() async {
+        let transport = FakeTransport(greeting: "220 hi\r\n") { line in
+            let l = line.uppercased()
+            if l.hasPrefix("EHLO") { return "250-x\r\n250 AUTH PLAIN\r\n" }
+            if l.hasPrefix("AUTH") { return "235 ok\r\n" }
+            if l.hasPrefix("RCPT TO") { return "550 5.1.1 No such user here\r\n" }
+            return "250 ok\r\n"
+        }
+        let client = SMTPClient(transport: transport, security: .tls)
+        let m = OutgoingMessage(from: EmailAddress(address: "me@x.com"), to: [EmailAddress(address: "nobody@b.com")], subject: "x", body: "y")
+        do {
+            _ = try await client.send(m, username: "me@x.com", password: "pw")
+            XCTFail("expected failure")
+        } catch let e as MailError {
+            XCTAssertTrue(e.isPermanentRejection, "\(e)")
+            XCTAssertFalse(transport.sent.contains { $0.uppercased().hasPrefix("DATA") })
+        } catch { XCTFail("\(error)") }
+        // A temporary refusal (4xx), a dropped line or "may have been sent" is not permanent: those are retried or kept.
+        XCTAssertFalse(MailError.commandFailed("451 4.3.0 Try again later").isPermanentRejection)
+        XCTAssertFalse(MailError.maybeSent.isPermanentRejection)
+        XCTAssertFalse(MailError.connectionClosed.isPermanentRejection)
+        XCTAssertFalse(MailError.authenticationFailed("535 bad").isPermanentRejection)
+    }
+
     /// The connection drops after the whole email went over: it may have been sent, so say so (never "failed").
     func testDropAfterDataIsMaybeSent() async {
         let transport = FakeTransport(greeting: "220 hi\r\n") { line in

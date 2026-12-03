@@ -56,6 +56,8 @@ final class NotificationRouter: NSObject, UNUserNotificationCenterDelegate {
                 MailboxModel.current?.performFromNotification(action, messageID: messageID)
                 // Give the change a moment to reach the email server before the app sleeps again.
                 try? await Task.sleep(nanoseconds: 3_000_000_000)
+                // The app may be ended once it sleeps: write the change now, not in the background.
+                MailboxModel.current?.saveNow()
                 completionHandler()
             }
             return
