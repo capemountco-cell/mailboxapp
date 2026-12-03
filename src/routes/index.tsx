@@ -73,7 +73,7 @@ function SearchGlyph({ size = 13, color = "#77767C" }: { size?: number; color?: 
 function DayBand({ children, h = 24 }: { children: ReactNode; h?: number }) {
   return (
     <div
-      className="flex items-center justify-center border-b border-[#111617]/[0.13] bg-[#111617]/[0.05] text-[11px] font-semibold text-[#111617]"
+      className="flex items-center justify-center border-y border-[#111617]/[0.13] bg-[#111617]/[0.05] text-[11px] font-semibold text-[#111617]"
       style={{ height: h }}
     >
       {children}
