@@ -33,6 +33,13 @@ struct PhoneView: View {
     @State private var accountMenuOpen = false
     /// Which way the account sheet opened: changing the Apple ID, or only its password.
     @State private var passwordOnly = false
+    /// What's typed in the account sheet. Nothing saved changes until Save.
+    @State private var draftEmail = ""
+    @State private var draftPassword = ""
+    /// Every Apple ID signed in on this iPhone (passwords in the Keychain), one per line.
+    @AppStorage("accounts") private var accountsList = ""
+    /// The last install, so it can carry on after a rejected password is replaced.
+    @State private var lastInstall: (ipa: URL, what: String)? = nil
     @State private var accountError: String? = nil
     @State private var linkText = ""
     @State private var linkError: String? = nil
@@ -91,6 +98,12 @@ struct PhoneView: View {
             codeSheet.presentationDetents([.medium])
         }
         .sheet(isPresented: $editingAccount) { accountSheet }
+        // Apple refused the saved password: ask for the new one, for this Apple ID only.
+        .onChange(of: installer.phase) { _, phase in
+            if case .failed(let message) = phase, message.hasPrefix("Apple ID sign-in failed"), appleID.contains("@") {
+                openAccount(passwordOnly: true)
+            }
+        }
     }
 
     // MARK: - Setup, one step at a time
@@ -518,7 +531,7 @@ struct PhoneView: View {
                 accountMenu.presentationCompactAdaptation(.popover)
             }
         } else {
-            SmallButton(title: "Sign in") { passwordOnly = false; editingAccount = true }
+            SmallButton(title: "Sign in") { openAccount(passwordOnly: false) }
         }
     }
 
@@ -531,29 +544,69 @@ struct PhoneView: View {
             .accessibilityHidden(true)
     }
 
+    /// Apple IDs saved on this iPhone, the signed-in one first.
+    private var savedAccounts: [String] {
+        var list = accountsList.split(separator: "\n").map(String.init).filter { $0.contains("@") }
+        if appleID.contains("@") { list.removeAll { $0 == appleID }; list.insert(appleID, at: 0) }
+        return list
+    }
+
+    private func remember(_ account: String) {
+        var list = accountsList.split(separator: "\n").map(String.init)
+        if !list.contains(account) { list.append(account) }
+        accountsList = list.joined(separator: "\n")
+    }
+
+    private func forget(_ account: String) {
+        accountsList = accountsList.split(separator: "\n").map(String.init).filter { $0 != account }.joined(separator: "\n")
+    }
+
     private var accountMenu: some View {
         VStack(alignment: .leading, spacing: 0) {
+            Text("SIGNED IN AS")
+                .font(.system(size: 12.5, weight: .semibold)).foregroundStyle(Theme.ink2)
+                .padding(.horizontal, 16).padding(.top, 14).padding(.bottom, 6)
             HStack(spacing: 12) {
-                avatar(size: 44)
+                avatar(size: 40)
                 VStack(alignment: .leading, spacing: 3) {
                     Text(appleID).font(.system(size: 15.5, weight: .semibold)).foregroundStyle(Theme.ink)
                         .lineLimit(1).truncationMode(.middle)
-                    Label(signedIn ? "Signed in · password saved on this iPhone" : "Password needed to install",
-                          systemImage: signedIn ? "checkmark" : "exclamationmark.circle")
+                    Text(signedIn
+                         ? "Password saved · \(paidAccount ? "Paid developer account" : "Free Apple ID")"
+                         : "Password needed to install")
                         .font(.system(size: 13, weight: .medium))
                         .foregroundStyle(signedIn ? Theme.good : Theme.bad)
-                        .labelStyle(.titleAndIcon)
+                        .lineLimit(2)
                 }
+                Spacer(minLength: 0)
+                Image(systemName: signedIn ? "checkmark" : "exclamationmark.circle")
+                    .font(.system(size: 15, weight: .bold))
+                    .foregroundStyle(signedIn ? Theme.good : Theme.bad)
             }
-            .padding(16)
-            HStack(spacing: 8) {
-                tag(paidAccount ? "Paid developer account" : "Free Apple ID")
-                tag(paidAccount ? "Apps last 1 year" : "Apps last 7 days")
+            .padding(.horizontal, 16).padding(.bottom, 12)
+            .contentShape(Rectangle())
+            .onTapGesture { if !signedIn { openAccount(passwordOnly: true) } else { accountMenuOpen = false } }
+
+            ForEach(savedAccounts.dropFirst(), id: \.self) { other in
+                Button { switchTo(other) } label: {
+                    HStack(spacing: 12) {
+                        Text(other.first.map { String($0).uppercased() } ?? "?")
+                            .font(.system(size: 15, weight: .semibold)).foregroundStyle(Theme.slate)
+                            .frame(width: 40, height: 40)
+                            .background(Theme.page, in: Circle())
+                        Text(other).font(.system(size: 15, weight: .medium)).foregroundStyle(Theme.ink)
+                            .lineLimit(1).truncationMode(.middle)
+                        Spacer(minLength: 0)
+                    }
+                    .padding(.horizontal, 16).frame(minHeight: 52)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityHint("Switch to this Apple ID")
             }
-            .padding(.horizontal, 16).padding(.bottom, 14)
+
             Divider().overlay(Theme.hairline)
-            menuRow("Change Apple ID", icon: "person.crop.circle") { openAccount(passwordOnly: false) }
-            menuRow(signedIn ? "Update password" : "Add password", icon: "lock") { openAccount(passwordOnly: true) }
+            menuRow("Use another Apple ID…", icon: "person.crop.circle.badge.plus") { openAccount(passwordOnly: false) }
             menuRow("Show setup steps again", icon: "list.number") {
                 accountMenuOpen = false
                 installer.reset()
@@ -563,7 +616,7 @@ struct PhoneView: View {
             Divider().overlay(Theme.hairline)
             menuRow("Sign out", icon: "rectangle.portrait.and.arrow.right", destructive: true) { signOut() }
         }
-        .frame(width: 304)
+        .frame(width: 318)
         .background(Color.white)
     }
 
@@ -591,23 +644,40 @@ struct PhoneView: View {
         .buttonStyle(.plain)
     }
 
-    /// Closes the menu, then opens the account sheet once the menu is gone.
+    /// Closes the menu, then opens the account sheet once the menu is gone. The saved Apple ID
+    /// and password stay as they are: the sheet works on its own copy until Save.
     private func openAccount(passwordOnly: Bool) {
         accountMenuOpen = false
         self.passwordOnly = passwordOnly
         accountError = nil
-        if passwordOnly { password = "" }
+        draftEmail = passwordOnly ? appleID : ""
+        draftPassword = ""
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
             editingAccount = true
             focus = passwordOnly ? .password : .email
         }
     }
 
+    private func switchTo(_ account: String) {
+        accountMenuOpen = false
+        appleID = account
+        password = PasswordStore.load(account) ?? ""
+        hint = nil
+    }
+
+    /// Signs out of the current Apple ID (its password is removed from this iPhone) and
+    /// switches to another saved one, if there is one.
     private func signOut() {
         accountMenuOpen = false
-        if !appleID.isEmpty { PasswordStore.delete(appleID) }
-        appleID = ""
-        password = ""
+        let current = appleID
+        if !current.isEmpty { PasswordStore.delete(current); forget(current) }
+        if let next = savedAccounts.first(where: { $0 != current }) {
+            appleID = next
+            password = PasswordStore.load(next) ?? ""
+        } else {
+            appleID = ""
+            password = ""
+        }
         hint = nil
     }
 
@@ -663,24 +733,77 @@ struct PhoneView: View {
 
     private var accountSheet: some View {
         VStack(alignment: .leading, spacing: 18) {
-            Text(passwordOnly ? "Update password" : signedIn ? "Change Apple ID" : "Sign in with an Apple ID")
+            Text(passwordOnly ? "Apple didn't accept the saved password" : signedIn ? "Use another Apple ID" : "Sign in with an Apple ID")
                 .font(.system(size: 24, weight: .bold)).foregroundStyle(Theme.ink)
+                .fixedSize(horizontal: false, vertical: true)
             Text(passwordOnly
-                 ? "Changed your Apple ID password? Enter the new one so Sideload can keep signing apps."
-                 : "Sideload signs apps with this Apple ID. The password stays in this iPhone's Keychain and is only sent to Apple. Apps you already installed keep working until they expire.")
+                 ? "Enter the new password for this Apple ID. The install carries on after you save."
+                 : signedIn
+                    ? "You stay signed in as \(appleID) until this one is saved. Nothing changes if you cancel. Both stay saved, so you can switch back from the menu."
+                    : "Sideload signs apps with this Apple ID. The password stays in this iPhone's Keychain and is only sent to Apple.")
                 .font(.system(size: 15)).foregroundStyle(Theme.ink2)
                 .fixedSize(horizontal: false, vertical: true)
-            accountFields
+            VStack(spacing: 0) {
+                if passwordOnly {
+                    HStack(spacing: 12) {
+                        avatar(size: 32)
+                        Text(appleID).font(.system(size: 16, weight: .semibold)).foregroundStyle(Theme.ink)
+                            .lineLimit(1).truncationMode(.middle)
+                        Spacer(minLength: 0)
+                    }
+                    .padding(.horizontal, 14).frame(height: 52)
+                } else {
+                    TextField("Email", text: $draftEmail, prompt: Text("Apple ID email").foregroundStyle(Theme.ink2.opacity(0.6)))
+                        .textContentType(.username).keyboardType(.emailAddress)
+                        .textInputAutocapitalization(.never).autocorrectionDisabled()
+                        .submitLabel(.next)
+                        .focused($focus, equals: .email)
+                        .onSubmit { focus = .password }
+                        .padding(.horizontal, 14).frame(height: 52)
+                }
+                Divider().overlay(Theme.hairline)
+                SecureField("Password", text: $draftPassword,
+                            prompt: Text(passwordOnly ? "New password" : "Apple ID password").foregroundStyle(Theme.ink2.opacity(0.6)))
+                    .textContentType(.password)
+                    .submitLabel(.done)
+                    .focused($focus, equals: .password)
+                    .onSubmit(saveDraft)
+                    .padding(.horizontal, 14).frame(height: 52)
+            }
+            .font(.system(size: 17))
+            .foregroundStyle(Theme.ink)
+            .background(Color.white, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Theme.hairline))
             if let accountError {
                 Text(accountError).font(.system(size: 14, weight: .semibold)).foregroundStyle(Theme.bad)
             }
-            PrimaryButton(title: "Save") { if saveAppleID() { editingAccount = false } }
+            PrimaryButton(title: passwordOnly ? "Save and try again" : signedIn ? "Sign in and switch" : "Save") { saveDraft() }
             TextLink(title: "Cancel") { editingAccount = false }
             Spacer(minLength: 0)
         }
         .padding(24)
         .background(Theme.page.ignoresSafeArea())
         .presentationDetents([.medium, .large])
+    }
+
+    /// Saves what's typed in the account sheet: a new password for the signed-in Apple ID, or
+    /// another Apple ID to switch to.
+    private func saveDraft() {
+        let email = (passwordOnly ? appleID : draftEmail).trimmingCharacters(in: .whitespaces)
+        guard email.contains("@") else { accountError = "Enter the Apple ID email."; focus = .email; return }
+        guard !draftPassword.isEmpty else { accountError = "Enter the password."; focus = .password; return }
+        PasswordStore.save(draftPassword, for: email)
+        remember(email)
+        appleID = email
+        password = draftPassword
+        draftPassword = ""
+        accountError = nil
+        focus = nil
+        editingAccount = false
+        if passwordOnly, let last = lastInstall {
+            installer.reset()
+            run { install(last.ipa, what: last.what) }
+        }
     }
 
     private var codeSheet: some View {
@@ -794,6 +917,7 @@ struct PhoneView: View {
         guard appleID.contains("@") else { accountError = "Enter your Apple ID email."; focus = .email; return false }
         guard !password.isEmpty else { accountError = "Enter your Apple ID password."; focus = .password; return false }
         PasswordStore.save(password, for: appleID)
+        remember(appleID)
         accountError = nil
         focus = nil
         return true
@@ -807,9 +931,8 @@ struct PhoneView: View {
         }
         if !signedIn {
             hint = nil
+            openAccount(passwordOnly: appleID.contains("@"))
             accountError = "Add your Apple ID password to install."
-            passwordOnly = appleID.contains("@")
-            editingAccount = true
             return false
         }
         return true
@@ -863,9 +986,11 @@ struct PhoneView: View {
     }
 
     private func install(_ ipa: URL, what: String) {
-        guard signedIn else { editingAccount = true; return }
+        guard signedIn else { openAccount(passwordOnly: appleID.contains("@")); return }
         focus = nil
+        lastInstall = (ipa, what)
         PasswordStore.save(password, for: appleID)
+        remember(appleID)
         installer.install(ipa: ipa, what: what, appleID: appleID, password: password)
     }
 }
