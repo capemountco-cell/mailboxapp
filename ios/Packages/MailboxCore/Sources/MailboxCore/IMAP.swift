@@ -426,46 +426,82 @@ public actor IMAPClient {
     }
 
     /// IMAP IDLE on the selected folder: the server tells us the moment new mail arrives, instead of us asking
-    /// every minute. Returns true as soon as the server reports new mail (EXISTS), false when `maxWait` passes
-    /// with nothing new. Either way the IDLE is ended (DONE) and the connection can be used again.
-    public func idle(maxWait: TimeInterval) async throws -> Bool {
+    /// every minute. Returns true as soon as the server reports new mail, false when `maxWait` passes with
+    /// nothing new. Either way the IDLE is ended (DONE) and the connection can be used again.
+    ///
+    /// `exists`: how many emails SELECT/EXAMINE said the folder holds. Only a count above that is new mail:
+    /// some servers repeat the current count when IDLE starts, which would otherwise read as new mail every
+    /// time and set off a check, a fresh IDLE and another check without end.
+    /// `doneGrace`: how long to wait for the server to answer DONE. A server answers at once; silence means the
+    /// connection died unnoticed (the network dropped), so it is closed rather than waited on until the read
+    /// times out many minutes later.
+    public func idle(maxWait: TimeInterval, exists: Int? = nil, doneGrace: TimeInterval = 30) async throws -> Bool {
         tagCounter += 1
         let tag = String(format: "M%03d", tagCounter)
         try await transport.send(Data("\(tag) IDLE\r\n".utf8))
-        let done = IdleDone(transport: transport)
+        let done = IdleDone(transport: transport, grace: doneGrace)
         let timer = Task {
             try? await Task.sleep(nanoseconds: UInt64(max(0, maxWait) * 1_000_000_000))
             guard !Task.isCancelled else { return }
             await done.send()
         }
         defer { timer.cancel() }
+        var count = exists
         var newMail = false
-        while true {
-            let unit = try await readResponse()
-            if unit.first == UInt8(ascii: "+") { continue }
-            let text = String(decoding: unit, as: UTF8.self)
-            if text.hasPrefix(tag + " ") {
-                let status = text.dropFirst(tag.count + 1)
-                guard status.uppercased().hasPrefix("OK") else {
-                    throw MailError.commandFailed(status.trimmingCharacters(in: .whitespacesAndNewlines))
+        do {
+            while true {
+                let unit = try await readResponse()
+                if unit.first == UInt8(ascii: "+") { continue }
+                let text = String(decoding: unit, as: UTF8.self)
+                if text.hasPrefix(tag + " ") {
+                    let status = text.dropFirst(tag.count + 1)
+                    guard status.uppercased().hasPrefix("OK") else {
+                        throw MailError.commandFailed(status.trimmingCharacters(in: .whitespacesAndNewlines))
+                    }
+                    await done.finish()
+                    return newMail
                 }
-                return newMail
+                if text.hasPrefix("* BYE") { throw MailError.connectionClosed }
+                if Self.reportsNewMail(text, known: &count) && !newMail {
+                    newMail = true
+                    timer.cancel()
+                    await done.send()
+                }
             }
-            if text.hasPrefix("* BYE") { throw MailError.connectionClosed }
-            if Self.reportsNewMail(text) && !newMail {
-                newMail = true
-                timer.cancel()
-                await done.send()
-            }
+        } catch {
+            await done.finish()
+            throw error
         }
     }
 
-    /// "* 12 EXISTS" (and "* 3 RECENT" with a count above zero) mean new mail in the folder.
-    static func reportsNewMail(_ line: String) -> Bool {
+    /// "* 12 EXISTS" with a count above the folder's known count means new mail. "* 3 EXPUNGE" lowers the
+    /// known count, so an email arriving after one was deleted still counts. With no known count, any
+    /// EXISTS counts.
+    static func reportsNewMail(_ line: String, known: inout Int?) -> Bool {
         let parts = line.trimmingCharacters(in: .whitespacesAndNewlines).split(separator: " ")
         guard parts.count >= 3, parts[0] == "*", let n = Int(parts[1]) else { return false }
-        let kind = parts[2].uppercased()
-        return kind == "EXISTS" || (kind == "RECENT" && n > 0)
+        switch parts[2].uppercased() {
+        case "EXISTS":
+            defer { known = n }
+            guard let before = known else { return true }
+            return n > before
+        case "EXPUNGE":
+            if let before = known { known = max(0, before - 1) }
+            return false
+        default:
+            return false
+        }
+    }
+
+    static func reportsNewMail(_ line: String) -> Bool {
+        var known: Int? = nil
+        return reportsNewMail(line, known: &known)
+    }
+
+    /// Drops the connection without the polite LOGOUT, for a connection that may be dead (LOGOUT would wait
+    /// for an answer that never comes).
+    public func disconnect() {
+        transport.close()
     }
 
     public func login(username: String, password: String) async throws {
@@ -624,14 +660,32 @@ public actor IMAPClient {
 }
 
 /// Ends an IDLE exactly once, whether new mail or the time limit gets there first: a second DONE would
-/// confuse the server.
+/// confuse the server. If the server doesn't answer DONE within `grace`, the connection is dead: it's closed,
+/// which ends the wait for the answer at once.
 actor IdleDone {
     private let transport: MailTransport
+    private let grace: TimeInterval
     private var sent = false
-    init(transport: MailTransport) { self.transport = transport }
+    private var finished = false
+    init(transport: MailTransport, grace: TimeInterval = 30) {
+        self.transport = transport
+        self.grace = grace
+    }
     func send() async {
-        guard !sent else { return }
+        guard !sent, !finished else { return }
         sent = true
         try? await transport.send(Data("DONE\r\n".utf8))
+        let wait = UInt64(max(0, grace) * 1_000_000_000)
+        Task {
+            try? await Task.sleep(nanoseconds: wait)
+            await self.closeIfUnanswered()
+        }
+    }
+    /// The IDLE is over (answered or failed): nothing more to watch.
+    func finish() { finished = true }
+    private func closeIfUnanswered() {
+        guard !finished else { return }
+        finished = true
+        transport.close()
     }
 }

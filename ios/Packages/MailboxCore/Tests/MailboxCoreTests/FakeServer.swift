@@ -29,7 +29,10 @@ final class FakeTransport: MailTransport, @unchecked Sendable {
     func receive() async throws -> Data {
         try await withCheckedThrowingContinuation { cont in
             lock.lock()
-            if !outgoing.isEmpty {
+            if closed {
+                lock.unlock()
+                cont.resume(returning: Data())
+            } else if !outgoing.isEmpty {
                 let d = outgoing.removeFirst()
                 lock.unlock()
                 cont.resume(returning: d)
@@ -40,7 +43,17 @@ final class FakeTransport: MailTransport, @unchecked Sendable {
         }
     }
 
-    func close() {}
+    private(set) var closed = false
+
+    /// Like a real connection: closing it ends any read that is waiting (as "connection ended").
+    func close() {
+        lock.lock()
+        closed = true
+        let pending = waiters
+        waiters = []
+        lock.unlock()
+        pending.forEach { $0.resume(returning: Data()) }
+    }
 
     private func push(_ data: Data) {
         lock.lock()

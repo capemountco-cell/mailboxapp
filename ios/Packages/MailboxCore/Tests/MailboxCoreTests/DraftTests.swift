@@ -147,4 +147,27 @@ final class DraftTests: XCTestCase {
         XCTAssertTrue(reopened.dueToSend(now: Date(timeIntervalSince1970: 1_500)).isEmpty)
         XCTAssertEqual(reopened.dueToSend(now: Date(timeIntervalSince1970: 2_001)).map(\.id), [d.id])
     }
+
+    /// Two scheduled emails come due together. While the first is going out, the second is unscheduled,
+    /// edited or already sent: it must not go out from the old list as it was.
+    func testAScheduledEmailIsLookedUpAgainBeforeItsTurn() {
+        let store = tempStore()
+        let now = Date(timeIntervalSince1970: 3_000)
+        var a = Draft(to: "a@x.co", subject: "A"); a.body = "a"; a.sendAt = Date(timeIntervalSince1970: 2_000)
+        var b = Draft(to: "b@x.co", subject: "B"); b.body = "b"; b.sendAt = Date(timeIntervalSince1970: 2_000)
+        var c = Draft(to: "c@x.co", subject: "C"); c.body = "c"; c.sendAt = Date(timeIntervalSince1970: 2_000)
+        store.save(a, now: now); store.save(b, now: now); store.save(c, now: now)
+        let list = store.dueToSend(now: now)
+        XCTAssertEqual(Set(list.map(\.id)), [a.id, b.id, c.id])
+        // Meanwhile: A was sent by another check, B unscheduled, C edited.
+        store.delete(a.id)
+        b.sendAt = nil; store.save(b, now: now)
+        c.body = "c, corrected"; store.save(c, now: now)
+        XCTAssertNil(store.stillDue(a.id, now: now))
+        XCTAssertNil(store.stillDue(b.id, now: now))
+        XCTAssertEqual(store.stillDue(c.id, now: now)?.body, "c, corrected")
+        // Rescheduled for later: not due yet.
+        c.sendAt = Date(timeIntervalSince1970: 9_000); store.save(c, now: now)
+        XCTAssertNil(store.stillDue(c.id, now: now))
+    }
 }

@@ -297,4 +297,12 @@ extension DraftStore {
     public func dueToSend(now: Date = Date()) -> [Draft] {
         all().filter { d in d.sendAt.map { $0 <= now } ?? false }
     }
+
+    /// The draft as it is right now, if it is still scheduled and due. Sending works down a list made before
+    /// the first email went: by the time a later one's turn comes, it may have been unscheduled, edited, or
+    /// sent by an overlapping check, so it is looked up again rather than sent from the old list.
+    public func stillDue(_ id: UUID, now: Date = Date()) -> Draft? {
+        guard let d = load(id), let at = d.sendAt, at <= now else { return nil }
+        return d
+    }
 }

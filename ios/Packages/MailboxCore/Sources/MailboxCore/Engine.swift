@@ -53,20 +53,30 @@ public struct MailEngine: Sendable {
     /// passes with nothing new (false). Returns nil when the server can't do this (no IDLE): check on a timer.
     public func waitForNewMail(_ account: MailAccount, password: String, inbox: String = "INBOX",
                                maxWait: TimeInterval) async throws -> Bool? {
-        let client = IMAPClient(transport: (makeWatchTransport ?? makeTransport)(account.imap))
-        do {
-            try await client.connect()
-            try await client.login(username: account.username, password: password)
-            // Some servers list everything they can do only after signing in.
-            if await !client.capabilities.contains("IDLE") { try await client.run("CAPABILITY") }
-            guard await client.capabilities.contains("IDLE") else { await client.logout(); return nil }
-            _ = try await client.select(inbox, readOnly: true)
-            let arrived = try await client.idle(maxWait: maxWait)
-            await client.logout()
-            return arrived
-        } catch {
-            await client.logout()
-            throw error
+        let transport = (makeWatchTransport ?? makeTransport)(account.imap)
+        let client = IMAPClient(transport: transport)
+        // Cancelled (the iPhone app put away, the account removed): close the connection, which ends a wait
+        // that is blocked on the network at once instead of leaving it open until the server speaks.
+        return try await withTaskCancellationHandler {
+            do {
+                try Task.checkCancellation()
+                try await client.connect()
+                try await client.login(username: account.username, password: password)
+                // Some servers list everything they can do only after signing in.
+                if await !client.capabilities.contains("IDLE") { try await client.run("CAPABILITY") }
+                guard await client.capabilities.contains("IDLE") else { await client.logout(); return nil }
+                let info = try await client.select(inbox, readOnly: true)
+                try Task.checkCancellation()
+                let arrived = try await client.idle(maxWait: maxWait, exists: info.exists)
+                await client.logout()
+                return arrived
+            } catch {
+                // The connection may be dead: a LOGOUT would wait for an answer up to the long read timeout.
+                await client.disconnect()
+                throw error
+            }
+        } onCancel: {
+            transport.close()
         }
     }
 

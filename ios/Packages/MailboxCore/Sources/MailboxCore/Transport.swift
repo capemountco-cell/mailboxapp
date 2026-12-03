@@ -90,7 +90,14 @@ public final class StreamTaskTransport: NSObject, MailTransport, @unchecked Send
     private let port: Int
     private let useTLS: Bool
     private let timeout: TimeInterval
-    private var task: URLSessionStreamTask?
+    private let lock = NSLock()
+    private var _task: URLSessionStreamTask?
+    /// Closed for good: a cancelled wait may close the connection from another thread, even before it opens.
+    private var closed = false
+    private var task: URLSessionStreamTask? {
+        lock.lock(); defer { lock.unlock() }
+        return _task
+    }
     private lazy var session: URLSession = {
         let config = URLSessionConfiguration.ephemeral
         config.timeoutIntervalForRequest = timeout
@@ -106,8 +113,11 @@ public final class StreamTaskTransport: NSObject, MailTransport, @unchecked Send
     }
 
     public func open() async throws {
+        lock.lock()
+        guard !closed else { lock.unlock(); throw MailError.connectionClosed }
         let task = session.streamTask(withHostName: host, port: port)
-        self.task = task
+        _task = task
+        lock.unlock()
         if useTLS { task.startSecureConnection() }
         task.resume()
     }
@@ -153,9 +163,16 @@ public final class StreamTaskTransport: NSObject, MailTransport, @unchecked Send
     }
 
     public func close() {
-        task?.closeWrite()
-        task?.cancel()
-        task = nil
+        lock.lock()
+        let wasClosed = closed
+        closed = true
+        let current = _task
+        _task = nil
+        lock.unlock()
+        // Never opened: there is no connection (and no session) to end.
+        guard !wasClosed, let current else { return }
+        current.closeWrite()
+        current.cancel()
         session.invalidateAndCancel()
     }
 }

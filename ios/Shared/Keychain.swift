@@ -68,7 +68,20 @@ enum Keychain {
         #else
         add[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlock
         #endif
-        SecItemAdd(add as CFDictionary, nil)
+        var status = SecItemAdd(add as CFDictionary, nil)
+        #if os(macOS)
+        if status != errSecSuccess && status != errSecDuplicateItem && add[kSecAttrAccess as String] != nil {
+            // Kept even if the open entry can't be made: a password that asks after an update beats none.
+            add[kSecAttrAccess as String] = nil
+            status = SecItemAdd(add as CFDictionary, nil)
+        }
+        #endif
+        if status == errSecDuplicateItem {
+            // The old entry couldn't be deleted first: change it in place, or the old password would come back
+            // on the next launch.
+            let change: [String: Any] = [kSecValueData as String: Data(secret.utf8)]
+            SecItemUpdate(base as CFDictionary, change as CFDictionary)
+        }
     }
 
     private static func copy(_ account: String, service: String) -> String? {
