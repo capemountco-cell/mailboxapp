@@ -146,7 +146,7 @@ pub async fn install(
             lockdown.start_session(&provider.pairing_file).await.map_err(|e| {
                 format!(
                     "This iPhone didn't accept Sideload's pairing. On your Mac, open the newest Sideload, connect this iPhone with a cable, unlock it, and click Put on iPhone again (tap Trust on the iPhone when it asks). Then try here once more. ({})",
-                    plain(&e)
+                    with_causes(&e)
                 )
             })?;
             drop(lockdown);
@@ -249,6 +249,21 @@ pub fn plain(e: &impl std::fmt::Display) -> String {
         }
     }
     seen.into_iter().take(3).collect::<Vec<_>>().join(": ")
+}
+
+/// An error with the reasons underneath it ("device socket io failed: received fatal alert: …"),
+/// so a failed secure connection says why it failed.
+pub fn with_causes(e: &(dyn std::error::Error + 'static)) -> String {
+    let mut parts = vec![plain(&e)];
+    let mut source = e.source();
+    while let Some(inner) = source {
+        let text = plain(&inner);
+        if !text.is_empty() && !parts.contains(&text) {
+            parts.push(text);
+        }
+        source = inner.source();
+    }
+    parts.join(": ")
 }
 
 /// What an install failure means, in words a person can act on.
@@ -376,10 +391,14 @@ async fn new_pairing(
     .map_err(|_| "No answer from the iPhone. Did it ask to Trust this computer?".to_string())?
     .map_err(|e| e.to_string())?;
     pairing.udid = Some(udid.to_string());
+    let pairing = pairing;
 
     // Check it before using it, and turn on Wi-Fi connections with it.
+    // Checked as the iPhone will read it: written out and read back.
+    let pairing = PairingFile::from_bytes(&pairing.serialize().map_err(|e| e.to_string())?)
+        .map_err(|e| format!("The new pairing couldn't be read back: {}", with_causes(&e)))?;
     let mut lockdown = LockdownClient::connect(provider).await.map_err(|e| e.to_string())?;
-    lockdown.start_session(&pairing).await.map_err(|e| e.to_string())?;
+    lockdown.start_session(&pairing).await.map_err(|e| with_causes(&e))?;
     // Without these the iPhone refuses this pairing over its connection (it drops the
     // secure session), so a failure here stops the setup instead of failing later on the iPhone.
     lockdown
