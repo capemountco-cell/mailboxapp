@@ -70,4 +70,39 @@ public enum InboxGuard {
         let rest = sorted.filter { $0.folder != .later && $0.folder != .inbox }
         return Array((inbox + rest).prefix(max(0, limit - later.count))) + later
     }
+
+    /// The server renumbered a folder (its UIDVALIDITY changed), so every cached number in it now points at
+    /// a different email, or none. Emails waiting in Later are kept (they come back when due), but they give
+    /// up the old number and id: kept, the old id would swallow the different email that now has that number,
+    /// and an action on the snoozed email would move that other email on the server.
+    /// Returns the ids that were released.
+    @discardableResult
+    public static func releaseNumbers(_ messages: inout [MailMessage], renumbered: Set<String>) -> Set<String> {
+        guard !renumbered.isEmpty else { return [] }
+        var released = Set<String>()
+        for i in messages.indices where messages[i].folder == .later && renumbered.contains(messages[i].id) {
+            released.insert(messages[i].id)
+            messages[i].id = "\(messages[i].id)|unnumbered-\(UUID().uuidString)"
+            messages[i].uid = 0
+        }
+        return released
+    }
+
+    /// An email the app holds without a server number (uid 0: moved on a server that doesn't report new
+    /// numbers, or released by `releaseNumbers`) that has just been downloaded again from the same folder.
+    /// The cached copy takes the new number, keeping where you put it (Later, Noise...), instead of the
+    /// download being added as a second copy. Returns the cached copy's index, or nil when there is none.
+    @discardableResult
+    public static func adoptNumber(from incoming: MailMessage, into messages: inout [MailMessage]) -> Int? {
+        guard !incoming.messageID.isEmpty, incoming.uid != 0,
+              let i = messages.firstIndex(where: {
+                  $0.uid == 0 && $0.accountID == incoming.accountID && $0.serverMailbox == incoming.serverMailbox
+                      && $0.messageID == incoming.messageID
+              }) else { return nil }
+        messages[i].id = incoming.id
+        messages[i].uid = incoming.uid
+        messages[i].isRead = incoming.isRead
+        messages[i].isFlagged = incoming.isFlagged
+        return i
+    }
 }
