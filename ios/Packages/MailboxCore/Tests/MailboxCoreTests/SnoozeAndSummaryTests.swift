@@ -96,4 +96,19 @@ final class SnoozeAndSummaryTests: XCTestCase {
         try store.save(snap)
         XCTAssertEqual(store.load(), snap)
     }
+
+    /// A snoozed email that wakes stays unread even though the server still says "read" until it hears otherwise.
+    func testWokenEmailStaysUnreadThroughSync() {
+        var woken: Set<String> = ["a"]
+        // The server hasn't caught up yet: keep it unread.
+        XCTAssertFalse(SnoozeEngine.syncedIsRead(id: "a", local: false, server: true, wokenUnread: &woken))
+        XCTAssertEqual(woken, ["a"])
+        // The server now says unread too: settled.
+        XCTAssertFalse(SnoozeEngine.syncedIsRead(id: "a", local: false, server: false, wokenUnread: &woken))
+        XCTAssertTrue(woken.isEmpty)
+        // Afterwards (and for any other email) the server's flag wins as before, e.g. read on another device.
+        XCTAssertTrue(SnoozeEngine.syncedIsRead(id: "a", local: false, server: true, wokenUnread: &woken))
+        XCTAssertTrue(SnoozeEngine.syncedIsRead(id: "b", local: false, server: true, wokenUnread: &woken))
+        XCTAssertFalse(SnoozeEngine.syncedIsRead(id: "b", local: true, server: false, wokenUnread: &woken))
+    }
 }

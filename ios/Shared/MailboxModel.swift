@@ -590,7 +590,13 @@ final class MailboxModel {
             retryTask?.cancel()
             snapshot.lastSync = Date()
         }
-        syncProblem = problems.first
+        // A one-off notice (a scheduled email that may have gone or was refused, a move put back) stays until
+        // it's dismissed: a check finishing right after it must not wipe it before it's seen.
+        if let problem = problems.first {
+            syncProblem = problem
+        } else if syncProblem?.fixInSettings != false {
+            syncProblem = nil
+        }
         persist()
         // Mail is in: let the next check start even while summaries are still being written.
         isSyncing = false
@@ -651,7 +657,8 @@ final class MailboxModel {
             }
             if let i = index[incoming.id] {
                 var existing = snapshot.messages[i]
-                existing.isRead = incoming.isRead
+                existing.isRead = SnoozeEngine.syncedIsRead(id: existing.id, local: existing.isRead,
+                                                            server: incoming.isRead, wokenUnread: &wokenUnread)
                 if existing.isFlagged && !incoming.isFlagged { existing.unstarred(isKnownContact: isContact(existing)) }
                 existing.isFlagged = incoming.isFlagged
                 // Only when something changed: rewriting unchanged emails redrew the whole list on every check.
@@ -786,8 +793,17 @@ final class MailboxModel {
 
     private func wakeSnoozed() {
         let woken = SnoozeEngine.wake(&snapshot.messages)
-        if !woken.isEmpty { persist() }
+        guard !woken.isEmpty else { return }
+        // Unread on the server too, or the next check's flags would mark it read again. Until the server
+        // says so, a sync keeps it unread here (see merge).
+        for m in woken {
+            wokenUnread.insert(m.id)
+            if m.uid != 0 { serverFlag("\\Seen", on: false, message: m) }
+        }
+        persist()
     }
+    /// Emails just woken from Later: kept unread through syncs until the server reports them unread too.
+    private var wokenUnread: Set<String> = []
 
     // MARK: Actions (with undo)
 
@@ -955,6 +971,7 @@ final class MailboxModel {
 
     func markRead(_ message: MailMessage, _ read: Bool = true) {
         guard message.isRead != read else { return }
+        wokenUnread.remove(message.id)
         update(message.id) { $0.isRead = read }
         persist()
         serverFlag("\\Seen", on: read, message: message)
@@ -1424,6 +1441,16 @@ final class MailboxModel {
                 syncProblem = SyncProblem(title: "A scheduled email may have been sent",
                                           detail: "Your connection dropped as it went. It’s in Drafts; check Sent before sending it again.",
                                           fixInSettings: false)
+            } catch let error as MailError where error.isPermanentRejection {
+                // The server refused it for good (e.g. an address that doesn't exist): nothing went out, and
+                // retrying every check would fail the same way unseen. It waits in Drafts, unscheduled.
+                var kept = d
+                kept.sendAt = nil
+                _ = draftStore.save(kept)
+                loadDrafts()
+                syncProblem = SyncProblem(title: "A scheduled email wasn’t sent",
+                                          detail: "The mail server refused it. It’s in Drafts to check and send again.",
+                                          fixInSettings: false)
             } catch {
                 // Stays scheduled; tried again on the next check.
             }
@@ -1708,6 +1735,9 @@ final class MailboxModel {
     /// Called by the system in the background (iPhone) — sync, wake snoozed mail, notify.
     func backgroundRefresh() async {
         await refresh()
+        // iOS suspends the app as soon as this returns: write now rather than leave it to the background
+        // writer, which might not run again before the app is ended.
+        saveNow()
     }
 
     func requestNotificationsIfNeeded() {
