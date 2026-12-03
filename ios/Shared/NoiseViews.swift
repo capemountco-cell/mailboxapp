@@ -114,7 +114,12 @@ struct NoiseView: View {
                     // Grouped under the same centred day bands as Inbox and Later, newest first,
                     // by each sender's latest email.
                     VStack(spacing: 0) {
-                        ForEach(Self.byDay(groups), id: \.title) { day in
+                        let days = Self.byDay(groups)
+                        // The first band sits right under the filter row's line unless something is in between:
+                        // no second line there, so it never looks doubled.
+                        let lineAboveFirst = SaleSeasonsSetting.active() != nil || confirmClear || note != nil
+                        ForEach(days, id: \.title) { day in
+                            let topLine = day.title != days.first?.title || lineAboveFirst
                             Text(day.title)
                                 .font(.system(size: 12, weight: .semibold))
                                 .foregroundStyle(day.title == "Today" ? Palette.ink : Palette.ink2)
@@ -123,6 +128,7 @@ struct NoiseView: View {
                                 .background {
                                     Palette.chrome
                                         .overlay(alignment: .bottom) { Rectangle().fill(Palette.hairline).frame(height: 1) }
+                                        .overlay(alignment: .top) { Rectangle().fill(topLine ? Palette.hairline : .clear).frame(height: 1) }
                                 }
                             ForEach(day.items) { g in group(g) }
                         }

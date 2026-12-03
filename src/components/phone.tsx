@@ -82,7 +82,7 @@ export function AppRow({ time, from, subject, read, label }: { time: string; fro
 /** The app's centred day band, edge to edge. */
 export function AppBand({ children }: { children: ReactNode }) {
   return (
-    <div className={`flex h-6 items-center justify-center border-b border-[#111617]/[0.13] bg-[#111617]/[0.05] text-[12px] ${children === "Today" ? "font-bold" : "font-semibold"}`}>
+    <div className={`flex h-6 items-center justify-center border-y border-[#111617]/[0.13] bg-[#111617]/[0.05] text-[12px] ${children === "Today" ? "font-bold" : "font-semibold"}`}>
       {children}
     </div>
   );
