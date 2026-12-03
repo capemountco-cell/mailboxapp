@@ -24,52 +24,52 @@ struct NoiseView: View {
         let total = model.count(.noise, unreadOnly: false) + model.count(.newsletters, unreadOnly: false)
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                // One calm line of explanation, then two small actions that never wrap.
-                Text("Newsletters, promotions and automated mail wait here. They never notify you.")
-                    .font(.system(size: 14))
-                    .foregroundStyle(Palette.ink2)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .padding(.horizontal, Metrics.gutter)
-                    .padding(.top, 12)
-                if let season = SaleSeasonsSetting.active() {
-                    SaleSeasonNote(season: season) { showSeasons = true }
+                // One quiet row: the filters, and a ⋯ menu holding Archive all, Spam and Sale seasons.
+                // (What Noise is for is said once, on the empty screen, not above every list.)
+                HStack(spacing: 4) {
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 18) {
+                            filterTab("All", value: nil)
+                            filterTab("Newsletters", value: .newsletter)
+                            filterTab("Promotions", value: .promotion)
+                            filterTab("Receipts", value: .receipt)
+                        }
                         .padding(.horizontal, Metrics.gutter)
-                        .padding(.top, 10)
-                }
-                HStack(spacing: 10) {
-                    Button { withAnimation(.snappy) { confirmClear = true } } label: {
-                        Label("Archive All", systemImage: "archivebox")
-                            .font(.system(size: 14, weight: .semibold))
-                            .lineLimit(1)
-                            .fixedSize()
-                            .foregroundStyle(Palette.ink)
-                            .padding(.horizontal, 14)
-                            .frame(height: 34)
-                            .background(Color.white, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-                            .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(Palette.hairlineStrong))
                     }
-                    .buttonStyle(.plain)
-                    .disabled(total == 0)
-                    .opacity(total == 0 ? 0.4 : 1)
-                    Button(action: onShowSpam) {
-                        Text("Spam")
-                            .font(.system(size: 14, weight: .semibold))
-                            .lineLimit(1)
-                            .fixedSize()
+                    Menu {
+                        Button { withAnimation(.snappy) { confirmClear = true } } label: {
+                            Label(total == 0 ? "Archive all" : "Archive all \(total)", systemImage: "archivebox")
+                        }
+                        .disabled(total == 0)
+                        Button(action: onShowSpam) { Label("Spam", systemImage: "xmark.bin") }
+                        Button { showSeasons = true } label: { Label("Sale seasons…", systemImage: "calendar") }
+                    } label: {
+                        Image(systemName: "ellipsis")
+                            .font(.system(size: 15, weight: .semibold))
                             .foregroundStyle(Palette.ink)
-                            .padding(.horizontal, 14)
-                            .frame(height: 34)
-                            .background(Color.white, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-                            .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(Palette.hairlineStrong))
+                            .frame(width: 36, height: 36)
+                            .background(Palette.raised, in: Circle())
+                            .frame(width: 44, height: 44)
+                            .contentShape(Rectangle())
                     }
-                    .buttonStyle(.plain)
-                    Spacer()
+                    #if os(macOS)
+                    .menuStyle(.borderlessButton)
+                    .menuIndicator(.hidden)
+                    .fixedSize()
+                    #endif
+                    .accessibilityLabel("More: Archive all, Spam, Sale seasons")
+                    .padding(.trailing, Metrics.gutter - 4)
                 }
-                .padding(.horizontal, Metrics.gutter)
-                .padding(.top, 12)
-                .padding(.bottom, 8)
+                .padding(.top, 4)
+                .overlay(alignment: .bottom) { Rectangle().fill(Palette.hairline).frame(height: 1) }
 
-                // Asks right under Archive All (not at the bottom of the screen), so the answer is a short reach away.
+                // While a sale season is on: one plain line, not a card.
+                if let season = SaleSeasonsSetting.active() {
+                    SaleSeasonLine(season: season) { showSeasons = true }
+                        .padding(.horizontal, Metrics.gutter)
+                }
+
+                // Asks right under the filters (not at the bottom of the screen), so the answer is a short reach away.
                 if confirmClear {
                     VStack(alignment: .leading, spacing: 10) {
                         VStack(alignment: .leading, spacing: 2) {
@@ -93,20 +93,9 @@ struct NoiseView: View {
                     .background(Color.white, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                     .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Palette.hairlineStrong))
                     .padding(.horizontal, Metrics.gutter)
-                    .padding(.bottom, 8)
+                    .padding(.vertical, 8)
                     .transition(.opacity.combined(with: .move(edge: .top)))
                 }
-
-                // Centred, like the Inbox tabs.
-                HStack(spacing: 18) {
-                    filterTab("All", value: nil)
-                    filterTab("Newsletters", value: .newsletter)
-                    filterTab("Promotions", value: .promotion)
-                    filterTab("Receipts", value: .receipt)
-                }
-                .frame(maxWidth: .infinity)
-                .padding(.horizontal, Metrics.gutter)
-                .overlay(alignment: .bottom) { Rectangle().fill(Palette.hairline).frame(height: 1) }
 
                 if let note {
                     Label(note, systemImage: "checkmark.circle")

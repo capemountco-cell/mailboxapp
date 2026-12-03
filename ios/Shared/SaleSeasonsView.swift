@@ -193,6 +193,37 @@ struct RegionPicker: View {
 }
 
 /// The calm note at the top of Noise while a season is on.
+/// The sale season said in one quiet line under Noise's filters: "Black Friday: sale emails come here until Dec 2 · Change".
+struct SaleSeasonLine: View {
+    let season: SaleSeason
+    var onChange: () -> Void
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Image(systemName: "calendar").font(.system(size: 12, weight: .medium)).foregroundStyle(Palette.ink2)
+                .accessibilityHidden(true)
+            (Text(season.title).fontWeight(.semibold).foregroundColor(Palette.ink)
+             + Text(SaleSeasonsSetting.toLater ? " · sale emails wait in Later until \(endDay)" : " · sale emails come here until \(endDay)"))
+                .font(.system(size: 12.5))
+                .foregroundStyle(Palette.ink2)
+                .lineLimit(1)
+                .truncationMode(.middle)
+            Spacer(minLength: 8)
+            Button("Change", action: onChange)
+                .font(.system(size: 12.5, weight: .semibold))
+                .foregroundStyle(Palette.ink)
+                .buttonStyle(.plain)
+                .frame(minHeight: 36)
+                .contentShape(Rectangle())
+        }
+    }
+
+    private var endDay: String {
+        guard let w = season.next(after: Date()) else { return "it ends" }
+        return w.end.addingTimeInterval(-1).formatted(.dateTime.month(.abbreviated).day())
+    }
+}
+
 struct SaleSeasonNote: View {
     let season: SaleSeason
     var onChange: () -> Void
