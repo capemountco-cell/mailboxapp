@@ -134,6 +134,7 @@ struct MailList: View {
                     .background {
                         Palette.chrome
                             .overlay(alignment: .bottom) { Rectangle().fill(Palette.hairline).frame(height: 1) }
+                            .overlay(alignment: .top) { Rectangle().fill(Palette.hairline).frame(height: 1) }
                             #if os(macOS)
                             .padding(.horizontal, -24)
                             #endif
