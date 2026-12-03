@@ -452,6 +452,10 @@ final class MailboxModel {
     }
 
     func removeAccount(_ account: MailAccount) {
+        // Let go of its live connection now, not when the server next speaks.
+        watchers[account.id]?.task.cancel()
+        watchers[account.id] = nil
+        cannotWatch.remove(account.id)
         Keychain.delete(account.id)
         snapshot.accounts.removeAll { $0.id == account.id }
         snapshot.messages.removeAll { $0.accountID == account.id }
@@ -1373,7 +1377,10 @@ final class MailboxModel {
 
     /// Sends any scheduled emails whose time has come. Runs on every check for mail.
     func sendDueScheduled() async {
-        for d in draftStore.dueToSend() where !scheduledInFlight.contains(d.id) {
+        for listed in draftStore.dueToSend() where !scheduledInFlight.contains(listed.id) {
+            // Sending the one before may have taken a while: in that time this one may have been unscheduled,
+            // edited, or sent by an overlapping check. Use it as it is now, and only if it's still due.
+            guard let d = draftStore.stillDue(listed.id) else { continue }
             // Only ever from the account it was written in; never quietly from a different one.
             guard let account = snapshot.accounts.first(where: { $0.id == d.accountID })
                     ?? (d.accountID == nil ? snapshot.accounts.first : nil) else { continue }
@@ -1656,8 +1663,10 @@ final class MailboxModel {
     /// Notifies only for new important / account & money mail, and keeps the icon badge current.
     private func notifyNewMail(previousSync: Date?) {
         var notified = Set(UserDefaults.standard.stringArray(forKey: Self.notifiedKey) ?? [])
+        // Mail that a newer, overlapping check has downloaded but not yet sorted (your rules, quiet senders)
+        // waits for that check to notify it: a rule saying "never notify" or "move to Noise" applies first.
         let fresh = NotificationPlanner.worthNotifying(snapshot.messages, alreadyNotified: notified, previousSync: previousSync,
-                                                       muted: ruleMuted, forced: ruleForced)
+                                                       muted: ruleMuted.union(arrivedThisSync), forced: ruleForced)
         let center = UNUserNotificationCenter.current()
         notifyDelivered(center)
         for m in fresh.prefix(3) {
