@@ -39,21 +39,75 @@ public enum Categorizer {
                               "x-sg-eid", "x-mailgun-tag", "x-ses-outgoing", "x-mc-user", "x-campaignid", "x-marketoid",
                               "x-sfmc-stack", "x-klaviyo", "x-beehiiv-type", "x-substack", "x-convertkit"]
 
+    /// Addresses that only ever send automated mail, whatever else the email looks like.
+    static let automatedOnlyLocalParts = ["noreply", "no-reply", "donotreply", "do-not-reply", "newsletter", "marketing",
+                                          "mailer", "notifications", "notification", "promo", "offers", "deals", "digest"]
+
     public static func isBulk(headers: MailHeaders, from: EmailAddress) -> Bool {
         if bulkHeaders.contains(where: { headers[$0] != nil }) { return true }
         let precedence = (headers["precedence"] ?? "").lowercased()
         if precedence.contains("bulk") || precedence.contains("list") || precedence.contains("junk") { return true }
         if (headers["auto-submitted"] ?? "").lowercased().hasPrefix("auto-generated") { return true }
         let local = from.address.split(separator: "@").first.map { $0.lowercased() } ?? ""
-        return bulkLocalParts.contains { local == $0 || local.hasPrefix($0 + "+") || local.hasPrefix($0 + ".") || local.hasPrefix($0 + "-") }
+        func matches(_ parts: [String]) -> Bool {
+            parts.contains { local == $0 || local.hasPrefix($0 + "+") || local.hasPrefix($0 + ".") || local.hasPrefix($0 + "-") }
+        }
+        if matches(automatedOnlyLocalParts) { return true }
+        // A person answering you from support@, info@ or hello@ is a conversation, not a mailing:
+        // the address alone only counts when the email isn't a reply.
+        if isReply(headers) { return false }
+        return matches(bulkLocalParts)
+    }
+
+    /// The email answers an earlier one (it names the email it replies to).
+    static func isReply(_ headers: MailHeaders) -> Bool {
+        if let r = headers["in-reply-to"], r.contains("<") { return true }
+        let subject = (headers.decoded("subject") ?? "").trimmingCharacters(in: .whitespaces).lowercased()
+        return subject.hasPrefix("re:") || subject.hasPrefix("re ") || subject.hasPrefix("aw:") || subject.hasPrefix("sv:")
+    }
+
+    /// The verdict of the mail provider that received the email for you (the topmost Authentication-Results).
+    /// Older ones were added by servers along the way (a forwarding address, a mailing list) or by the sender
+    /// itself, so they can't be trusted and often "fail" for mail that is perfectly fine.
+    public static func ownAuthResults(_ headers: MailHeaders) -> String {
+        (headers.all("authentication-results").first ?? "").lowercased()
     }
 
     /// True when the sender's domain vouched for the message (or no verdict was recorded).
     static func authenticated(_ headers: MailHeaders) -> Bool {
-        let auth = headers.all("authentication-results").joined(separator: " ").lowercased()
+        let auth = ownAuthResults(headers)
         if auth.isEmpty { return true }
-        if auth.contains("dmarc=fail") || auth.contains("dkim=fail") { return false }
+        if auth.contains("dmarc=fail") { return false }
+        // One good signature is enough; mailing lists often add a second one that breaks the first.
+        if auth.contains("dkim=fail") && !auth.contains("dkim=pass") { return false }
         return auth.contains("dkim=pass") || auth.contains("dmarc=pass") || auth.contains("spf=pass")
+    }
+
+    /// Mail about getting into an account you just made or use: confirm your email, activate your account,
+    /// a sign-in link, a password reset. Wanted the moment it arrives, even from a no-reply address with
+    /// newsletter links in its footer.
+    static let accountAccessPhrases = [
+        "confirm your account", "confirm your email", "confirm your e-mail", "confirm your address",
+        "confirm your registration", "confirm your sign up", "confirm your signup", "confirm your sign-up",
+        "confirm your subscription", "please confirm your", "verify your email", "verify your e-mail",
+        "verify your account", "verify your address", "verify your identity", "email verification",
+        "email confirmation", "e-mail confirmation", "verification link", "confirmation link",
+        "activate your account", "activate your membership", "account activation", "activation link",
+        "complete your registration", "complete your sign up", "complete your signup", "finish signing up",
+        "finish setting up your account", "password reset", "reset your password", "reset password",
+        "magic link", "sign-in link", "sign in link", "login link", "log in link", "log-in link",
+        "new sign-in", "new login", "security alert",
+    ]
+
+    /// An account confirmation, sign-in link or password reset ("Confirm your account on CourtListener.com").
+    public static func isAccountAccess(subject: String, snippet: String) -> Bool {
+        let subjectText = " " + subject.lowercased() + " "
+        let text = subjectText + snippet.lowercased() + " "
+        guard accountAccessPhrases.contains(where: { text.contains($0) }) else { return false }
+        // "Confirm your email for 20% off" is marketing.
+        if promoWords.contains(where: { subjectText.contains($0) }) { return false }
+        if strongPromotionWords.contains(where: { text.contains($0) }) { return false }
+        return true
     }
 
     /// Money, security or account mail from a sender that checks out.
@@ -125,16 +179,23 @@ public enum Categorizer {
         if isLoginCode(subject: subject, snippet: snippet), authenticated(headers), spam.score < 0.9 {
             return .alert
         }
+        // Same for "confirm your account", sign-in links and password resets.
+        if isAccountAccess(subject: subject, snippet: snippet), authenticated(headers), spam.score < 0.9 {
+            return .alert
+        }
         if spam.isSpam { return .spam }
         let bulk = isBulk(headers: headers, from: from)
         if isAccountAlert(subject: subject, snippet: snippet, headers: headers, bulk: bulk) { return .alert }
         if needsAction(subject: subject, snippet: snippet, from: from, headers: headers, bulk: bulk) { return .important }
         if isFlagged || isKnownContact { return .important }
         let text = (subject + " " + snippet).lowercased()
-        if receiptWords.contains(where: { text.contains($0) }) { return .receipt }
+        // Receipts come from shops' systems. A person writing "I sent you the receipt" or "it was delivered"
+        // is a conversation and stays in the Inbox.
+        let automated = bulk || local(from, matches: automatedLocalParts) || local(from, matches: promotionLocalParts)
+        if automated && receiptWords.contains(where: { text.contains($0) }) { return .receipt }
         if bulk { return isNewsletter(from: from, subject: subject, snippet: snippet, headers: headers) ? .newsletter : .promotion }
-        // Mass mail sent "to" someone else (you were Bcc'd) is almost never personal.
-        if !toMe { return .promotion }
+        // Not addressed to this exact address (an alias, a forwarding address, a group, a Bcc) used to be sent to
+        // Noise, which hid real mail. Mass mail almost always carries list headers, so it was caught above.
         if personalSignals.contains(where: { text.contains($0) }) { return .important }
         return .everyday
     }
@@ -232,11 +293,17 @@ public enum MessageBuilder {
         let me = account.email.lowercased()
         let toMe = (to + cc).contains { $0.address.lowercased() == me }
 
-        let verdict: SpamVerdict
+        var verdict: SpamVerdict
         if folder == .sent {
             verdict = SpamVerdict(score: 0, reasons: [])
         } else {
             verdict = filter.evaluate(SpamInput(from: from, replyTo: replyTo, subject: subject, body: snippet, headers: headers))
+        }
+        // The provider's own spam filter already let this into the Inbox. Overruling it (and filing the
+        // email into the server's Spam folder) takes near-certainty, or a sender you blocked yourself.
+        if folder == .inbox, account.provider != .other, verdict.isSpam,
+           verdict.score < SpamFilter.overruleInboxThreshold, !filter.lists.isBlocked(from) {
+            verdict.score = SpamFilter.uncertainLow + (SpamFilter.spamThreshold - SpamFilter.uncertainLow) / 2
         }
         let known = filter.lists.contacts.contains(from.address.lowercased())
         var category = Categorizer.categorize(from: from, subject: subject, snippet: snippet, headers: headers,

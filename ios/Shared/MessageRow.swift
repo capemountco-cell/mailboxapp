@@ -235,7 +235,11 @@ struct MacMessageRow: View {
                     if hovering {
                         rowButton("checkmark", tint: Palette.ink,
                                   help: [.inbox, .later, .newsletters].contains(message.folder) ? "Archive" : "Move to Inbox", action: onArchive)
-                        rowButton("clock", tint: Palette.snoozeInk, help: "Later", action: onLater)
+                        if message.folder == .later {
+                            rowButton("arrow.uturn.backward", tint: Palette.snoozeInk, help: "Undo: back to Inbox", action: onLater)
+                        } else {
+                            rowButton("clock", tint: Palette.snoozeInk, help: "Later", action: onLater)
+                        }
                     } else {
                         Text(timeText)
                             .font(.system(size: 12))
@@ -265,7 +269,7 @@ struct MacMessageRow: View {
         .accessibilityLabel("\(message.isRead ? "" : "Unread. ")\(message.from.displayName). \(message.subject). \(message.gist ?? message.snippet)")
         .accessibilityAddTraits(selected ? [.isSelected, .isButton] : .isButton)
         .accessibilityAction(named: "Archive", onArchive)
-        .accessibilityAction(named: "Later", onLater)
+        .accessibilityAction(named: message.folder == .later ? "Undo" : "Later", onLater)
     }
 }
 #endif

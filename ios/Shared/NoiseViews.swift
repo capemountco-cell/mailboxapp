@@ -16,6 +16,8 @@ struct NoiseView: View {
     @State private var note: String?
     @State private var confirmClear = false
     @State private var keepIssues: MailboxModel.SenderGroup?
+    /// The Mac row under the pointer, which shows its Unsubscribe button.
+    @State private var hovered: String?
 
     var body: some View {
         let groups = model.noiseGroups(category: filter, search: search)
@@ -213,30 +215,28 @@ struct NoiseView: View {
             actions(g)
         }
         .padding(.horizontal, Metrics.gutter)
+        #if os(macOS)
+        .background(hovered == g.address ? Palette.raised : Color.clear)
+        .onHover { inside in
+            if inside { hovered = g.address } else if hovered == g.address { hovered = nil }
+        }
+        #endif
         .contextMenu { menuItems(g) }
     }
 
     @ViewBuilder private func actions(_ g: MailboxModel.SenderGroup) -> some View {
         #if os(macOS)
-        HStack(spacing: 14) {
-            if model.unsubscribed.contains(g.address) {
-                Label("Unsubscribed", systemImage: "checkmark")
-                    .font(.system(size: 12.5, weight: .medium))
-                    .foregroundStyle(Palette.ink3)
-            } else if g.unsubscribe != nil {
-                Button { Task { await unsubscribe(g) } } label: {
-                    if working.contains(g.address) { ProgressView().controlSize(.mini) } else { Text("Unsubscribe") }
-                }
-                .buttonStyle(RowTextAction(strong: true))
-            }
-            Button("Keep in Inbox") { model.setRule(.inbox, for: g.address) }
-                .buttonStyle(RowTextAction())
-            Button("Issues only…") { keepIssues = g }
-                .buttonStyle(RowTextAction())
-                .help("Keep only issues like this one; promos stay in Noise")
-            Button("Block") { model.setRule(.block, for: g.address) }
-                .buttonStyle(RowTextAction())
+        // Calm rows: the subject gets the room. A quiet ⋯ menu holds every choice; Unsubscribe
+        // appears beside it only while the pointer is on the row.
+        HStack(spacing: 10) {
+            // Always laid out (so subjects don't jump when the pointer moves), shown only when it matters.
+            let show = model.unsubscribed.contains(g.address) || hovered == g.address || working.contains(g.address)
+            unsubscribeAction(g)
+                .opacity(show ? 1 : 0)
+                .allowsHitTesting(show)
+            moreMenu(g)
         }
+        .fixedSize()
         #else
         Menu { menuItems(g) } label: {
             Group {
@@ -250,6 +250,38 @@ struct NoiseView: View {
         .accessibilityLabel("Actions for \(g.name)")
         #endif
     }
+
+    #if os(macOS)
+    @ViewBuilder private func unsubscribeAction(_ g: MailboxModel.SenderGroup) -> some View {
+        if model.unsubscribed.contains(g.address) {
+            Label("Unsubscribed", systemImage: "checkmark")
+                .font(.system(size: 12.5, weight: .medium))
+                .foregroundStyle(Palette.ink3)
+                .fixedSize()
+        } else if g.unsubscribe != nil {
+            Button { Task { await unsubscribe(g) } } label: {
+                if working.contains(g.address) { ProgressView().controlSize(.mini) } else { Text("Unsubscribe") }
+            }
+            .buttonStyle(RowTextAction(strong: true))
+        }
+    }
+
+    private func moreMenu(_ g: MailboxModel.SenderGroup) -> some View {
+        Menu { menuItems(g) } label: {
+            Image(systemName: "ellipsis")
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(hovered == g.address ? Palette.ink : Palette.ink3)
+                .frame(width: 28, height: 24)
+                .contentShape(Rectangle())
+        }
+        .menuStyle(.borderlessButton)
+        .menuIndicator(.hidden)
+        .fixedSize()
+        .help("More")
+        .accessibilityLabel("More actions for \(g.name)")
+    }
+
+    #endif
 
     @ViewBuilder private func menuItems(_ g: MailboxModel.SenderGroup) -> some View {
         if model.unsubscribed.contains(g.address) {
@@ -337,14 +369,10 @@ struct ScreenerStrip: View {
                 ForEach(people.prefix(2)) { m in
                     VStack(alignment: .leading, spacing: 10) {
                         Button { onOpen(m) } label: {
-                            HStack(spacing: 10) {
+                            ChoiceCardHeader(title: m.from.displayName, lines: [m.subject]) {
                                 Avatar(address: m.from, size: 32)
-                                VStack(alignment: .leading, spacing: 1) {
-                                    Text(m.from.displayName).font(.system(.subheadline, weight: .semibold)).foregroundStyle(Palette.ink)
-                                    Text(m.subject).font(.system(.caption)).foregroundStyle(Palette.ink2).lineLimit(1)
-                                }
-                                Spacer()
                             }
+                            .lineLimit(1)
                             .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
@@ -464,8 +492,51 @@ struct SenderChoice: View {
     }
 }
 
+/// The one header every choice card uses (New sender, Spam, Unsubscribe): a 32 pt round icon or avatar,
+/// a semibold title and grey lines under it.
+struct ChoiceCardHeader<Leading: View>: View {
+    let title: String
+    let lines: [String]
+    @ViewBuilder var leading: Leading
+
+    var body: some View {
+        HStack(alignment: lines.count > 1 ? .top : .center, spacing: 10) {
+            leading.frame(width: 32, height: 32)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).font(.system(size: 14.5, weight: .semibold)).foregroundStyle(Palette.ink)
+                ForEach(lines, id: \.self) { line in
+                    Text(line).font(.system(size: 12.5)).foregroundStyle(Palette.ink2)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            Spacer(minLength: 0)
+        }
+    }
+}
+
+extension ChoiceCardHeader where Leading == ChoiceCardIcon {
+    init(symbol: String, title: String, lines: [String]) {
+        self.title = title
+        self.lines = lines
+        self.leading = ChoiceCardIcon(symbol: symbol)
+    }
+}
+
+/// The round grey icon at the start of a choice card.
+struct ChoiceCardIcon: View {
+    let symbol: String
+    var body: some View {
+        Image(systemName: symbol)
+            .font(.system(size: 14, weight: .semibold))
+            .foregroundStyle(Palette.ink)
+            .frame(width: 32, height: 32)
+            .background(Palette.sunk, in: Circle())
+            .accessibilityHidden(true)
+    }
+}
+
 /// A grey tray of choices; the first is the suggested one, raised in white.
-/// Used by the New sender card and the Spam card so they look alike.
+/// Used by the New sender, Spam and Unsubscribe cards so they all look alike.
 struct ChoiceTray: View {
     struct Choice {
         let title: String

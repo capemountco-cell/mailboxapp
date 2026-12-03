@@ -25,7 +25,7 @@ struct QueuedSend: Identifiable, Equatable {
 struct ReopenedDraft: Identifiable {
     let id = UUID()
     let draft: ComposeDraft
-    let note: String
+    var note: String? = nil
 }
 
 struct PendingAction: Identifiable, Equatable {
@@ -92,6 +92,13 @@ final class MailboxModel {
                 snapshot.messages[i].spamReasons = []
             }
             snapshot.codesRescued = true
+            try? store.save(snapshot)
+        }
+        // Account confirmations, sign-in links and password resets sorted out of the Inbox before they were
+        // recognised ("Confirm your account" from a no-reply address): back to the Inbox, once.
+        if snapshot.accountMailRescued != true {
+            InboxGuard.rescueAccountMail(&snapshot.messages, lists: snapshot.senderLists)
+            snapshot.accountMailRescued = true
             try? store.save(snapshot)
         }
         refreshShipments()
@@ -487,10 +494,25 @@ final class MailboxModel {
                 let filter = SpamFilter(model: snapshot.spamModel, lists: snapshot.senderLists)
                 var known: [UInt32: MailMessage] = [:]
                 for m in snapshot.messages where m.accountID == account.id && m.serverMailbox == box { known[m.uid] = m }
+                // Hidden second copies (an email Gmail has in both Inbox and Noise) count as known, so they
+                // aren't downloaded again on every check.
+                for m in shadowCopies.values where m.accountID == account.id && m.serverMailbox == box && known[m.uid] == nil {
+                    known[m.uid] = m
+                }
+                let validityKey = "\(account.id)|\(box)"
                 do {
                     let result = try await engine.sync(account, password: password, roles: roles, folder: folder,
-                                                       known: known, filter: filter, limit: folder == .sent ? 60 : 150)
+                                                       known: known, filter: filter, limit: folder == .sent ? 60 : 150,
+                                                       knownValidity: snapshot.uidValidity?[validityKey],
+                                                       // The Inbox shows everything still in it, however old.
+                                                       wholeFolder: folder == .inbox,
+                                                       depth: max(300, 1500 / max(1, snapshot.accounts.count)))
                     merge(result, folder: folder, account: account)
+                    if result.uidValidity != 0 {
+                        var validity = snapshot.uidValidity ?? [:]
+                        validity[validityKey] = result.uidValidity
+                        snapshot.uidValidity = validity
+                    }
                     reached = true
                 } catch {
                     if case MailError.authenticationFailed = error {
@@ -504,6 +526,9 @@ final class MailboxModel {
                     break
                 }
             }
+            // Gmail can hold one email in both Inbox and Noise (moved back to the Inbox in the Gmail app).
+            // The Inbox wins, and this runs before Noise is filed on the server so it isn't undone.
+            preferServerInbox(account: account, roles: snapshot.roles[account.id] ?? roles)
             await fileFiltered(account: account, password: password, roles: roles)
         }
         // Rules and sender choices made on the other device arrive before new mail is sorted.
@@ -570,9 +595,15 @@ final class MailboxModel {
 
     private func merge(_ result: SyncResult, folder: MailFolder, account: MailAccount) {
         snapshot.messages.removeAll { result.removedIDs.contains($0.id) && $0.folder != .later }
+        for id in result.removedIDs { shadowCopies[id] = nil }
         var index: [String: Int] = [:]
         for (i, m) in snapshot.messages.enumerated() { index[m.id] = i }
         for incoming in result.messages {
+            if shadowCopies[incoming.id] != nil {
+                // A hidden second copy: just keep it current.
+                shadowCopies[incoming.id] = incoming
+                continue
+            }
             if let i = index[incoming.id] {
                 var existing = snapshot.messages[i]
                 existing.isRead = incoming.isRead
@@ -582,20 +613,34 @@ final class MailboxModel {
             } else {
                 snapshot.messages.append(incoming)
                 index[incoming.id] = snapshot.messages.count - 1
-                if folder == .inbox || folder == .noise { arrivedThisSync.insert(incoming.id) }
+                // Only recent mail gets the automatic sorting (rules, habits, sale seasons): older mail you
+                // kept in your Inbox, downloaded now that the Inbox shows everything, stays as you left it.
+                if folder == .inbox || folder == .noise, incoming.date > Date().addingTimeInterval(-30 * 86_400) {
+                    arrivedThisSync.insert(incoming.id)
+                }
             }
             if folder == .sent {
                 for r in incoming.to + incoming.cc { snapshot.senderLists.contacts.insert(r.address.lowercased()) }
             }
         }
-        // Keep the cache a sensible size.
+        // Keep the cache a sensible size. Later is always kept and Inbox mail goes before Spam, Noise and
+        // the rest, so a busy Spam folder can't push recent Inbox mail out of the app.
         if snapshot.messages.count > 2000 {
-            // Emails waiting in Later are always kept, however old, so they come back when due.
-            snapshot.messages.sort { $0.date > $1.date }
-            let later = snapshot.messages.filter { $0.folder == .later }
-            let rest = snapshot.messages.filter { $0.folder != .later }
-            snapshot.messages = Array(rest.prefix(max(0, 2000 - later.count))) + later
+            snapshot.messages = InboxGuard.trim(snapshot.messages, limit: 2000)
         }
+    }
+
+    /// Second copies of emails Gmail has in both Inbox and Noise, hidden from every list. Kept in memory only.
+    private var shadowCopies: [String: MailMessage] = [:]
+
+    /// When an email is in the server's Inbox and its Noise folder at once, show the Inbox copy in the Inbox
+    /// and hide the Noise copy.
+    private func preferServerInbox(account: MailAccount, roles: MailboxRoles) {
+        let hide = InboxGuard.preferInbox(&snapshot.messages, accountID: account.id, roles: roles, lists: snapshot.senderLists)
+        guard !hide.isEmpty else { return }
+        for m in snapshot.messages where hide.contains(m.id) { shadowCopies[m.id] = m }
+        snapshot.messages.removeAll { hide.contains($0.id) }
+        arrivedThisSync.subtract(hide)
     }
 
     /// Noise and spam our filter caught while still in the server inbox get filed into folders on the server,

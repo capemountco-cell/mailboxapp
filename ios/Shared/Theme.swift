@@ -585,6 +585,84 @@ enum SheetCorners {
 }
 #endif
 
+// MARK: Closing a sheet or the Mac's own panel
+
+/// What "close" means for the view showing now: the Mac panel's own close when it's in one, else the system's dismiss.
+struct SheetCloseOverride {
+    let run: () -> Void
+}
+
+private struct SheetCloseOverrideKey: EnvironmentKey {
+    static let defaultValue: SheetCloseOverride? = nil
+}
+
+extension EnvironmentValues {
+    var sheetCloseOverride: SheetCloseOverride? {
+        get { self[SheetCloseOverrideKey.self] }
+        set { self[SheetCloseOverrideKey.self] = newValue }
+    }
+}
+
+/// Use like `@Environment(\.dismiss)`: closes a system sheet or a Mac panel alike.
+@propertyWrapper
+struct SheetDismiss: DynamicProperty {
+    @Environment(\.dismiss) private var system
+    @Environment(\.sheetCloseOverride) private var override
+    var wrappedValue: SheetDismiss { self }
+    func callAsFunction() {
+        if let override { override.run() } else { system() }
+    }
+}
+
+extension View {
+    /// On the Mac: a panel drawn by Mailbox inside the window, with the app's own 12 pt corners
+    /// (system sheets on macOS have very round corners that don't match the app). On iPhone: a normal sheet.
+    func macPanel<Item: Identifiable, Panel: View>(item: Binding<Item?>, width: CGFloat = 600, height: CGFloat = 640,
+                                                    @ViewBuilder content: @escaping (Item) -> Panel) -> some View {
+        #if os(macOS)
+        self.overlay {
+            if let value = item.wrappedValue {
+                MacPanelHost(width: width, height: height, close: { item.wrappedValue = nil }) { content(value) }
+                    .id(value.id)
+                    .transition(.opacity)
+            }
+        }
+        .animation(.easeOut(duration: 0.18), value: item.wrappedValue == nil)
+        #else
+        self.sheet(item: item) { content($0).dismissOnOutsideClick() }
+        #endif
+    }
+}
+
+#if os(macOS)
+struct MacPanelHost<Panel: View>: View {
+    let width: CGFloat
+    let height: CGFloat
+    let close: () -> Void
+    @ViewBuilder let content: () -> Panel
+
+    var body: some View {
+        GeometryReader { geo in
+            ZStack {
+                // Dim the window; a click outside the panel closes it, like the sheets did.
+                Color.black.opacity(0.18)
+                    .contentShape(Rectangle())
+                    .onTapGesture { close() }
+                content()
+                    .environment(\.sheetCloseOverride, SheetCloseOverride(run: close))
+                    .frame(width: min(width, geo.size.width - 48), height: min(height, geo.size.height - 48))
+                    .background(Color.white)
+                    .clipShape(RoundedRectangle(cornerRadius: SheetCorners.radius, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: SheetCorners.radius, style: .continuous)
+                        .strokeBorder(Color.black.opacity(0.12), lineWidth: 1))
+                    .shadow(color: .black.opacity(0.22), radius: 24, y: 12)
+            }
+            .frame(width: geo.size.width, height: geo.size.height)
+        }
+    }
+}
+#endif
+
 struct DismissOnOutsideClick: ViewModifier {
     @Environment(\.dismiss) private var dismiss
     #if os(macOS)
@@ -595,6 +673,7 @@ struct DismissOnOutsideClick: ViewModifier {
     func body(content: Content) -> some View {
         #if os(macOS)
         content
+            .environment(\.sheetCloseOverride, nil)
             .background(WindowReader { w in
                 window = w
                 if let w { SheetCorners.apply(to: w) }

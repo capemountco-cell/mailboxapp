@@ -126,6 +126,8 @@ public struct SenderLists: Codable, Sendable, Equatable {
 public struct SpamFilter: Sendable {
     public static let spamThreshold = 0.8
     public static let uncertainLow = 0.45
+    /// How sure the filter must be to send mail the provider delivered to the Inbox to Spam instead.
+    public static let overruleInboxThreshold = 0.97
 
     public var model: SpamModel
     public var lists: SenderLists
@@ -233,13 +235,22 @@ public struct SpamFilter: Sendable {
         var logit = bayesLogit(Self.tokens(subject: input.subject, body: input.body, from: input.from)) * 0.6 - 1.0
         var reasons: [String] = []
         let h = input.headers
-        let auth = (h.all("authentication-results").joined(separator: " ") + " " + (h["received-spf"] ?? "")).lowercased()
+        // Only your own provider's verdict counts (the topmost one): older ones come from forwarding
+        // addresses, mailing lists or the sender, and "fail" there for perfectly good mail.
+        let ownAuth = Categorizer.ownAuthResults(h)
+        let spf = (ownAuth.isEmpty ? (h["received-spf"] ?? "").lowercased() : "")
+        let auth = ownAuth + " " + spf
+        let dkimPass = auth.contains("dkim=pass")
+        let dmarcPass = auth.contains("dmarc=pass")
 
         if auth.contains("dmarc=fail") { logit += 2.5; reasons.append("The sender’s domain says it didn’t send this (DMARC failed).") }
-        if auth.contains("dkim=fail") { logit += 1.2; reasons.append("The message signature didn’t check out.") }
-        if auth.contains("spf=fail") || auth.hasPrefix("fail") { logit += 1.2; reasons.append("It came from a server not allowed to send for this domain.") }
-        else if auth.contains("spf=softfail") || auth.hasPrefix("softfail") { logit += 0.5 }
-        if auth.contains("dkim=pass") && auth.contains("dmarc=pass") { logit -= 1.0 }
+        if auth.contains("dkim=fail") && !dkimPass { logit += 1.2; reasons.append("The message signature didn’t check out.") }
+        // Forwarding breaks SPF; it only matters when nothing else vouches for the sender.
+        if !dkimPass && !dmarcPass {
+            if auth.contains("spf=fail") || spf.hasPrefix("fail") { logit += 1.2; reasons.append("It came from a server not allowed to send for this domain.") }
+            else if auth.contains("spf=softfail") || spf.hasPrefix("softfail") { logit += 0.5 }
+        }
+        if dkimPass && dmarcPass { logit -= 1.0 }
 
         let spamFlag = (h["x-spam-flag"] ?? "").lowercased()
         let spamStatus = (h["x-spam-status"] ?? "").lowercased()
@@ -285,8 +296,10 @@ public struct SpamFilter: Sendable {
         }
         if h["list-unsubscribe"] != nil && auth.contains("dkim=pass") { logit -= 1.0 }
         // Sign-in and verification codes look "spammy" to word counts but are wanted mail.
-        if Categorizer.isLoginCode(subject: input.subject, snippet: String(input.body.prefix(400))),
-           !auth.contains("dmarc=fail"), !auth.contains("dkim=fail") { logit -= 2.5 }
+        let opening = String(input.body.prefix(400))
+        if Categorizer.isLoginCode(subject: input.subject, snippet: opening)
+            || Categorizer.isAccountAccess(subject: input.subject, snippet: opening),
+           !auth.contains("dmarc=fail"), !(auth.contains("dkim=fail") && !dkimPass) { logit -= 2.5 }
 
         let score = 1 / (1 + exp(-logit))
         return SpamVerdict(score: score, reasons: score >= Self.uncertainLow ? reasons : [])

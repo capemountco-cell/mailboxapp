@@ -30,6 +30,15 @@ struct MessageDetail: View {
     @AppStorage("showOriginalDesign") private var showOriginalDesign = false
     @State private var replies: [String] = []
     @State private var forwardDraft: ComposeDraft?
+
+    /// On the Mac a forward opens in the main window's own compose panel; on iPhone as a sheet.
+    private func openForward(_ d: ComposeDraft) {
+        #if os(macOS)
+        model.reopenedDraft = ReopenedDraft(draft: d)
+        #else
+        forwardDraft = d
+        #endif
+    }
     @State private var previewURL: URL?
     @State private var downloading: String?
     @State private var fileProblem: String?
@@ -264,7 +273,13 @@ struct MessageDetail: View {
                 .buttonStyle(PressableStyle())
                 .modifier(SingleKeyShortcut(key: "e", enabled: shortcutsEnabled))
                 .help("Archive (E) — then the next email opens")
-                macButton("Later", key: "L", labels: labels, symbol: "clock", tint: Palette.snoozeInk) { onSnooze(m) }
+                Group {
+                if m.folder == .later {
+                    macButton("Undo", key: "L", labels: labels, symbol: "arrow.uturn.backward", tint: Palette.snoozeInk) { model.perform(.unsnooze, on: m) }
+                } else {
+                    macButton("Later", key: "L", labels: labels, symbol: "clock", tint: Palette.snoozeInk) { onSnooze(m) }
+                }
+                }
                     .modifier(SingleKeyShortcut(key: "l", enabled: shortcutsEnabled))
                 if !isNotice(m) {
                     macButton("Reply", key: "R", labels: labels, symbol: "arrowshape.turn.up.left", tint: Palette.ink) { inlineFocused = true }
@@ -343,7 +358,7 @@ struct MessageDetail: View {
             Button {
                 Task {
                     let b = await model.body(for: m)
-                    forwardDraft = ComposeDraft.forward(m, body: b.plainText)
+                    openForward(ComposeDraft.forward(m, body: b.plainText))
                 }
             } label: { Label("Forward", systemImage: "arrowshape.turn.up.right") }
             Button { model.markRead(m, false); close() } label: { Label("Mark as Unread", systemImage: "envelope.badge") }
@@ -556,15 +571,14 @@ struct MessageDetail: View {
         }
     }
 
+    // The three cards above an email (New sender, Spam, Unsubscribe) share one design:
+    // a round icon, a title with grey lines, then a grey tray of choices with the usual one raised.
+
     private func screenerCard(_ m: MailMessage) -> some View {
         Card {
             VStack(alignment: .leading, spacing: 12) {
-                HStack(spacing: 10) {
+                ChoiceCardHeader(title: "New sender", lines: ["Where should their emails go?"]) {
                     Avatar(address: m.from, size: 32)
-                    VStack(alignment: .leading, spacing: 1) {
-                        Text("New sender").font(.system(size: 14.5, weight: .semibold)).foregroundStyle(Palette.ink)
-                        Text("Where should their emails go?").font(.system(size: 12.5)).foregroundStyle(Palette.ink2)
-                    }
                 }
                 SenderChoice(
                     inbox: { model.setRule(.inbox, for: m.from.address) },
@@ -575,49 +589,35 @@ struct MessageDetail: View {
     }
 
     private func unsubscribeCard(_ m: MailMessage) -> some View {
-        HStack(spacing: 12) {
-            Image(systemName: "envelope.badge.shield.half.filled").foregroundStyle(Palette.list)
-            Text(model.unsubscribed.contains(m.from.address.lowercased()) ? "Unsubscribed. Anything else they send stays in Noise." : "Don’t want these?")
-                .font(.system(.subheadline, weight: .medium)).foregroundStyle(Palette.ink)
-            Spacer()
-            if !model.unsubscribed.contains(m.from.address.lowercased()) {
-                Button("Unsubscribe") {
-                    Task {
-                        if case .openPage(let url) = await model.unsubscribe(from: m.from.address) { openURL(url) }
-                    }
+        let done = model.unsubscribed.contains(m.from.address.lowercased())
+        return Card {
+            VStack(alignment: .leading, spacing: 12) {
+                if done {
+                    ChoiceCardHeader(symbol: "checkmark", title: "Unsubscribed",
+                                     lines: ["Anything else they send stays in Noise."])
+                } else {
+                    ChoiceCardHeader(symbol: "envelope.badge.shield.half.filled", title: "Don’t want these?",
+                                     lines: ["Unsubscribe, or keep their emails in Noise."])
+                    ChoiceTray(choices: [
+                        .init(title: "Unsubscribe", symbol: "envelope.badge.minus") {
+                            Task {
+                                if case .openPage(let url) = await model.unsubscribe(from: m.from.address) { openURL(url) }
+                            }
+                        },
+                        .init(title: "Noise", symbol: "line.3.horizontal") {
+                            model.setRule(.noise, for: m.from.address); dismiss()
+                        },
+                    ])
                 }
-                .buttonStyle(SmallActionStyle(kind: .dark))
-                .frame(width: 140)
             }
         }
-        .padding(14)
-        .background(Palette.paper, in: RoundedRectangle(cornerRadius: Metrics.radius, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: Metrics.radius, style: .continuous).strokeBorder(Palette.hairline))
     }
 
-    /// Same shape as the New sender card: an icon, a title with a grey line, then a tray of choices.
     private func spamCard(_ m: MailMessage) -> some View {
         Card {
             VStack(alignment: .leading, spacing: 12) {
-                HStack(alignment: .top, spacing: 10) {
-                    Image(systemName: "exclamationmark.shield")
-                        .font(.system(size: 14, weight: .semibold))
-                        .foregroundStyle(Palette.ink)
-                        .frame(width: 32, height: 32)
-                        .background(Palette.sunk, in: Circle())
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("Why this is in Spam").font(.system(size: 14.5, weight: .semibold)).foregroundStyle(Palette.ink)
-                        if m.spamReasons.isEmpty {
-                            Text("It looked like unsolicited or deceptive mail.")
-                                .font(.system(size: 12.5)).foregroundStyle(Palette.ink2)
-                        } else {
-                            ForEach(m.spamReasons, id: \.self) { reason in
-                                Text(reason).font(.system(size: 12.5)).foregroundStyle(Palette.ink2)
-                                    .fixedSize(horizontal: false, vertical: true)
-                            }
-                        }
-                    }
-                }
+                ChoiceCardHeader(symbol: "exclamationmark.shield", title: "Why this is in Spam",
+                                 lines: m.spamReasons.isEmpty ? ["It looked like unsolicited or deceptive mail."] : m.spamReasons)
                 Text("Links and images are hidden here to keep you safe.")
                     .font(.system(size: 12.5)).foregroundStyle(Palette.ink2)
                 ChoiceTray(choices: [
@@ -780,7 +780,7 @@ struct MessageDetail: View {
     private func forward(_ m: MailMessage) {
         Task {
             let b = await model.body(for: m)
-            forwardDraft = ComposeDraft.forward(m, body: b.plainText)
+            openForward(ComposeDraft.forward(m, body: b.plainText))
         }
     }
 
@@ -807,8 +807,18 @@ struct MessageDetail: View {
 struct SingleKeyShortcut: ViewModifier {
     let key: KeyEquivalent
     let enabled: Bool
+    /// Off while a Mac panel (like New email) is open over the window, so typing never archives or deletes.
+    @Environment(\.shortcutsSuspended) private var suspended
     func body(content: Content) -> some View {
-        if enabled { content.keyboardShortcut(key, modifiers: []) } else { content }
+        if enabled && !suspended { content.keyboardShortcut(key, modifiers: []) } else { content }
+    }
+}
+
+private struct ShortcutsSuspendedKey: EnvironmentKey { static let defaultValue = false }
+extension EnvironmentValues {
+    var shortcutsSuspended: Bool {
+        get { self[ShortcutsSuspendedKey.self] }
+        set { self[ShortcutsSuspendedKey.self] = newValue }
     }
 }
 

@@ -209,7 +209,7 @@ struct MailList: View {
                 .onTapGesture { selection = message.id }
         } else {
             MacMessageRow(message: message, selected: selection == message.id,
-                          onArchive: { archiveFromRow(message) }, onLater: { onSnooze(message) })
+                          onArchive: { archiveFromRow(message) }, onLater: { message.folder == .later ? model.perform(.unsnooze, on: message) : onSnooze(message) })
                 .onTapGesture { selection = message.id }
         }
         #endif
@@ -248,7 +248,13 @@ struct MailList: View {
     }
 
     @ViewBuilder private func trailingActions(_ m: MailMessage) -> some View {
-        if folder == .inbox || folder == .later {
+        if folder == .later {
+            // Already in Later: the choice is to take it back out, not to snooze it again.
+            Button { model.perform(.unsnooze, on: m) } label: { Label("Undo", systemImage: "arrow.uturn.backward") }
+                .tint(Palette.snooze)
+            Button { model.perform(.toNoise, on: m) } label: { Label("Noise", systemImage: "tray.2.fill") }
+                .tint(Palette.list)
+        } else if folder == .inbox {
             Button { onSnooze(m) } label: { Label("Later", systemImage: "clock.fill") }
                 .tint(Palette.snooze)
             Button { model.perform(.toNoise, on: m) } label: { Label("Noise", systemImage: "tray.2.fill") }
