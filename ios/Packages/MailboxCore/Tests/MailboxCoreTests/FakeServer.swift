@@ -79,11 +79,16 @@ final class FakeIMAPServer: @unchecked Sendable {
     var unreadable: Set<UInt32> = []
     var uidValidity: UInt32 = 42
     private var pendingAppend: (tag: String, box: String, flags: [String])?
+    /// Saves the next APPEND, then drops the line before answering (the answer is lost).
+    var dropAfterNextAppend = false
+    private weak var current: FakeTransport?
 
     func transport() -> FakeTransport {
-        FakeTransport(greeting: "* OK [CAPABILITY IMAP4rev1 AUTH=PLAIN SASL-IR MOVE UIDPLUS] Fake ready\r\n") { [unowned self] line in
+        let t = FakeTransport(greeting: "* OK [CAPABILITY IMAP4rev1 AUTH=PLAIN SASL-IR MOVE UIDPLUS] Fake ready\r\n") { [unowned self] line in
             self.handle(line)
         }
+        current = t
+        return t
     }
 
     func handle(_ line: String) -> String? {
@@ -93,6 +98,7 @@ final class FakeIMAPServer: @unchecked Sendable {
             let raw = line.replacingOccurrences(of: "\r\n", with: "\n").trimmingCharacters(in: .newlines)
             let uid = UInt32(900 + (boxes[pending.box]?.count ?? 0))
             boxes[pending.box, default: []].append(.init(uid: uid, raw: raw, flags: pending.flags))
+            if dropAfterNextAppend { dropAfterNextAppend = false; current?.close(); return nil }
             return "\(pending.tag) OK [APPENDUID 42 \(uid)] append done\r\n"
         }
         let trimmed = line.trimmingCharacters(in: .newlines)
@@ -139,7 +145,11 @@ final class FakeIMAPServer: @unchecked Sendable {
             return "* \(count) EXISTS\r\n* OK [UIDVALIDITY \(uidValidity)] ok\r\n* OK [UIDNEXT 100] ok\r\n\(tag) OK [READ-WRITE] selected\r\n"
         }
         if upper.hasPrefix("UID SEARCH") {
-            let uids = (boxes[selected] ?? []).map { String($0.uid) }.joined(separator: " ")
+            var found = boxes[selected] ?? []
+            if upper.contains("HEADER MESSAGE-ID"), let id = cmd.split(separator: "\"").dropFirst().first {
+                found = found.filter { $0.raw.contains(String(id)) }
+            }
+            let uids = found.map { String($0.uid) }.joined(separator: " ")
             return "* SEARCH \(uids)\r\n\(tag) OK search done\r\n"
         }
         if upper.hasPrefix("UID FETCH") && upper.contains("BODY.PEEK[") && !upper.contains("BODY.PEEK[]") && !upper.contains("BODY.PEEK[HEADER]") {
