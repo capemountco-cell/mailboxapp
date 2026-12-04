@@ -122,4 +122,30 @@ final class SMTPTests: XCTestCase {
         _ = store.save(Draft(to: "c@d.com"))
         XCTAssertTrue(store.lastSaveFailed)
     }
+
+    /// The Sent copy was saved but the answer got lost: the retry finds it and doesn't save a second copy.
+    func testLostAnswerDoesNotSaveSentCopyTwice() async throws {
+        let imap = FakeIMAPServer()
+        imap.password = "pw"
+        imap.dropAfterNextAppend = true
+        let engine = MailEngine { settings in
+            guard settings.host.contains("smtp") else { return imap.transport() }
+            return FakeTransport(greeting: "220 hi\r\n") { line in
+                let l = line.uppercased()
+                if l.hasPrefix("EHLO") { return "250-x\r\n250-STARTTLS\r\n250 AUTH PLAIN\r\n" }
+                if l.hasPrefix("STARTTLS") { return "220 go\r\n" }
+                if l.hasPrefix("AUTH") { return "235 ok\r\n" }
+                if l.hasPrefix("DATA") { return "354 go\r\n" }
+                if l.hasSuffix("\r\n.\r\n") { return "250 queued\r\n" }
+                return "250 ok\r\n"
+            }
+        }
+        let account = MailAccount(provider: .icloud, email: "me@icloud.com", displayName: "Me")
+        var roles = MailboxRoles()
+        roles.sent = "Sent Messages"
+        let m = OutgoingMessage(from: EmailAddress(address: "me@icloud.com"), to: [EmailAddress(address: "a@b.com")], subject: "Hello", body: "Hi")
+        let filed = try await engine.send(m, account: account, password: "pw", roles: roles)
+        XCTAssertTrue(filed)
+        XCTAssertEqual(imap.boxes["Sent Messages"]?.count, 1, "one copy in Sent, not two")
+    }
 }

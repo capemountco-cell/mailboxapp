@@ -397,6 +397,12 @@ public struct MailEngine: Sendable {
         for attempt in 0..<2 {
             if attempt > 0 { try? await Task.sleep(nanoseconds: 2_000_000_000) }
             if (try? await session(account, password: password, { client in
+                if attempt > 0 {
+                    // The first try may have been saved even though its answer was lost on the way back:
+                    // look for it before saving another copy, so Sent doesn't show the email twice.
+                    try await client.select(sent, readOnly: true)
+                    if try await !client.search("HEADER Message-ID \"\(built.messageID)\"").isEmpty { return }
+                }
                 try await client.append(built.data, to: sent)
             })) != nil { return true }
         }
