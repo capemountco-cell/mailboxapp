@@ -63,6 +63,7 @@ final class SMTPTests: XCTestCase {
         } catch let e as MailError {
             guard case .authenticationFailed = e else { return XCTFail("\(e)") }
         } catch { XCTFail("\(error)") }
+        XCTAssertTrue(transport.closed, "a wrong password doesn't leave the connection open")
     }
 
     /// A recipient the server refuses for good (550) is a permanent rejection: a scheduled send stops retrying.
@@ -82,6 +83,7 @@ final class SMTPTests: XCTestCase {
         } catch let e as MailError {
             XCTAssertTrue(e.isPermanentRejection, "\(e)")
             XCTAssertFalse(transport.sent.contains { $0.uppercased().hasPrefix("DATA") })
+            XCTAssertTrue(transport.closed, "a refused send closes its connection")
         } catch { XCTFail("\(error)") }
         // A temporary refusal (4xx), a dropped line or "may have been sent" is not permanent: those are retried or kept.
         XCTAssertFalse(MailError.commandFailed("451 4.3.0 Try again later").isPermanentRejection)

@@ -44,7 +44,9 @@ public struct MailEngine: Sendable {
             await client.logout()
             return result
         } catch {
-            await client.logout()
+            // The connection may be dead (a timeout, a dropped line): a LOGOUT would then wait the whole read
+            // timeout again before the error reaches the app, holding up the next check for mail. Just close it.
+            await client.disconnect()
             throw error
         }
     }

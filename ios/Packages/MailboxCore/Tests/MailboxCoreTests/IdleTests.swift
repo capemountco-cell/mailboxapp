@@ -135,4 +135,31 @@ final class IdleRobustnessTests: XCTestCase {
         XCTAssertLessThan(Date().timeIntervalSince(start), 5)
         XCTAssertTrue(t.closed)
     }
+
+    /// A connection that breaks mid-check fails at once: no LOGOUT that would wait out the read timeout again
+    /// (here the server never answers LOGOUT, so waiting for it would hang).
+    func testBrokenCheckClosesWithoutWaitingForLogout() async {
+        var log: [String] = []
+        var drop: () -> Void = {}
+        let t = FakeTransport(greeting: "* OK [CAPABILITY IMAP4rev1 AUTH=PLAIN] ready\r\n") { line in
+            log.append(line)
+            let parts = line.split(separator: " ", maxSplits: 2)
+            let tag = parts.first.map(String.init) ?? ""
+            let cmd = parts.count > 1 ? parts[1].trimmingCharacters(in: .whitespacesAndNewlines).uppercased() : ""
+            switch cmd {
+            case "LIST": drop(); return nil   // the line drops mid-check
+            case "LOGOUT": return nil
+            default: return "\(tag) OK done\r\n"
+            }
+        }
+        drop = { [weak t] in t?.close() }
+        let start = Date()
+        do {
+            _ = try await MailEngine { _ in t }.verify(account, password: "pw")
+            XCTFail("expected an error")
+        } catch {}
+        XCTAssertLessThan(Date().timeIntervalSince(start), 5)
+        XCTAssertTrue(t.closed)
+        XCTAssertFalse(log.contains { $0.uppercased().contains("LOGOUT") })
+    }
 }

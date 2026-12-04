@@ -188,6 +188,16 @@ public actor SMTPClient {
 
     @discardableResult
     public func send(_ message: OutgoingMessage, built: (data: Data, messageID: String)? = nil, username: String, password: String) async throws -> (data: Data, messageID: String) {
+        do {
+            return try await deliver(message, built: built, username: username, password: password)
+        } catch {
+            // A refusal or a dropped line before the email went over: don't leave the connection open.
+            transport.close()
+            throw error
+        }
+    }
+
+    private func deliver(_ message: OutgoingMessage, built: (data: Data, messageID: String)?, username: String, password: String) async throws -> (data: Data, messageID: String) {
         try await transport.open()
         let greeting = try await readReply()
         guard greeting.code == 220 else { throw MailError.protocolError(greeting.lines.joined()) }
