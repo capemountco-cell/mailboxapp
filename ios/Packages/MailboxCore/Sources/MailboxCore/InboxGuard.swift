@@ -93,6 +93,14 @@ public enum InboxGuard {
     /// The cached copy takes the new number, keeping where you put it (Later, Noise...), instead of the
     /// download being added as a second copy. Returns the cached copy's index, or nil when there is none.
     @discardableResult
+    /// After a move whose new server number wasn't reported: can the email stay on screen without a number?
+    /// Yes when it has a Message-ID (the next check matches the downloaded copy to it with `adoptNumber`, so it
+    /// never shows twice), and always in folders the app doesn't download afresh. Otherwise (no Message-ID in
+    /// a folder that is downloaded) it is dropped and comes back with the next check.
+    public static func keepsWithoutNumber(_ message: MailMessage) -> Bool {
+        !message.messageID.isEmpty || [MailFolder.archive, .trash, .noise, .spam].contains(message.folder)
+    }
+
     public static func adoptNumber(from incoming: MailMessage, into messages: inout [MailMessage]) -> Int? {
         guard !incoming.messageID.isEmpty, incoming.uid != 0,
               let i = messages.firstIndex(where: {
