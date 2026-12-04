@@ -227,11 +227,15 @@ public final class DraftStore: @unchecked Sendable {
         try? FileManager.default.removeItem(at: filesDirectory(for: draftID).appendingPathComponent(a.id.uuidString))
     }
 
-    /// The files ready to send.
-    public func outgoingAttachments(for d: Draft) -> [OutgoingAttachment] {
-        (d.attachments ?? []).compactMap { a in
-            attachmentData(a, draftID: d.id).map { OutgoingAttachment(filename: a.filename, mimeType: a.mimeType, data: $0) }
+    /// The files ready to send, or nil if any of them can't be read: the email must not go out quietly
+    /// without a file it says is attached.
+    public func outgoingAttachments(for d: Draft) -> [OutgoingAttachment]? {
+        var out: [OutgoingAttachment] = []
+        for a in d.attachments ?? [] {
+            guard let data = attachmentData(a, draftID: d.id) else { return nil }
+            out.append(OutgoingAttachment(filename: a.filename, mimeType: a.mimeType, data: data))
         }
+        return out
     }
 
     // MARK: Crash recovery

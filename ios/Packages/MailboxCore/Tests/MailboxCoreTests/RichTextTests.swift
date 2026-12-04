@@ -76,9 +76,25 @@ final class ComposerPartsTests: XCTestCase {
         d.attachments = [a]
         store.save(d)
         XCTAssertEqual(store.load(d.id)?.attachments, [a])
-        XCTAssertEqual(store.outgoingAttachments(for: d).first?.data, Data("file".utf8))
+        XCTAssertEqual(store.outgoingAttachments(for: d)?.first?.data, Data("file".utf8))
         XCTAssertEqual(store.all().count, 1)
         store.delete(d.id)
         XCTAssertFalse(FileManager.default.fileExists(atPath: store.filesDirectory(for: d.id).path))
+    }
+
+    /// A scheduled email whose file can't be read is not sent without it (the app keeps it in Drafts instead).
+    func testMissingFileStopsTheSend() throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let store = DraftStore(directory: dir)
+        var d = Draft(to: "a@b.com", body: "Report attached")
+        let a = try XCTUnwrap(store.addAttachment(Data("one".utf8), filename: "report.pdf", mimeType: "application/pdf", to: d.id))
+        let b = try XCTUnwrap(store.addAttachment(Data("two".utf8), filename: "photo.jpg", mimeType: "image/jpeg", to: d.id))
+        d.attachments = [a, b]
+        store.save(d)
+        XCTAssertEqual(store.outgoingAttachments(for: d)?.count, 2)
+        store.removeAttachment(b, draftID: d.id)   // the file is gone, but the draft still lists it
+        XCTAssertNil(store.outgoingAttachments(for: d), "never send with one of its files missing")
+        // No files at all is fine: nothing to leave out.
+        XCTAssertEqual(store.outgoingAttachments(for: Draft(to: "a@b.com", body: "hi"))?.count, 0)
     }
 }

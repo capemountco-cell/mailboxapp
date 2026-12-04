@@ -1388,6 +1388,17 @@ final class MailboxModel {
                     ?? (d.accountID == nil ? snapshot.accounts.first : nil) else { continue }
             let to = AddressParser.parseList(d.to)
             guard !to.isEmpty || !AddressParser.parseList(d.cc).isEmpty || !AddressParser.parseList(d.bcc ?? "").isEmpty else { continue }
+            // A file it carries can't be read any more: never send it without the file. It waits in Drafts.
+            guard let files = draftStore.outgoingAttachments(for: d) else {
+                var kept = d
+                kept.sendAt = nil
+                _ = draftStore.save(kept)
+                loadDrafts()
+                syncProblem = SyncProblem(title: "A scheduled email wasn’t sent",
+                                          detail: "A file attached to it couldn’t be opened. It’s in Drafts: attach the file again and send.",
+                                          fixInSettings: false)
+                continue
+            }
             // Two checks can overlap: claim it so it's sent once.
             scheduledInFlight.insert(d.id)
             defer { scheduledInFlight.remove(d.id) }
@@ -1395,7 +1406,7 @@ final class MailboxModel {
                 from: EmailAddress(name: account.displayName == account.email ? "" : account.displayName, address: account.email),
                 to: to, cc: AddressParser.parseList(d.cc), bcc: AddressParser.parseList(d.bcc ?? ""), subject: d.subject, body: d.body,
                 inReplyTo: d.inReplyTo, references: d.references,
-                html: d.html, attachments: draftStore.outgoingAttachments(for: d))
+                html: d.html, attachments: files)
             do {
                 try await send(outgoing, from: account)
                 sentDraft(d.id)
