@@ -78,4 +78,37 @@ final class RenumberedFolderTests: XCTestCase {
         XCTAssertEqual(Set(cache.map(\.uid)), [11, 12])
         XCTAssertEqual(Set(cache.map(\.id)), ["a|Noise|11", "a|Noise|12"])
     }
+
+    /// "Not spam" on a server that doesn't report the email's new number: the email stays in the Inbox
+    /// (instead of vanishing until the next check), and that check gives it its number without a second copy.
+    func testNotSpamWithoutNewNumberKeepsTheEmailAndShowsItOnce() async throws {
+        let server = FakeIMAPServer()
+        let raw = Samples.message(from: "Friend <f@f.com>", subject: "Not junk", body: "x")
+        server.boxes["INBOX"] = [.init(uid: 5, raw: raw, flags: [])]
+        let engine = MailEngine { _ in server.transport() }
+        let account = MailAccount(provider: .icloud, email: "me@icloud.com", displayName: "Me")
+        let synced = try await engine.sync(account, password: "app-pass", roles: MailboxRoles(), folder: .inbox,
+                                           known: [:], filter: SpamFilter(), wholeFolder: true)
+        // Our copy as it was in Spam, after the user tapped "Not spam" (shown in the Inbox at once).
+        var mine = try XCTUnwrap(synced.messages.first)
+        mine.serverMailbox = "Junk"; mine.uid = 9; mine.id = "\(account.id)|Junk|9"; mine.folder = .inbox
+        var cache = [mine]
+
+        // The server moved it but reported no new number: what MailboxModel.relocate does.
+        XCTAssertTrue(InboxGuard.keepsWithoutNumber(cache[0]), "an email with a Message-ID stays on screen")
+        cache[0].serverMailbox = "INBOX"; cache[0].uid = 0
+
+        let next = try await engine.sync(account, password: "app-pass", roles: MailboxRoles(), folder: .inbox,
+                                         known: [:], filter: SpamFilter(), wholeFolder: true)
+        merge(next, into: &cache)
+        XCTAssertEqual(cache.count, 1, "shown once, not twice")
+        XCTAssertEqual(cache.first?.uid, 5)
+        XCTAssertEqual(cache.first?.folder, .inbox)
+
+        // Without a Message-ID it can't be matched later, so it is dropped and simply comes back with the check.
+        var anonymous = mine; anonymous.messageID = ""
+        XCTAssertFalse(InboxGuard.keepsWithoutNumber(anonymous))
+        anonymous.folder = .archive
+        XCTAssertTrue(InboxGuard.keepsWithoutNumber(anonymous))
+    }
 }

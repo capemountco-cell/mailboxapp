@@ -776,7 +776,9 @@ final class MailboxModel {
     private func relocate(_ id: String, mailbox: String, uid: UInt32?) {
         guard let i = snapshot.messages.firstIndex(where: { $0.id == id }) else { return }
         guard let uid else {
-            if ![MailFolder.archive, .trash, .noise, .spam].contains(snapshot.messages[i].folder) {
+            // "Not spam" or "Move to Inbox" on a server that doesn't report the new number used to make the
+            // email vanish until the next check: it now stays, and takes its number when that check finds it.
+            if !InboxGuard.keepsWithoutNumber(snapshot.messages[i]) {
                 snapshot.messages.remove(at: i)
             } else {
                 // Keep showing it, but forget the old folder's number: left in place it could match a
