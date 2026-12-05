@@ -287,7 +287,10 @@ public enum MessageBuilder {
         let searchText = MIMEParser.searchText(headers: headers, partialBody: partial)
         let date = MailDate.parse(headers["date"]) ?? fetched.internalDate ?? Date()
         let messageID = headers["message-id"]?.trimmingCharacters(in: .whitespaces) ?? ""
-        let refs = (headers["references"] ?? "").split(separator: " ").map(String.init).filter { $0.hasPrefix("<") }
+        var refs = (headers["references"] ?? "").split(whereSeparator: \.isWhitespace).map(String.init).filter { $0.hasPrefix("<") }
+        // Some mail apps only say which email they answer in In-Reply-To.
+        for id in (headers["in-reply-to"] ?? "").split(whereSeparator: \.isWhitespace).map(String.init)
+            where id.hasPrefix("<") && !refs.contains(id) { refs.append(id) }
         let contentType = HeaderValue(headers["content-type"] ?? "text/plain")
         let hasAttachments = !fetched.attachments.isEmpty || (fetched.attachments.isEmpty && fetched.header != nil && contentType.value == "multipart/mixed" && fetched.size > 60_000)
         let me = account.email.lowercased()
