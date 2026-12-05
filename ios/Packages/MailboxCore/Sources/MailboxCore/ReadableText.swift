@@ -196,9 +196,30 @@ public enum ReadableText {
         pattern: #"([^()\n]{1,80}?)\s*\(\s*(https?://[^\s)]+)\s*\)"#)
     private static let bareLink = try! NSRegularExpression(pattern: #"https?://[^\s)<>]+"#)
 
-    /// Splits a paragraph into text and links. "Terms ( https://… )" becomes a link named "Terms";
-    /// a bare address shows as its short host and path.
+    /// Links kept from a designed email: "[Reset Password](https://…)".
+    private static let markedLink = try! NSRegularExpression(
+        pattern: #"\[([^\[\]\n]{1,200})\]\((https?://[^\s()]+)\)"#)
+
+    /// Splits a paragraph into text and links. "[Reset Password](https://…)" and "Terms ( https://… )"
+    /// become links named by their words; a bare address shows as its short host and path.
     static func runs(_ s: String) -> [Run] {
+        let ns = s as NSString
+        var pieces: [Run] = []
+        var cursor = 0
+        for m in markedLink.matches(in: s, range: NSRange(location: 0, length: ns.length)) {
+            if m.range.location > cursor {
+                pieces += labelledRuns(ns.substring(with: NSRange(location: cursor, length: m.range.location - cursor)))
+            }
+            let label = ns.substring(with: m.range(at: 1)).trimmingCharacters(in: .whitespaces)
+            let url = tidy(ns.substring(with: m.range(at: 2)))
+            if !label.isEmpty { pieces.append(Run(label, url: url)) }
+            cursor = m.range.location + m.range.length
+        }
+        if cursor < ns.length { pieces += labelledRuns(ns.substring(from: cursor)) }
+        return merge(pieces)
+    }
+
+    private static func labelledRuns(_ s: String) -> [Run] {
         var out: [Run] = []
         let ns = s as NSString
         var cursor = 0
@@ -217,7 +238,11 @@ public enum ReadableText {
             cursor = m.range.location + m.range.length
         }
         if cursor < ns.length { out += bareRuns(ns.substring(from: cursor)) }
-        // Merge neighbouring plain runs and keep single spaces between pieces.
+        return out
+    }
+
+    /// Merges neighbouring plain runs and keeps single spaces between pieces.
+    private static func merge(_ out: [Run]) -> [Run] {
         var merged: [Run] = []
         for r in out {
             if let last = merged.last, last.url == nil, r.url == nil {

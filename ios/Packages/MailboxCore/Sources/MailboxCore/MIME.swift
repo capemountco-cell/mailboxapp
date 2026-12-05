@@ -533,6 +533,7 @@ public enum HTMLText {
         for tag in ["style", "script", "head", "title"] {
             s = removeBlocks(s, tag: tag)
         }
+        s = keepLinks(s)
         s = s.replacingOccurrences(of: "<br\\s*/?>", with: "\n", options: [.regularExpression, .caseInsensitive])
         s = s.replacingOccurrences(of: "</(p|div|tr|h[1-6]|li|table)>", with: "\n", options: [.regularExpression, .caseInsensitive])
         s = s.replacingOccurrences(of: "<li[^>]*>", with: "• ", options: [.regularExpression, .caseInsensitive])
@@ -548,6 +549,46 @@ public enum HTMLText {
             out.append(line)
         }
         return out.joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    private static let anchor = try! NSRegularExpression(
+        pattern: #"<a\b[^>]*?\bhref\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))[^>]*>([\s\S]*?)</a\s*>"#,
+        options: [.caseInsensitive])
+
+    /// Keeps each web link's address: `<a href="https://…">Reset Password</a>` becomes
+    /// "[Reset Password](https://…)", which the reading view shows as a tappable link.
+    /// Links with no words (logos, images) are left as nothing.
+    static func keepLinks(_ html: String) -> String {
+        let ns = html as NSString
+        var out = ""
+        var cursor = 0
+        for m in anchor.matches(in: html, range: NSRange(location: 0, length: ns.length)) {
+            out += ns.substring(with: NSRange(location: cursor, length: m.range.location - cursor))
+            cursor = m.range.location + m.range.length
+            var href = ""
+            for g in 1...3 where m.range(at: g).location != NSNotFound { href = ns.substring(with: m.range(at: g)) }
+            href = decodeEntities(href).trimmingCharacters(in: .whitespacesAndNewlines)
+                .replacingOccurrences(of: ")", with: "%29")
+            var label = ns.substring(with: m.range(at: 4))
+                .replacingOccurrences(of: "<[^>]+>", with: " ", options: .regularExpression)
+            label = decodeEntities(label)
+                .replacingOccurrences(of: "(", with: "")
+                .replacingOccurrences(of: ")", with: "")
+                .split(whereSeparator: { $0.isWhitespace }).joined(separator: " ")
+            let lower = href.lowercased()
+            guard lower.hasPrefix("http://") || lower.hasPrefix("https://"), !href.contains(" ") else {
+                out += label
+                continue
+            }
+            if label.isEmpty { continue }
+            if label == href || label.lowercased().hasPrefix("http") {
+                out += " \(href) "
+            } else {
+                out += "[\(label.replacingOccurrences(of: "[", with: "").replacingOccurrences(of: "]", with: ""))](\(href))"
+            }
+        }
+        out += ns.substring(from: cursor)
+        return out
     }
 
     static func removeBlocks(_ s: String, tag: String) -> String {

@@ -76,4 +76,26 @@ final class ReadableTextTests: XCTestCase {
         XCTAssertEqual(r[1].url?.absoluteString, "https://www.example.com/orders/123")
         XCTAssertEqual(b[1], .list([[.init("First thing")], [.init("Second thing")]]))
     }
+
+    func testLinksInDesignedEmailStayClickable() {
+        let html = """
+        <html><body><table><tr><td><a href="https://www.reddit.com"><img src="logo.png" alt=""></a></td></tr>
+        <tr><td><h1>Reset your password</h1></td></tr>
+        <tr><td><p>Hi there, someone asked to reset the password for your account. To go ahead, use the button below or <a href='https://reddit.com/help?utm_source=email'>visit our help page</a>.</p></td></tr>
+        <tr><td><a href="https://www.reddit.com/resetpassword/abc123?correlation_id=9&amp;ref=email" style="color:#fff"><span>Reset Password</span></a></td></tr>
+        <tr><td><p>If you didn&#39;t ask for this, you can ignore this email.</p></td></tr></table></body></html>
+        """
+        let b = ReadableText.blocks(from: HTMLText.toPlainText(html))
+        let button = b.first { if case .paragraph(let r) = $0 { return r.count == 1 && r[0].url != nil } else { return false } }
+        guard case .paragraph(let r)? = button else { return XCTFail("Reset Password should be its own link: \(b)") }
+        XCTAssertEqual(r[0].text, "Reset Password")
+        XCTAssertEqual(r[0].url?.absoluteString, "https://www.reddit.com/resetpassword/abc123?correlation_id=9&ref=email")
+        let sentence = b.first { if case .paragraph(let r) = $0 { return r.count > 1 } else { return false } }
+        guard case .paragraph(let s)? = sentence else { return XCTFail("sentence with a link: \(b)") }
+        let link = s.first { $0.url != nil }
+        XCTAssertEqual(link?.text, "visit our help page", "only the link's own words are the link")
+        XCTAssertEqual(link?.url?.absoluteString, "https://reddit.com/help")
+        XCTAssertTrue(s.first!.text.hasPrefix("Hi there"))
+        XCTAssertFalse(HTMLText.toPlainText(html).contains("logo"), "image-only links are left out")
+    }
 }
