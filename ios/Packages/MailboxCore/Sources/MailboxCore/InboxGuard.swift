@@ -59,6 +59,27 @@ public enum InboxGuard {
         return moved
     }
 
+    /// A reply to an email you sent is wanted mail: newly arrived ones that our filter put in Spam, Noise or
+    /// Newsletters while they were in the server's Inbox go back to the Inbox. Senders you blocked or sent to
+    /// Noise yourself keep their place, and so does anything you moved. Returns the ids that moved.
+    @discardableResult
+    public static func rescueReplies(_ messages: inout [MailMessage], arrived: Set<String>, sentMessageIDs: Set<String>,
+                                     inboxes: Set<String>, lists: SenderLists) -> Set<String> {
+        guard !arrived.isEmpty, !sentMessageIDs.isEmpty else { return [] }
+        var moved = Set<String>()
+        for i in messages.indices where arrived.contains(messages[i].id) {
+            let m = messages[i]
+            guard [MailFolder.spam, .noise, .newsletters].contains(m.folder), inboxes.contains(m.serverMailbox),
+                  !lists.isBlocked(m.from), lists.rule(for: m.from.address) == nil, !lists.isNoiseSender(m.from),
+                  m.references.contains(where: { sentMessageIDs.contains($0) }) else { continue }
+            messages[i].folder = .inbox
+            if messages[i].category == .spam { messages[i].category = .everyday }
+            messages[i].spamReasons = []
+            moved.insert(m.id)
+        }
+        return moved
+    }
+
     /// Trims the cache to `limit` emails. Emails waiting in Later are always kept (they come back when due),
     /// then Inbox mail newest first, then the rest, so a busy Spam or Noise folder can never push recent
     /// Inbox mail out of the app.

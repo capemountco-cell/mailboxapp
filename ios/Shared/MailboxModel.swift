@@ -604,6 +604,10 @@ final class MailboxModel {
             // Gmail can hold one email in both Inbox and Noise (moved back to the Inbox in the Gmail app).
             // The Inbox wins, and this runs before Noise is filed on the server so it isn't undone.
             preferServerInbox(account: account, roles: snapshot.roles[account.id] ?? roles)
+            // Replies to emails you sent stay in the Inbox, before anything is filed away on the server.
+            let sentIDs = Set(snapshot.messages.lazy.filter { $0.accountID == account.id && $0.folder == .sent && !$0.messageID.isEmpty }.map(\.messageID))
+            InboxGuard.rescueReplies(&snapshot.messages, arrived: arrivedThisSync, sentMessageIDs: sentIDs,
+                                     inboxes: [roles.inbox], lists: snapshot.senderLists)
             await fileFiltered(account: account, password: password, roles: roles)
         }
         // Rules and sender choices made on the other device arrive before new mail is sorted.
