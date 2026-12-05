@@ -33,7 +33,11 @@ struct ReadableBody: View {
                 .foregroundStyle(Palette.ink)
                 .padding(.top, 6)
         case .paragraph(let runs):
-            paragraph(runs)
+            if runs.count == 1, let url = runs[0].url {
+                linkButton(runs[0].text, url: url)
+            } else {
+                paragraph(runs)
+            }
         case .list(let items):
             VStack(alignment: .leading, spacing: 8) {
                 ForEach(Array(items.enumerated()), id: \.offset) { _, runs in
@@ -97,11 +101,33 @@ struct ReadableBody: View {
             .fixedSize(horizontal: false, vertical: true)
     }
 
+    /// A link on its own line ("Reset Password", "Confirm email") shows as a button.
+    private func linkButton(_ title: String, url: URL) -> some View {
+        Link(destination: url) {
+            HStack(spacing: 6) {
+                Text(title).multilineTextAlignment(.leading)
+                Image(systemName: "arrow.up.right").font(.system(size: 12, weight: .semibold))
+            }
+            .font(.system(size: 15, weight: .semibold))
+            .foregroundStyle(Color.white)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 10)
+            .background(Palette.blue, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .help(url.absoluteString)
+        .accessibilityLabel("\(title), opens \(url.host ?? "the link")")
+    }
+
     private func footerLine(_ runs: [ReadableText.Run]) -> some View {
         var s = AttributedString()
         for r in runs {
             var piece = AttributedString(r.text)
-            if let url = r.url { piece.link = url }
+            if let url = r.url {
+                piece.link = url
+                piece.underlineStyle = .single
+            }
             s += piece
         }
         return Text(s)
