@@ -49,8 +49,7 @@ struct ContentView: View {
         .onAppear {
             if !appleID.isEmpty, let saved = PasswordStore.load(appleID) { password = saved; remember(appleID); accountSaved = true }
             readInfo()
-            // Fetch the newest iPhone app, ready to install.
-            if downloader.hasKey { Task { await getLatest() } }
+            // No app is picked for the person: the card stays empty until they choose a file.
         }
         .onChange(of: ipa) { _, _ in readInfo() }
         .onOpenURL { url in

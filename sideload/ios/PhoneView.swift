@@ -302,7 +302,7 @@ struct PhoneView: View {
 
     /// Nothing installed from a file yet, and no Mailbox: the first-time screen.
     private var firstTime: Bool {
-        library.isEmpty && !downloader.hasKey && Renewal.expiry("Mailbox") == nil
+        library.isEmpty && Renewal.expiry("Mailbox") == nil
     }
 
     private var home: some View {
@@ -543,7 +543,7 @@ struct PhoneView: View {
                     }
                     rowDivider
                 }
-                if downloader.hasKey || Renewal.expiry("Mailbox") != nil {
+                if Renewal.expiry("Mailbox") != nil {  // only once it was installed: never suggested
                     appRow(key: "Mailbox", name: "Mailbox", icon: nil, systemImage: nil) {
                         installing = PickedApp(url: URL(fileURLWithPath: "/"), key: "Mailbox", name: "Mailbox", subtitle: "", icon: nil)
                         Task { await installMailbox() }
