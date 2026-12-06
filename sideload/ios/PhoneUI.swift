@@ -239,12 +239,14 @@ struct HomeCard<Content: View>: View {
 struct BigButton: View {
     let title: String
     let icon: String?
+    var working = false
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
             HStack(spacing: 10) {
-                if let icon { Image(systemName: icon).font(.system(size: 18, weight: .semibold)) }
+                if working { ProgressView().tint(.white) }
+                else if let icon { Image(systemName: icon).font(.system(size: 18, weight: .semibold)) }
                 Text(title).font(.system(size: 17, weight: .semibold)).lineLimit(1)
             }
             .foregroundStyle(.white)
@@ -253,6 +255,7 @@ struct BigButton: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .disabled(working)
     }
 }
 
