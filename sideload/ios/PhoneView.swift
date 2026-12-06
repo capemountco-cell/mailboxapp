@@ -410,7 +410,7 @@ struct PhoneView: View {
                 .font(.system(size: 15.5)).foregroundStyle(Theme.ink2)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
-            BigButton(title: "Install \(app.name)", icon: nil) {
+            BigButton(title: turningOn ? "Turning on Sideload's connection…" : "Install \(app.name)", icon: nil, working: turningOn) {
                 run {
                     installing = app
                     install(app.url, what: app.key)
@@ -936,7 +936,17 @@ struct PhoneView: View {
         connectionError = nil
         defer { turningOn = false }
         do {
-            try await connection.turnOn()
+            // Never wait forever: iPhone sometimes doesn't answer a VPN request.
+            let conn = connection
+            try await withThrowingTaskGroup(of: Void.self) { group in
+                group.addTask { @MainActor in try await conn.turnOn() }
+                group.addTask {
+                    try await Task.sleep(for: .seconds(15))
+                    throw NSError(domain: "Sideload", code: 1, userInfo: [NSLocalizedDescriptionKey: "iPhone didn't answer"])
+                }
+                try await group.next()
+                group.cancelAll()
+            }
         } catch {
             connectionError = "Couldn't turn on the connection. If iPhone asked to add a VPN configuration, tap Allow. (\(error.localizedDescription))"
             return false
@@ -1023,13 +1033,12 @@ struct PhoneView: View {
         } else if builtIn {
             // Turn Sideload's own connection on first, then go ahead.
             hint = nil
+            // Go ahead either way: if the iPhone still can't be reached, the install says exactly why,
+            // instead of the button seeming to do nothing.
             Task {
-                if await turnOnConnection() {
-                    action()
-                } else {
-                    hint = "Sideload's connection didn't come on. Tap Try anyway, or Turn on now above."
-                    pending = action
-                }
+                _ = await turnOnConnection()
+                connectionError = nil
+                action()
             }
         } else {
             hint = "Sideload's connection isn't available on this copy. On your Mac, put Sideload on this iPhone again, signed in with your paid developer Apple ID."
