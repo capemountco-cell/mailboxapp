@@ -44,7 +44,8 @@ pub enum Target {
     /// installed, so the iPhone version of Sideload can reach its own phone afterwards.
     /// `mailbox_key` (an old, optional Mailbox download key) is placed beside it; it isn't
     /// needed any more, since Mailbox downloads for everyone.
-    Usbmuxd { pairing_into_app: bool, mailbox_key: Option<String> },
+    /// `udids` picks the iPhones to install on; empty means the one connected (cable first).
+    Usbmuxd { pairing_into_app: bool, mailbox_key: Option<String>, udids: Vec<String> },
     /// The iPhone version: its own phone, through its connection, with the given pairing file.
     Network { ip: IpAddr, pairing: Vec<u8> },
 }
@@ -80,7 +81,7 @@ pub async fn install(
     // Find the iPhone first, so nobody signs in only to learn it can't be reached.
     status("Looking for your iPhone…");
     match target {
-        Target::Usbmuxd { pairing_into_app, mailbox_key } => {
+        Target::Usbmuxd { pairing_into_app, mailbox_key, udids } => {
             let mut usbmuxd = UsbmuxdConnection::default()
                 .await
                 .map_err(|_| "Couldn't talk to your iPhone. Connect it with a cable and unlock it.".to_string())?;
@@ -88,50 +89,54 @@ pub async fn install(
                 .get_devices()
                 .await
                 .map_err(|e| format!("Couldn't ask this Mac which iPhones are connected. Unplug the iPhone, plug it back in and try again. ({})", plain(&e)))?;
-            // A cable connection is faster and more reliable; use Wi-Fi when that's all there is.
-            let device = devices
-                .iter()
-                .find(|d| matches!(d.connection_type, Connection::Usb))
-                .or_else(|| devices.first())
-                .ok_or("This Mac can't see your iPhone. Plug it in with a cable that carries data (some cables only charge) and unlock it. Tap Trust if the iPhone asks. When it shows in the Finder sidebar, try again.")?;
-            let over_usb = matches!(device.connection_type, Connection::Usb);
+            let chosen = pick_devices(&devices, &udids)?;
+            let many = chosen.len() > 1;
             let addr = UsbmuxdAddr::from_env_var().map_err(|e| format!("Couldn't reach your iPhone: {e}"))?;
-            let provider = device.to_provider(addr, "Sideload");
+            for (i, device) in chosen.iter().enumerate() {
+                let name = device_name(&device.to_provider(addr.clone(), "Sideload")).await.unwrap_or_else(|| "iPhone".into());
+                if many {
+                    status(&format!("{name} ({} of {})…", i + 1, chosen.len()));
+                }
+                let over_usb = matches!(device.connection_type, Connection::Usb);
+                let provider = device.to_provider(addr.clone(), "Sideload");
 
-            let ipa = if pairing_into_app {
-                // Sideload for iPhone reaches this iPhone over the network (through the VPN), which
-                // the iPhone only accepts once its Wi-Fi connections are on. Turn that on first.
-                if let Err(e) = enable_wifi(&provider).await {
-                    tracing::warn!("Couldn't turn on Wi-Fi connections: {e}");
-                    status("Couldn't change a setting on your iPhone. Keep it unlocked and try again if Sideload on the iPhone can't connect.");
-                }
-                // A pairing of its own, made now over the cable (the way on-device
-                // pairing tools make theirs): the Mac's own pairing isn't accepted over the network.
-                if !over_usb {
-                    return Err("Connect your iPhone to this Mac with a cable for this step.".into());
-                }
-                status("On your iPhone: tap Trust, then enter your passcode.");
-                let pairing = new_pairing(&provider, &mut usbmuxd, &device.udid).await.map_err(|e| {
-                    format!(
-                        "Couldn't pair with your iPhone. Keep it unlocked, tap Trust when it asks, and try again. ({})",
-                        plain(&e)
-                    )
-                })?;
-                // Still paired with the Mac too? (An older Sideload could replace the Mac's pairing.)
-                if provider.get_pairing_file().await.is_err() {
-                    return Err("This Mac is no longer paired with your iPhone. Unplug the iPhone, plug it back in, unlock it and tap Trust, then click Put on iPhone again.".into());
-                }
-                status("Paired. Preparing Sideload for iPhone…");
-                with_pairing_file(&ipa, &pairing, mailbox_key.as_deref()).map_err(|e| format!("Couldn't prepare Sideload for iPhone: {e}"))?
-            } else {
-                ipa
-            };
+                let ipa = if pairing_into_app {
+                    // Sideload for iPhone reaches this iPhone over the network (through the VPN), which
+                    // the iPhone only accepts once its Wi-Fi connections are on. Turn that on first.
+                    if let Err(e) = enable_wifi(&provider).await {
+                        tracing::warn!("Couldn't turn on Wi-Fi connections: {e}");
+                        status("Couldn't change a setting on your iPhone. Keep it unlocked and try again if Sideload on the iPhone can't connect.");
+                    }
+                    // A pairing of its own, made now over the cable (the way on-device
+                    // pairing tools make theirs): the Mac's own pairing isn't accepted over the network.
+                    if !over_usb {
+                        return Err("Connect your iPhone to this Mac with a cable for this step.".into());
+                    }
+                    status("On your iPhone: tap Trust, then enter your passcode.");
+                    let pairing = new_pairing(&provider, &mut usbmuxd, &device.udid).await.map_err(|e| {
+                        format!(
+                            "Couldn't pair with your iPhone. Keep it unlocked, tap Trust when it asks, and try again. ({})",
+                            plain(&e)
+                        )
+                    })?;
+                    // Still paired with the Mac too? (An older Sideload could replace the Mac's pairing.)
+                    if provider.get_pairing_file().await.is_err() {
+                        return Err("This Mac is no longer paired with your iPhone. Unplug the iPhone, plug it back in, unlock it and tap Trust, then click Put on iPhone again.".into());
+                    }
+                    status("Paired. Preparing Sideload for iPhone…");
+                    with_pairing_file(&ipa, &pairing, mailbox_key.as_deref()).map_err(|e| format!("Couldn't prepare Sideload for iPhone: {e}"))?
+                } else {
+                    ipa.clone()
+                };
 
-            sign_and_install(&provider, ipa, apple_id, password, emit.clone(), replies).await?;
-            // After a cable install, let the iPhone be found over Wi-Fi too (the same setting as
-            // Finder's "Show this iPhone when on Wi-Fi"). The iPhone version needs this as well.
-            if over_usb || pairing_into_app {
-                let _ = enable_wifi(&provider).await;
+                sign_and_install(&provider, ipa, apple_id.clone(), password.clone(), emit.clone(), replies.clone())
+                    .await
+                    .map_err(|e| if many { format!("{name}: {e}") } else { e })?;
+                // After a cable install, let the iPhone be found over Wi-Fi too (the same setting as
+                // Finder's "Show this iPhone when on Wi-Fi"). The iPhone version needs this as well.
+                if over_usb || pairing_into_app {
+                    let _ = enable_wifi(&provider).await;
+                }
             }
         }
         Target::Network { ip, pairing } => {
@@ -249,6 +254,62 @@ pub fn plain(e: &impl std::fmt::Display) -> String {
         }
     }
     seen.into_iter().take(3).collect::<Vec<_>>().join(": ")
+}
+
+/// The iPhones to install on: the ones asked for, or else the one connected (cable first).
+/// The same iPhone can be listed twice (cable and Wi-Fi); the cable is used then.
+fn pick_devices<'a>(
+    devices: &'a [idevice::usbmuxd::UsbmuxdDevice],
+    udids: &[String],
+) -> Result<Vec<&'a idevice::usbmuxd::UsbmuxdDevice>, String> {
+    let mut unique: Vec<&idevice::usbmuxd::UsbmuxdDevice> = Vec::new();
+    for d in devices.iter().filter(|d| matches!(d.connection_type, Connection::Usb)).chain(devices.iter()) {
+        if !unique.iter().any(|u| u.udid == d.udid) {
+            unique.push(d);
+        }
+    }
+    if unique.is_empty() {
+        return Err("This Mac can't see your iPhone. Plug it in with a cable that carries data (some cables only charge) and unlock it. Tap Trust if the iPhone asks. When it shows in the Finder sidebar, try again.".into());
+    }
+    if udids.is_empty() {
+        return Ok(vec![unique[0]]);
+    }
+    let chosen: Vec<_> = unique.into_iter().filter(|d| udids.contains(&d.udid)).collect();
+    if chosen.is_empty() {
+        return Err("The iPhone you chose isn't connected any more. Plug it in, unlock it and choose it again.".into());
+    }
+    Ok(chosen)
+}
+
+/// The name the iPhone's owner gave it ("Nick's iPhone"), when it says.
+async fn device_name(provider: &impl IdeviceProvider) -> Option<String> {
+    let mut lockdown = LockdownClient::connect(provider).await.ok()?;
+    lockdown.get_value(Some("DeviceName"), None).await.ok()?.as_string().map(str::to_string)
+}
+
+/// The iPhones this Mac can see, each once: `{"devices":[{"udid","name","wifi"}]}`.
+pub async fn list_devices() -> Result<Value, String> {
+    let mut usbmuxd = UsbmuxdConnection::default().await.map_err(|e| plain(&e))?;
+    let devices = usbmuxd.get_devices().await.map_err(|e| plain(&e))?;
+    let chosen = match pick_devices(&devices, &[]) {
+        Ok(_) => {
+            let mut unique: Vec<&idevice::usbmuxd::UsbmuxdDevice> = Vec::new();
+            for d in devices.iter().filter(|d| matches!(d.connection_type, Connection::Usb)).chain(devices.iter()) {
+                if !unique.iter().any(|u| u.udid == d.udid) {
+                    unique.push(d);
+                }
+            }
+            unique
+        }
+        Err(_) => Vec::new(),
+    };
+    let addr = UsbmuxdAddr::from_env_var().map_err(|e| e.to_string())?;
+    let mut out = Vec::new();
+    for d in chosen {
+        let name = device_name(&d.to_provider(addr.clone(), "Sideload")).await.unwrap_or_else(|| "iPhone".into());
+        out.push(json!({"udid": d.udid, "name": name, "wifi": !matches!(d.connection_type, Connection::Usb)}));
+    }
+    Ok(json!({"devices": out}))
 }
 
 /// An error with the reasons underneath it ("device socket io failed: received fatal alert: …"),

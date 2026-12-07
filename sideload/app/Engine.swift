@@ -16,7 +16,7 @@ final class Installer: ObservableObject {
     /// What the current install puts on the iPhone: Mailbox, or Sideload for iPhone.
     @Published var installingPhoneApp = false
 
-    func install(ipa: URL, appleID: String, password: String, phoneApp: Bool = false) {
+    func install(ipa: URL, appleID: String, password: String, phoneApp: Bool = false, udids: [String] = []) {
         guard let engine = Bundle.main.url(forResource: "sideload-engine", withExtension: nil) else {
             phase = .failed("Sideload is missing a part. Please download it again.")
             return
@@ -60,6 +60,7 @@ final class Installer: ObservableObject {
         do {
             try p.run()
             var login: [String: Any] = ["apple_id": appleID, "password": password]
+            if !udids.isEmpty { login["udids"] = udids }
             // An old Mailbox download key, if one was saved, is passed along to Sideload for
             // iPhone. It isn't needed any more: Mailbox downloads for everyone.
             if phoneApp, let key = UserDefaults.standard.string(forKey: "mailboxKey"), !key.isEmpty {
@@ -142,21 +143,6 @@ enum PasswordStore {
     }
 }
 
-/// Finds the newest Mailbox iPhone app in Downloads.
-enum IPAFinder {
-    static func newestInDownloads() -> URL? {
-        guard let dir = FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask).first,
-              let files = try? FileManager.default.contentsOfDirectory(
-                  at: dir, includingPropertiesForKeys: [.contentModificationDateKey]) else { return nil }
-        return files
-            .filter { $0.pathExtension.lowercased() == "ipa" && $0.lastPathComponent.lowercased().hasPrefix("mailbox") }
-            .max { a, b in
-                let da = (try? a.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate) ?? .distantPast
-                let db = (try? b.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate) ?? .distantPast
-                return da < db
-            }
-    }
-}
 
 /// Gets the newest iPhone app from mailbox.omniiii.com. Mailbox is free, so no key or link is
 /// needed; each visit (a weekly renew) fetches the latest version, with nothing to download by hand.

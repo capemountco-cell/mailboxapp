@@ -11,7 +11,10 @@ struct ContentView: View {
     /// Every Apple ID saved on this Mac (passwords in the Keychain), one per line.
     @AppStorage("accounts") private var accountsList = ""
     @State private var password = ""
-    @State private var ipa: URL? = IPAFinder.newestInDownloads()
+    @State private var ipa: URL? = nil  // nothing picked for the person: they choose the file
+    @State private var devices: [MacDevice] = []
+    /// Which iPhone gets the app: a device's ID, or "all".
+    @AppStorage("installTarget") private var target = "all"
     @State private var info: MacAppInfo? = nil
     @State private var code = ""
     @State private var dropping = false
@@ -46,6 +49,13 @@ struct ContentView: View {
         .padding(.top, 30)
         .padding(.bottom, 22)
         .background(MacTheme.page)
+        .task {
+            // Keep the list of connected iPhones current while the window is open.
+            while !Task.isCancelled {
+                if !working { devices = await MacDevice.list() }
+                try? await Task.sleep(for: .seconds(4))
+            }
+        }
         .onAppear {
             if !appleID.isEmpty, let saved = PasswordStore.load(appleID) { password = saved; remember(appleID); accountSaved = true }
             readInfo()
@@ -187,17 +197,49 @@ struct ContentView: View {
             MacBigButton(title: ipa == nil ? "Install" : "Install \(appName)", enabled: canInstall) {
                 guard let ipa else { return }
                 saveAccount()
-                installer.install(ipa: ipa, appleID: appleID, password: password)
+                installer.install(ipa: ipa, appleID: appleID, password: password, udids: chosenUDIDs)
             }
             .keyboardShortcut(.defaultAction)
+            deviceRow
+        }
+        .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous)
+            .strokeBorder(MacTheme.slate.opacity(dropping ? 0.6 : 0), lineWidth: 2))
+    }
+
+    /// The iPhones the app goes to: none yet (plug one in), the one connected, or a choice.
+    @ViewBuilder private var deviceRow: some View {
+        if devices.isEmpty {
             HStack(spacing: 6) {
                 Image(systemName: "cable.connector").font(.system(size: 12))
                 Text("Plug in your iPhone and unlock it.").font(.system(size: 12))
             }
             .foregroundStyle(MacTheme.ink2)
+        } else if devices.count == 1 {
+            HStack(spacing: 6) {
+                Image(systemName: "iphone").font(.system(size: 12))
+                Text("Installs on \(devices[0].name)").font(.system(size: 12))
+            }
+            .foregroundStyle(MacTheme.ink2)
+        } else {
+            HStack(spacing: 8) {
+                Image(systemName: "iphone").font(.system(size: 12)).foregroundStyle(MacTheme.ink2)
+                Picker("Install on", selection: $target) {
+                    Text("All \(devices.count) iPhones").tag("all")
+                    Divider()
+                    ForEach(devices) { d in Text(d.name).tag(d.udid) }
+                }
+                .pickerStyle(.menu)
+                .fixedSize()
+                .font(.system(size: 12))
+            }
         }
-        .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous)
-            .strokeBorder(MacTheme.slate.opacity(dropping ? 0.6 : 0), lineWidth: 2))
+    }
+
+    /// The devices to install on; empty lets the engine use the one connected.
+    private var chosenUDIDs: [String] {
+        if devices.count <= 1 { return devices.map(\.udid) }
+        if target != "all", devices.contains(where: { $0.udid == target }) { return [target] }
+        return devices.map(\.udid)
     }
 
     private var progressCard: some View {
@@ -238,7 +280,7 @@ struct ContentView: View {
                     Spacer(minLength: 8)
                     Button("Put on iPhone") {
                         saveAccount()
-                        installer.install(ipa: phoneApp, appleID: appleID, password: password, phoneApp: true)
+                        installer.install(ipa: phoneApp, appleID: appleID, password: password, phoneApp: true, udids: chosenUDIDs)
                     }
                     .controlSize(.large)
                     .disabled(!signedIn || working)

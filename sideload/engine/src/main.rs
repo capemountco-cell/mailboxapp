@@ -1,7 +1,7 @@
 //! sideload-engine — signs an .ipa with the user's own Apple ID and installs it on the
 //! iPhone connected by cable. It talks to the Sideload Mac app in JSON lines:
 //!
-//!   stdin, first line:   {"apple_id": "...", "password": "...", "mailbox_key": "..."?}
+//!   stdin, first line:   {"apple_id": "...", "password": "...", "mailbox_key": "..."?, "udids": [...]?}
 //!   stdout events:       {"event":"status","text":"..."}
 //!                        {"event":"progress","value":0.42}
 //!                        {"event":"code","to":"your devices"}   (waits for a reply on stdin)
@@ -11,6 +11,7 @@
 //!
 //! Usage: sideload-engine <path to .ipa> [--with-pairing]
 //!        sideload-engine --info <path to .ipa> <icon.png>   (name, version, size; icon saved)
+//!        sideload-engine --devices                          (the iPhones this Mac can see)
 //!   --with-pairing  places this iPhone's pairing file inside the app (for Sideload for iPhone)
 
 use std::io::{BufRead, Write};
@@ -28,6 +29,9 @@ struct Login {
     /// The Mailbox download key, placed inside Sideload for iPhone with --with-pairing.
     #[serde(default)]
     mailbox_key: Option<String>,
+    /// The iPhones to install on (empty: the one connected).
+    #[serde(default)]
+    udids: Vec<String>,
 }
 
 fn emit(v: Value) {
@@ -66,6 +70,14 @@ async fn main() {
         }
         return;
     }
+    // sideload-engine --devices: the iPhones this Mac can see, as one JSON line.
+    if args.first().map(String::as_str) == Some("--devices") {
+        match core::list_devices().await {
+            Ok(v) => emit(v),
+            Err(e) => fail(e),
+        }
+        return;
+    }
     let ipa = PathBuf::from(args.iter().find(|a| !a.starts_with("--")).unwrap_or_else(|| fail("No app file given.")));
     let pairing_into_app = args.iter().any(|a| a == "--with-pairing");
     if !ipa.exists() {
@@ -92,7 +104,7 @@ async fn main() {
         ipa,
         login.apple_id,
         login.password,
-        Target::Usbmuxd { pairing_into_app, mailbox_key: login.mailbox_key },
+        Target::Usbmuxd { pairing_into_app, mailbox_key: login.mailbox_key, udids: login.udids },
         Arc::new(emit),
         Arc::new(tokio::sync::Mutex::new(rx)),
     )
