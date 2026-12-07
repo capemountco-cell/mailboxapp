@@ -26,7 +26,8 @@ final class PhoneInstaller: ObservableObject {
         status = "Starting…"
         progress = nil
         let request: [String: Any] = ["apple_id": appleID, "password": password,
-                                      "ipa": ipa.path, "pairing": pairing.path]
+                                      "ipa": ipa.path, "pairing": pairing.path,
+                                      "ip": TunnelAddresses.current().peer]
         guard let data = try? JSONSerialization.data(withJSONObject: request),
               let json = String(data: data, encoding: .utf8) else { return }
         // The engine calls back on its own threads; the box keeps this object alive until it's done.
@@ -119,10 +120,10 @@ enum Setup {
         return (try? data.write(to: saved, options: .atomic)) != nil
     }
 
-    /// Is the connection on? Its loopback address answers on the iPhone's lockdown port when it is.
+    /// Is the connection on? Its peer address answers on the iPhone's lockdown port when it is.
     static func vpnConnected() async -> Bool {
         await withCheckedContinuation { continuation in
-            let connection = NWConnection(host: "10.7.0.1", port: 62078, using: .tcp)
+            let connection = NWConnection(host: NWEndpoint.Host(TunnelAddresses.current().peer), port: 62078, using: .tcp)
             let once = OnceFlag()
             connection.stateUpdateHandler = { state in
                 switch state {
@@ -415,10 +416,28 @@ final class BuiltInConnection: ObservableObject {
         m.isEnabled = true
         try await m.saveToPreferences()
         try await m.loadFromPreferences()
-        try m.connection.startVPNTunnel()
+        // The addresses follow the Wi-Fi network, so a tunnel started on another network (or
+        // with the old fixed addresses) is restarted with the current ones.
+        let addresses = TunnelAddresses.current()
+        let status = m.connection.status
+        if status == .connected || status == .connecting || status == .reasserting {
+            if Self.started == addresses && status == .connected { manager = m; update(); return }
+            m.connection.stopVPNTunnel()
+            for _ in 0..<20 where m.connection.status != .disconnected && m.connection.status != .invalid {
+                try? await Task.sleep(for: .milliseconds(150))
+            }
+        }
+        try m.connection.startVPNTunnel(options: [
+            "TunnelDeviceIP": addresses.device as NSString,
+            "TunnelFakeIP": addresses.peer as NSString,
+        ])
+        Self.started = addresses
         manager = m
         update()
     }
+
+    /// The addresses the tunnel was last started with by this copy of Sideload.
+    private static var started: TunnelAddresses? = nil
 
     func turnOff() {
         manager?.connection.stopVPNTunnel()
@@ -460,5 +479,53 @@ enum AppFile {
                            version: obj["version"] as? String ?? "",
                            size: (obj["size"] as? NSNumber)?.int64Value ?? 0,
                            iconData: hasIcon ? try? Data(contentsOf: iconURL) : nil)
+    }
+}
+
+/// The two addresses Sideload's own connection uses: one for the tunnel itself and one for the
+/// "computer" Sideload pretends to be. From iOS 26.4 the iPhone only accepts these connections
+/// from an address inside its Wi-Fi network, so both are spare addresses next to the iPhone's own
+/// Wi-Fi address. Without Wi-Fi the old fixed addresses are used (fine before iOS 26.4).
+struct TunnelAddresses: Equatable {
+    let device: String
+    let peer: String
+
+    static func current() -> TunnelAddresses {
+        guard let (ip, mask) = wifi() else { return TunnelAddresses(device: "10.7.0.0", peer: "10.7.0.1") }
+        let network = ip & mask
+        let broadcast = network | ~mask
+        // Two neighbours of the iPhone's own address that are still inside the network.
+        var picks: [UInt32] = []
+        for offset in [1, 2, -1, -2, 3, -3] as [Int64] {
+            let candidate = Int64(ip) + offset
+            guard candidate > Int64(network), candidate < Int64(broadcast) else { continue }
+            picks.append(UInt32(candidate))
+            if picks.count == 2 { break }
+        }
+        guard picks.count == 2 else { return TunnelAddresses(device: "10.7.0.0", peer: "10.7.0.1") }
+        return TunnelAddresses(device: text(picks[0]), peer: text(picks[1]))
+    }
+
+    /// The iPhone's Wi-Fi IPv4 address and network mask, when it's on Wi-Fi.
+    private static func wifi() -> (UInt32, UInt32)? {
+        var list: UnsafeMutablePointer<ifaddrs>?
+        guard getifaddrs(&list) == 0, let first = list else { return nil }
+        defer { freeifaddrs(list) }
+        var cursor: UnsafeMutablePointer<ifaddrs>? = first
+        while let entry = cursor {
+            defer { cursor = entry.pointee.ifa_next }
+            guard String(cString: entry.pointee.ifa_name) == "en0",
+                  let addr = entry.pointee.ifa_addr, addr.pointee.sa_family == UInt8(AF_INET),
+                  let netmask = entry.pointee.ifa_netmask else { continue }
+            let ip = addr.withMemoryRebound(to: sockaddr_in.self, capacity: 1) { UInt32(bigEndian: $0.pointee.sin_addr.s_addr) }
+            let mask = netmask.withMemoryRebound(to: sockaddr_in.self, capacity: 1) { UInt32(bigEndian: $0.pointee.sin_addr.s_addr) }
+            guard mask != 0, mask != 0xFFFF_FFFF else { continue }
+            return (ip, mask)
+        }
+        return nil
+    }
+
+    private static func text(_ v: UInt32) -> String {
+        "\(v >> 24 & 0xFF).\(v >> 16 & 0xFF).\(v >> 8 & 0xFF).\(v & 0xFF)"
     }
 }
