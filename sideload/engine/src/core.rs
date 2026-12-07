@@ -2,7 +2,7 @@
 //! Apple ID and install it on an iPhone.
 //!
 //! On the Mac the iPhone is reached through the cable (or Wi-Fi) with usbmuxd. On the iPhone
-//! itself, Sideload reaches its own phone through its own connection (a VPN), which loops 10.7.0.1 back to the
+//! itself, Sideload reaches its own phone through its own connection (a VPN), which loops a spare Wi-Fi address back to the
 //! device, using the pairing file the Mac version placed in the app.
 
 use std::io::{Read, Write};
@@ -149,10 +149,15 @@ pub async fn install(
                 "Couldn't reach this iPhone through the connection. Turn Sideload's connection on and try again. If it stays like this, turn the connection off and on again.".to_string()
             })?;
             lockdown.start_session(&provider.pairing_file).await.map_err(|e| {
-                format!(
-                    "This iPhone didn't accept Sideload's pairing. On your Mac, open the newest Sideload, connect this iPhone with a cable, unlock it, and click Put on iPhone again (tap Trust on the iPhone when it asks). Then try here once more. ({})",
-                    with_causes(&e)
-                )
+                let detail = with_causes(&e);
+                if detail.contains("early eof") || detail.contains("Broken pipe") || detail.contains("reset") {
+                    // From iOS 26.4 the iPhone hangs up on connections from outside its Wi-Fi network.
+                    format!("This iPhone hung up on Sideload's connection. Connect it to Wi-Fi (Sideload needs Wi-Fi on iOS 26.4 and later), then try again. If it's already on Wi-Fi, turn Wi-Fi off and on, then try again. ({detail})")
+                } else {
+                    format!(
+                        "This iPhone didn't accept Sideload's pairing. On your Mac, open the newest Sideload, connect this iPhone with a cable, unlock it, and click Put on iPhone again (tap Trust on the iPhone when it asks). Then try here once more. ({detail})"
+                    )
+                }
             })?;
             drop(lockdown);
             sign_and_install(&provider, ipa, apple_id, password, emit.clone(), replies).await?;
