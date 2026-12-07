@@ -114,3 +114,33 @@ struct MacAppInfo {
                           icon: (obj["icon"] as? Bool ?? false) ? (try? Data(contentsOf: icon)).flatMap(NSImage.init(data:)) : nil)
     }
 }
+
+/// An iPhone this Mac can see, listed by the engine.
+struct MacDevice: Identifiable, Equatable {
+    let udid: String
+    let name: String
+    let wifi: Bool
+    var id: String { udid }
+
+    /// The connected iPhones (each once), or none if the engine can't say.
+    static func list() async -> [MacDevice] {
+        await Task.detached {
+            guard let engine = Bundle.main.url(forResource: "sideload-engine", withExtension: nil) else { return [] }
+            let p = Process()
+            p.executableURL = engine
+            p.arguments = ["--devices"]
+            let out = Pipe()
+            p.standardOutput = out
+            p.standardError = FileHandle.nullDevice
+            guard (try? p.run()) != nil else { return [] }
+            let data = out.fileHandleForReading.readDataToEndOfFile()
+            p.waitUntilExit()
+            guard let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+                  let list = obj["devices"] as? [[String: Any]] else { return [] }
+            return list.compactMap { d in
+                guard let udid = d["udid"] as? String else { return nil }
+                return MacDevice(udid: udid, name: d["name"] as? String ?? "iPhone", wifi: d["wifi"] as? Bool ?? false)
+            }
+        }.value
+    }
+}
