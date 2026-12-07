@@ -32,3 +32,8 @@ tracing-subscriber = "0.3"
 opt-level = "z"
 lto = true
 strip = true
+
+# idevice with one change: its lockdown session no longer asks the iPhone's version before
+# starting, which the iPhone refuses over a network connection (see vendor/idevice, StartSession).
+[patch.crates-io]
+idevice = { path = "vendor/idevice" }
