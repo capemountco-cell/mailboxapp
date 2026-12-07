@@ -204,9 +204,28 @@ async fn sign_and_install(
         .map_err(|e| format!("Apple ID sign-in failed. Check your email and password. ({})", plain(&e)))?;
 
     emit(json!({"event": "status", "text": "Preparing your free developer certificate…"}));
-    let mut dev_session = DeveloperSession::from_account(&mut account)
-        .await
-        .map_err(|e| format!("Couldn't set up signing with this Apple ID: {}", plain(&e)))?;
+    // Apple's servers sometimes turn this step down for a moment right after signing in; a short
+    // wait and another try (with fresh sign-in data) usually gets through.
+    let mut attempt = 0;
+    let mut dev_session = loop {
+        attempt += 1;
+        match DeveloperSession::from_account(&mut account).await {
+            Ok(session) => break session,
+            Err(e) if attempt < 3 => {
+                tracing::warn!("Developer sign-in attempt {attempt} failed: {e}");
+                emit(json!({"event": "status", "text": "Apple is busy. Trying again…"}));
+                tokio::time::sleep(std::time::Duration::from_secs(4 * attempt)).await;
+            }
+            Err(e) => {
+                let detail = plain(&e);
+                return Err(if detail.contains("grandslam") {
+                    format!("Apple's sign-in servers turned the request down. Wait a few minutes and try again. If it keeps happening, sign in to appleid.apple.com in a browser once to check the account, then try again. ({detail})")
+                } else {
+                    format!("Couldn't set up signing with this Apple ID: {detail}")
+                });
+            }
+        }
+    };
 
     // Sideload for iPhone carries its own connection (a VPN). Apple only allows that with a
     // paid developer account: switch it on there, and leave it out on a free account.
