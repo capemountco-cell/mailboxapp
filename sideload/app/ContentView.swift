@@ -215,11 +215,19 @@ struct ContentView: View {
             }
             .foregroundStyle(MacTheme.ink2)
         } else if devices.count == 1 {
-            HStack(spacing: 6) {
-                Image(systemName: "iphone").font(.system(size: 12))
-                Text("Installs on \(devices[0].name)").font(.system(size: 12))
+            // Always a menu, so it's clear the iPhone can be changed once another is connected.
+            HStack(spacing: 8) {
+                Image(systemName: "iphone").font(.system(size: 12)).foregroundStyle(MacTheme.ink2)
+                Menu {
+                    Button { } label: { Label(devices[0].name, systemImage: "checkmark") }
+                    Divider()
+                    Text("To add another iPhone, plug it in and unlock it.")
+                } label: {
+                    Text("Installs on \(devices[0].name)").font(.system(size: 12))
+                }
+                .menuStyle(.borderlessButton)
+                .fixedSize()
             }
-            .foregroundStyle(MacTheme.ink2)
         } else {
             HStack(spacing: 8) {
                 Image(systemName: "iphone").font(.system(size: 12)).foregroundStyle(MacTheme.ink2)
