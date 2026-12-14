@@ -199,14 +199,29 @@ async fn sign_and_install(
         }
         Ok(TwoFactorCallbackResponse::SubmitCode(reply.code.unwrap_or_default().trim().to_string()))
     };
-    let anisette = RemoteV3AnisetteProvider::default()
-        .map_err(|e| format!("Couldn't start Apple sign-in: {e}"))?
-        .set_serial_number("2".to_string());
-    let mut account = AppleAccount::builder(&apple_id)
-        .anisette_provider(anisette)
-        .login(&password, ask_code)
-        .await
-        .map_err(|e| format!("Apple ID sign-in failed. Check your email and password. ({})", plain(&e)))?;
+    // Apple's sign-in server sometimes turns a request away outright (an HTTP error, not a wrong
+    // password). Fresh sign-in data and another try usually get through.
+    let mut login_attempt = 0;
+    let mut account = loop {
+        login_attempt += 1;
+        let anisette = RemoteV3AnisetteProvider::default()
+            .map_err(|e| format!("Couldn't start Apple sign-in: {e}"))?
+            .set_serial_number("2".to_string());
+        match AppleAccount::builder(&apple_id).anisette_provider(anisette).login(&password, &ask_code).await {
+            Ok(account) => break account,
+            Err(e) => {
+                let detail = plain_n(&e, 6);
+                let turned_away = detail.contains("error response from grandslam") || detail.contains("429");
+                if turned_away && login_attempt < 3 {
+                    tracing::warn!("Apple sign-in attempt {login_attempt} turned away: {detail}");
+                    emit(json!({"event": "status", "text": "Apple is busy. Trying again…"}));
+                    tokio::time::sleep(std::time::Duration::from_secs(5 * login_attempt)).await;
+                    continue;
+                }
+                return Err(login_message(&detail));
+            }
+        }
+    };
 
     emit(json!({"event": "status", "text": "Preparing your free developer certificate…"}));
     // Apple's servers sometimes turn this step down for a moment right after signing in; a short
@@ -264,7 +279,25 @@ async fn sign_and_install(
 }
 
 /// The first useful line of an error, without file paths or the tree drawing.
+/// What to tell the person when Apple sign-in fails, from the error's own words.
+fn login_message(detail: &str) -> String {
+    if detail.contains("-20101") || detail.contains("-22406") || detail.to_lowercase().contains("incorrect") {
+        format!("Apple didn't accept that email and password. Check them and try again. ({detail})")
+    } else if detail.contains("-20209") || detail.to_lowercase().contains("locked") {
+        format!("Apple has locked this Apple ID for safety. Unlock it at iforgot.apple.com, then try again. ({detail})")
+    } else if detail.contains("error response from grandslam") || detail.contains("429") {
+        format!("Apple's sign-in server turned the request away. This usually isn't your password. Wait 10 minutes and try again. If it keeps happening, sign in once at appleid.apple.com in a browser, then try again. ({detail})")
+    } else {
+        format!("Apple ID sign-in failed. Check your email and password. ({detail})")
+    }
+}
+
 pub fn plain(e: &impl std::fmt::Display) -> String {
+    plain_n(e, 3)
+}
+
+/// The first `n` distinct lines of an error, without file paths.
+pub fn plain_n(e: &impl std::fmt::Display, n: usize) -> String {
     let text = e.to_string();
     let lines: Vec<String> = text
         .lines()
@@ -277,7 +310,7 @@ pub fn plain(e: &impl std::fmt::Display) -> String {
             seen.push(l);
         }
     }
-    seen.into_iter().take(3).collect::<Vec<_>>().join(": ")
+    seen.into_iter().take(n).collect::<Vec<_>>().join(": ")
 }
 
 /// The iPhones to install on: the ones asked for, or else the one connected (cable first).
