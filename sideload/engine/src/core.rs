@@ -249,6 +249,9 @@ async fn sign_and_install(
 
     // Sideload for iPhone carries its own connection (a VPN). Apple only allows that with a
     // paid developer account: switch it on there, and leave it out on a free account.
+    // A Watch app inside the app keeps its own identifiers, which signing with your Apple ID
+    // doesn't update, so the iPhone refuses the whole install. The iPhone app works without it.
+    let ipa = without_watch_app(&ipa).unwrap_or(ipa);
     let (ipa, own_connection) = prepare_connection(&mut dev_session, ipa).await;
 
     // One button, no questions: use the first team, and make room for a new certificate if
@@ -472,6 +475,31 @@ async fn enable_vpn_capability(dev: &mut DeveloperSession, main_id: &str) -> Res
 }
 
 /// A copy of the .ipa without Sideload's own connection.
+/// The app without its Apple Watch app, or `None` when it has none.
+fn without_watch_app(ipa: &Path) -> Option<PathBuf> {
+    let is_watch = |name: &str| {
+        name.strip_prefix("Payload/")
+            .and_then(|rest| rest.split_once(".app/"))
+            .is_some_and(|(_, inner)| inner.starts_with("Watch/"))
+    };
+    let mut archive = zip::ZipArchive::new(std::fs::File::open(ipa).ok()?).ok()?;
+    if !archive.file_names().any(is_watch) {
+        return None;
+    }
+    let out_path = std::env::temp_dir().join(format!("Sideload-{}.ipa", uuid::Uuid::new_v4()));
+    let mut writer = zip::ZipWriter::new(std::fs::File::create(&out_path).ok()?);
+    for i in 0..archive.len() {
+        let entry = archive.by_index_raw(i).ok()?;
+        if is_watch(entry.name()) {
+            continue;
+        }
+        writer.raw_copy_file(entry).ok()?;
+    }
+    writer.finish().ok()?;
+    tracing::info!("Left out the app's Apple Watch app");
+    Some(out_path)
+}
+
 fn without_connection(ipa: &Path) -> Result<PathBuf, String> {
     let mut archive = zip::ZipArchive::new(std::fs::File::open(ipa).map_err(|e| e.to_string())?)
         .map_err(|e| e.to_string())?;
@@ -845,5 +873,34 @@ mod tests {
         let zip = zip::ZipArchive::new(std::fs::File::open(&stripped).unwrap()).unwrap();
         assert!(zip.file_names().any(|n| n == "Payload/Sideload.app/Info.plist"));
         assert!(!zip.file_names().any(|n| n.contains("SideloadTunnel")));
+    }
+}
+
+#[cfg(test)]
+mod watch_tests {
+    use std::io::Write;
+
+    #[test]
+    fn leaves_out_only_the_watch_app() {
+        let dir = std::env::temp_dir().join(format!("wt-{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let ipa = dir.join("a.ipa");
+        let mut w = zip::ZipWriter::new(std::fs::File::create(&ipa).unwrap());
+        for name in ["Payload/A.app/Info.plist", "Payload/A.app/Watch/W.app/Info.plist", "Payload/A.app/PlugIns/E.appex/Info.plist"] {
+            w.start_file(name, zip::write::SimpleFileOptions::default()).unwrap();
+            w.write_all(b"x").unwrap();
+        }
+        w.finish().unwrap();
+        let out = super::without_watch_app(&ipa).expect("has a watch app");
+        let names: Vec<String> = zip::ZipArchive::new(std::fs::File::open(out).unwrap()).unwrap().file_names().map(str::to_string).collect();
+        assert!(names.contains(&"Payload/A.app/Info.plist".to_string()));
+        assert!(names.contains(&"Payload/A.app/PlugIns/E.appex/Info.plist".to_string()));
+        assert!(!names.iter().any(|n| n.contains("/Watch/")));
+        // An app without a Watch app is left as it is.
+        let plain = dir.join("b.ipa");
+        let mut w = zip::ZipWriter::new(std::fs::File::create(&plain).unwrap());
+        w.start_file("Payload/B.app/Info.plist", zip::write::SimpleFileOptions::default()).unwrap();
+        w.finish().unwrap();
+        assert!(super::without_watch_app(&plain).is_none());
     }
 }
