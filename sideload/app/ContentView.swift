@@ -40,7 +40,6 @@ struct ContentView: View {
             if !accountSaved { signInCard }
             messages
             if working { progressCard } else { appCard }
-            phoneAppCard
             Text("Your Apple ID is only sent to Apple. Plug in your iPhone with a cable the first time; after that Wi-Fi works.")
                 .font(.system(size: 11.5)).foregroundStyle(MacTheme.ink3)
                 .fixedSize(horizontal: false, vertical: true)
@@ -266,34 +265,6 @@ struct ContentView: View {
             if let p = installer.progress { ProgressView(value: p).tint(MacTheme.slate) }
             else { ProgressView().progressViewStyle(.linear).tint(MacTheme.slate) }
             Text("Keep your iPhone connected and unlocked.").font(.system(size: 11.5)).foregroundStyle(MacTheme.ink3)
-        }
-    }
-
-    // MARK: Sideload for iPhone
-
-    /// Sideload for iPhone, bundled inside this app.
-    private var phoneApp: URL? { Bundle.main.url(forResource: "Sideload-iPhone", withExtension: "ipa") }
-
-    @ViewBuilder private var phoneAppCard: some View {
-        if let phoneApp {
-            MacCard {
-                HStack(spacing: 14) {
-                    MacIconTile(image: nil, letter: nil, size: 44, systemImage: "iphone", filled: true)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("Sideload on iPhone").font(.system(size: 14, weight: .semibold)).foregroundStyle(MacTheme.ink)
-                        Text("Install and renew apps from the iPhone itself.")
-                            .font(.system(size: 12)).foregroundStyle(MacTheme.ink2)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                    Spacer(minLength: 8)
-                    Button("Put on iPhone") {
-                        saveAccount()
-                        installer.install(ipa: phoneApp, appleID: appleID, password: password, phoneApp: true, udids: chosenUDIDs)
-                    }
-                    .controlSize(.large)
-                    .disabled(!signedIn || working)
-                }
-            }
         }
     }
 
