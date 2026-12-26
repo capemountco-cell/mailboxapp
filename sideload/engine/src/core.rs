@@ -204,18 +204,25 @@ async fn sign_and_install(
     let mut login_attempt = 0;
     let mut account = loop {
         login_attempt += 1;
+        // Each try uses the next sign-in helper server: when one of them is having trouble,
+        // Apple answers "account information entered incorrectly" (-20970) even for the right
+        // password.
+        let server = ANISETTE_SERVERS[(login_attempt - 1) % ANISETTE_SERVERS.len()];
         let anisette = RemoteV3AnisetteProvider::default()
             .map_err(|e| format!("Couldn't start Apple sign-in: {e}"))?
+            .set_url(server)
             .set_serial_number("2".to_string());
         match AppleAccount::builder(&apple_id).anisette_provider(anisette).login(&password, &ask_code).await {
             Ok(account) => break account,
             Err(e) => {
                 let detail = plain_n(&e, 6);
-                let turned_away = detail.contains("error response from grandslam") || detail.contains("429");
+                let turned_away = detail.contains("error response from grandslam")
+                    || detail.contains("429")
+                    || detail.contains("-20970");
                 if turned_away && login_attempt < 3 {
                     tracing::warn!("Apple sign-in attempt {login_attempt} turned away: {detail}");
                     emit(json!({"event": "status", "text": "Apple is busy. Trying again…"}));
-                    tokio::time::sleep(std::time::Duration::from_secs(5 * login_attempt)).await;
+                    tokio::time::sleep(std::time::Duration::from_secs(5 * login_attempt as u64)).await;
                     continue;
                 }
                 return Err(login_message(&detail));
@@ -283,8 +290,14 @@ async fn sign_and_install(
 
 /// The first useful line of an error, without file paths or the tree drawing.
 /// What to tell the person when Apple sign-in fails, from the error's own words.
+/// Sign-in helper servers, tried in turn. They answer the device check Apple asks for at
+/// sign-in; any one of them can have a bad day.
+const ANISETTE_SERVERS: [&str; 3] = ["https://ani.iloader.app", "https://ani.sidestore.io", "https://ani.sidestore.app"];
+
 fn login_message(detail: &str) -> String {
-    if detail.contains("-20101") || detail.contains("-22406") || detail.to_lowercase().contains("incorrect") {
+    if detail.contains("-20970") {
+        format!("Apple couldn't check this sign-in. This usually isn't your password: Apple's sign-in check is having trouble. Wait 15 minutes and try again. If it keeps happening, sign in once at appleid.apple.com in a browser, then try again. ({detail})")
+    } else if detail.contains("-20101") || detail.contains("-22406") {
         format!("Apple didn't accept that email and password. Check them and try again. ({detail})")
     } else if detail.contains("-20209") || detail.to_lowercase().contains("locked") {
         format!("Apple has locked this Apple ID for safety. Unlock it at iforgot.apple.com, then try again. ({detail})")
