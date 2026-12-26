@@ -37,3 +37,4 @@ strip = true
 # starting, which the iPhone refuses over a network connection (see vendor/idevice, StartSession).
 [patch.crates-io]
 idevice = { path = "vendor/idevice" }
+isideload = { path = "vendor/isideload" }
